@@ -11,6 +11,7 @@ Referência operacional com comandos e snippets: [../playbooks/release-e-savano-
 - **Rule 1.4 — ProGuard / R8 & Nome do APK:** Manter keep rules para widgets nativos (`-keep class <packageId>.** { *; }`) e `com.horcrux.svg.**` em `android/app/proguard-rules.pro`. Copiar o APK final para `<app>-v<versionName>-<abi>.apk` casando 100% com `apkFileName` e `apkUrl`.
 - **Rule 1.5 — Contrato `release-manifest.json`:** Gerar `release-manifest.json` contendo `packageId`, `name`, `versionName`, `versionCode`, `abi`, `apkFileName`, `apkUrl`, `sizeBytes`, `sha256`, `signerSha256`, `releasedAt`, `changelog[]`, `iconUrl`, `tagline`, `minSdk` e `targetSdk`.
 - **Rule 1.6 — Verificação Criptográfica (v2/v3 & `apksigner`):** Assinar sempre com APK Signature Scheme **v2/v3** (nunca depender só de v1) e validar o APK final com `apksigner verify --verbose --print-certs <apk>` antes de publicar, garantindo integridade e `signerSha256` consistente.
+- **Rule 1.7 — Smoke Test de Boot do APK Release:** Antes de publicar na GitHub Release ou na Savano Store, instalar e abrir o **APK de release** (com R8/ProGuard e bundle JS/Hermes ativos — nunca validar apenas o build `debug`) em aparelho físico ou emulador (`adb install` + `am start` + checagem de `adb logcat` sem `FATAL EXCEPTION` / `ExceptionInInitializerError`).
 
 ## Rule 2.0 — GitHub Releases & Catálogo Savano Store
 

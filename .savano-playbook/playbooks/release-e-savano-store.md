@@ -18,7 +18,15 @@
     }
   }
   ```
-- **Proguard / R8:** manter classes de widgets nativos (`-keep class <packageId>.** { *; }`) e `com.horcrux.svg.**` em `android/app/proguard-rules.pro`.
+- **Proguard / R8:** manter classes de widgets/módulos nativos (`-keep class <packageId>.** { *; }`), `com.horcrux.svg.**` e bibliotecas de terceiros usadas via reflexão/JNI (ex.: `com.yausername.**`, `org.apache.commons.**`, `org.tukaani.**`, `com.fasterxml.jackson.**`) em `android/app/proguard-rules.pro`.
+- **Smoke Test Obrigatório do APK Release (`Rule 1.7`):** o R8 e o bundle Hermes só rodam em `release`; nunca publicar sem abrir o APK release real e checar ausência de crash no `logcat`:
+  ```powershell
+  adb install -r "caminho/<app>-v<versionName>-<abi>.apk"
+  adb logcat -c
+  adb shell am start -n <packageId>/.MainActivity
+  Start-Sleep -Seconds 5
+  adb logcat -d -s AndroidRuntime:E ReactNativeJS:E
+  ```
 - **Versionamento Incremental Padrão:** após publicar ou instalar uma versão (`v1.0.0` / `versionCode = 10000`), **nunca reutilizar o mesmo `versionCode`**. Qualquer ajuste posterior (código, ícone, manifesto) deve incrementar o patch (`1.0.1`, `1.0.2`, ...) com `versionCode = major*10000 + minor*100 + patch` (`10001`, `10002`, ...), gerar nova tag Git (`v1.0.1`), nova GitHub Release e atualizar o `catalog.json` da Savano Store.
 - **Nome versionado do APK:** copiar `app-release.apk` para `<app>-v<versionName>-<abi>.apk` (ex.: `vocabulando-v1.0.0-arm64-v8a.apk`) para bater 100% com `apkFileName` e `apkUrl`.
 
