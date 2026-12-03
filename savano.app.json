@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "savano-cine",
+  "name": "Savano Cine",
+  "runtime": "web-server",
+  "install": {
+    "command": "npm.cmd",
+    "args": ["install"],
+    "cwd": "."
+  },
+  "build": {
+    "command": "npm.cmd",
+    "args": ["run", "build"],
+    "cwd": "."
+  },
+  "start": {
+    "command": "node",
+    "args": ["scripts/api-server.mjs"],
+    "cwd": "."
+  },
+  "ports": [4174],
+  "openUrl": "http://127.0.0.1:4174",
+  "supportsTrayLaunch": true
+}
