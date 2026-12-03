@@ -17,3 +17,4 @@ Este arquivo é o ponto de entrada das regras replicadas em `.savano-playbook/ru
 - `Rule 3.0` — Fluxo de Trabalho, Kanban & Commits ([workflow-kanban.md](workflow-kanban.md))
 - `Rule 4.0` — Segurança by Design & Privacidade ([security-and-quality.md](security-and-quality.md))
 - `Rule 5.0` — Qualidade, Acessibilidade, UX Mobile & Definition of Done ([security-and-quality.md](security-and-quality.md))
+- `Rule 6.0` — Código Limpo, Nomenclatura & Arquitetura ([clean-code-and-architecture.md](clean-code-and-architecture.md))
