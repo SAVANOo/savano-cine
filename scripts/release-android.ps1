@@ -71,12 +71,14 @@ $Manifest = [ordered]@{
   sizeBytes   = $SizeBytes
   sha256      = $Sha256
   iconUrl     = "https://raw.githubusercontent.com/SAVANOo/savano-cine/main/public/icon-512.png"
+  minSdk      = 24
+  targetSdk   = 35
   releasedAt  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
   changelog   = @(
-    "Release v$VersionName ($Abi) assinada com keystore externa e R8/ProGuard",
-    "Streaming local e addons Stremio com Dual-Audio e legendas em camada GPU",
-    "Download sequencial por bandas em torrents, recuperacao de peer e seek estavel",
-    "Telemetria end-to-end de fluxos, player e APIs no painel Admin"
+    "Release v$VersionName ($Abi): remodelagem completa do frontend (Rule 8.0) com tipografia Outfit + Instrument Sans",
+    "Nova experiência Me Surpreenda multi-tema (/api/discover/surprise) com Roleta tátil, Swipe e Batalha 1v1",
+    "Comunidade remodelada, Controle Remoto com slider de timeline e telas nativas Android em Noir Âmbar",
+    "Streaming local e addons Stremio com Dual-Audio, legendas em camada GPU e telemetria temática"
   )
 }
 if ($SignerSha256) { $Manifest.signerSha256 = $SignerSha256 }
