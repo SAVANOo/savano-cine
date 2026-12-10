@@ -16,8 +16,22 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 
 | Prioridade | Cartão | Resultado esperado |
 | --- | --- | --- |
-| P2 | **Modularização estrutural adicional (`App.tsx`, `VideoPlayer.tsx`, `AdminView.tsx`, `AddonDetailView.tsx`)** | Extração opcional em subarquivos menores sem alteração de comportamento |
-| P2 | **Publicar nova release APK Android (`Rule 1.0` / `Rule 2.0`)** | Incrementar versão (`1.0.2`), publicar no GitHub e atualizar Savano Store quando solicitado |
+| P0 | **Player — Horário estimado de término, tempo ajustado à velocidade e relógio opcional (`stremio-web v6.2.0`)** | Seek bar exibe *"Termina às HH:MM"* considerando velocidade (`0.75x–2x`), `tabular-nums` e relógio discreto opcional em fullscreen |
+| P0 | **Player — Debounce progressivo de seek no teclado (`v5.0.0-beta.39`)** | Segurar `←`/`→` acumula o salto antes de disparar seek no transcode/torrent, evitando múltiplos restarts |
+| P0 | **Player — Persistência de áudio, legenda e delay entre episódios (`v5.0.0-beta.40`)** | Ao avançar episódio (binge-watching), manter idioma de áudio, idioma de legenda e offset de sincronização |
+| P0 | **Player — Integração `navigator.mediaSession` nativa (`v5.0.0-beta.38`)** | Suporte a teclas multimídia do teclado e pausa automática/controle via fones Bluetooth |
+| P0 | **Legendas — Filtro de idiomas, posição vertical, negrito e menu mobile (`v6.2.0` / `v5.2.0`)** | Ocultar idiomas secundários no seletor, configurar altura vertical/negrito e manter legenda acima dos controles |
+| P1 | **Player — Painel de Estatísticas do Stream (`Hold D` / botão Qualidade) (`v6.2.0`)** | Exibir peers torrent, velocidade de download, buffer, codec e resolução em tempo real |
+| P1 | **Player — Escala/Zoom de vídeo (`Contain`/`Cover`/`Fill`) + atalho (`v5.0.0-beta.40`)** | Alternar proporção na tela com persistência por perfil |
+| P1 | **Player — Drag & Drop de legenda local (`.srt`/`.vtt`) + Blur anti-spoiler no Próximo Episódio (`v6.1.3`)** | Arrastar arquivo de legenda sobre o player aplica na hora; miniatura do próximo episódio fica borrada se não assistido |
+| P1 | **Detalhes — Scroll automático para episódio em progresso & memória por temporada (`v6.1.3`)** | Abrir série rola até o episódio atual; trocar temporada volta ao topo |
+| P1 | **Cards — Menu de contexto (clique direito / toque longo) no `MediaCard` (`v6.1.3`)** | Clique direito abre menu rápido (*Assistir*, *Detalhes*, *Minha lista*, *Remover de Continue*, *Indicar*) |
+| P1 | **Addons — Botão Atualizar Manifesto (`Upgrade`) & avisos de fonte/addon offline (`v6.1.3`)** | Atualizar manifestos Stremio instalados com 1 clique e feedback claro de offline |
+| P1 | **App & PWA — Botão "Instalar App" (`beforeinstallprompt`) + `env(safe-area-inset-*)` (`v5.1.0`)** | Instalação PWA guiada na Sidebar e respeito a notch/barras do sistema no mobile |
+| P1 | **Calendário — Aba de Lançamentos & Próximos Episódios (`v5.0.0-beta.42`)** | Calendário visual com próximos episódios das séries acompanhadas pelo perfil |
+| P2 | **TV ao Vivo — Suporte a Guia de Programação (EPG) em catálogos `tv` (`v5.0.0-beta.40`)** | Exibir programa atual/próximo quando o addon Stremio fornecer metadados EPG |
+| P2 | **Modularização estrutural adicional (`App.tsx`, `VideoPlayer.tsx`, `AdminView.tsx`, `AddonDetailView.tsx`)** | Extração em subarquivos menores sem alteração de comportamento |
+| P2 | **Ciclo 2 Backlog — Seek no Remote, Sessão em Grupo (`Me Surpreenda`), Sagas e `@axe-core/playwright`** | Itens complementares de [backlog-exploratorio.md](file:///C:/Users/savio/Desktop/Geral/Estudos%20Sávio/Projetos%20de%20programação/savano-cine/docs/backlog-exploratorio.md) |
 
 ## Concluído
 
