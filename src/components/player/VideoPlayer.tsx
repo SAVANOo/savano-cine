@@ -233,6 +233,36 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
   })
   const [hoverPreview, setHoverPreview] = useState<{ seconds: number; percent: number; bucket: number; imgOk: boolean } | null>(null)
   const hoverTimerRef = useRef<number | null>(null)
+  const [videoScale, setVideoScale] = useState<'contain' | 'cover' | 'fill'>(() => {
+    try {
+      const saved = localStorage.getItem(`savano-cine-scale:${profileId}`)
+      return saved === 'cover' || saved === 'fill' ? saved : 'contain'
+    } catch {
+      return 'contain'
+    }
+  })
+  const [showStatsOverlay, setShowStatsOverlay] = useState(false)
+  const [showShortcutsModal, setShowShortcutsModal] = useState(false)
+  const [fullscreenClock, setFullscreenClock] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(`savano-cine-fs-clock:${profileId}`) === '1'
+    } catch {
+      return false
+    }
+  })
+  const [clockLabel, setClockLabel] = useState(() =>
+    new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+  )
+  const [nowEpochMs, setNowEpochMs] = useState(() => Date.now())
+  const [videoResolution, setVideoResolution] = useState({ w: 0, h: 0 })
+  const [bufferedPct, setBufferedPct] = useState(0)
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
+  const [tempSpeed2x, setTempSpeed2x] = useState(false)
+  const tempSpeedActiveRef = useRef(false)
+  const prevRateRef = useRef(1)
+  const pendingSeekDeltaRef = useRef(0)
+  const pendingSeekTimerRef = useRef<number | null>(null)
+  const [droppedSubUrl, setDroppedSubUrl] = useState('')
 
   useEffect(() => {
     try {
@@ -241,6 +271,81 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
       // ignore storage quota errors
     }
   }, [prefsKey, volume, playbackRate])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(`savano-cine-scale:${profileId}`, videoScale)
+    } catch {
+      // ignore
+    }
+  }, [profileId, videoScale])
+
+  useEffect(() => {
+    const prevTitle = document.title
+    document.title = `Savano Cine · ${media.title}`
+    return () => {
+      document.title = prevTitle
+    }
+  }, [media.title])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const now = Date.now()
+      setNowEpochMs(now)
+      if (fullscreenClock) {
+        setClockLabel(new Date(now).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))
+      }
+    }, 15_000)
+    return () => window.clearInterval(timer)
+  }, [fullscreenClock])
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (!document.hidden) return
+      try {
+        if (localStorage.getItem(`savano-cine-pause-blur:${profileId}`) === '1') {
+          videoRef.current?.pause()
+        }
+      } catch {
+        // ignore
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [profileId])
+
+  useEffect(() => {
+    if (!('mediaSession' in navigator)) return
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: media.title,
+        artist: media.showTitle || 'Savano Cine',
+        artwork: media.poster ? [{ src: media.poster, sizes: '512x512', type: 'image/png' }] : [],
+      })
+      navigator.mediaSession.setActionHandler('play', () => void videoRef.current?.play())
+      navigator.mediaSession.setActionHandler('pause', () => videoRef.current?.pause())
+      navigator.mediaSession.setActionHandler('seekbackward', () => {
+        if (videoRef.current) videoRef.current.currentTime = Math.max(0, videoRef.current.currentTime - 10)
+      })
+      navigator.mediaSession.setActionHandler('seekforward', () => {
+        if (videoRef.current) videoRef.current.currentTime += 10
+      })
+      navigator.mediaSession.setActionHandler('nexttrack', media.nextEpisode && onPlayNext ? () => onPlayNext(media.nextEpisode!) : null)
+    } catch {
+      // ignore unsupported mediaSession actions
+    }
+    return () => {
+      try {
+        navigator.mediaSession.setActionHandler('play', null)
+        navigator.mediaSession.setActionHandler('pause', null)
+        navigator.mediaSession.setActionHandler('seekbackward', null)
+        navigator.mediaSession.setActionHandler('seekforward', null)
+        navigator.mediaSession.setActionHandler('nexttrack', null)
+      } catch {
+        // ignore
+      }
+    }
+  }, [media.nextEpisode, media.poster, media.showTitle, media.title, onPlayNext])
 
   const applyVolume = useCallback((nextVol: number, nextMuted: boolean) => {
     const video = videoRef.current
@@ -829,19 +934,42 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
       if (event.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)) {
         return
       }
-      if (event.key === ' ' || event.key.toLowerCase() === 'k') {
+      if (event.key === ' ') {
+        event.preventDefault()
+        if (event.repeat) {
+          if (!tempSpeedActiveRef.current) {
+            tempSpeedActiveRef.current = true
+            prevRateRef.current = playbackRate
+            setTempSpeed2x(true)
+            setPlaybackRate(2)
+          }
+          return
+        }
+        const video = videoRef.current
+        if (!video) return
+        if (video.paused) void video.play()
+        else video.pause()
+      } else if (event.key.toLowerCase() === 'k') {
         event.preventDefault()
         const video = videoRef.current
         if (!video) return
         if (video.paused) void video.play()
         else video.pause()
-      } else if (event.key === 'ArrowLeft') {
+      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault()
-        if (videoRef.current) videoRef.current.currentTime = Math.max(0, videoRef.current.currentTime - 10)
-        scheduleHideControls()
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault()
-        if (videoRef.current) videoRef.current.currentTime += 10
+        const step = event.key === 'ArrowRight' ? 10 : -10
+        pendingSeekDeltaRef.current += step
+        const total = pendingSeekDeltaRef.current
+        setSeekToast(total > 0 ? `+${total}s »` : `« ${Math.abs(total)}s`)
+        if (pendingSeekTimerRef.current) window.clearTimeout(pendingSeekTimerRef.current)
+        pendingSeekTimerRef.current = window.setTimeout(() => {
+          const delta = pendingSeekDeltaRef.current
+          pendingSeekDeltaRef.current = 0
+          if (delta !== 0 && videoRef.current) {
+            videoRef.current.currentTime = Math.max(0, videoRef.current.currentTime + delta)
+          }
+          window.setTimeout(() => setSeekToast(''), 500)
+        }, 220)
         scheduleHideControls()
       } else if (event.key.toLowerCase() === 'f') {
         event.preventDefault()
@@ -861,7 +989,24 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
         event.preventDefault()
         setTrackMenuOpen((prev) => !prev)
         scheduleHideControls()
-      } else if (event.key.toLowerCase() === 'n' && media.nextEpisode && onPlayNext) {
+      } else if (event.key.toLowerCase() === 'd') {
+        event.preventDefault()
+        setShowStatsOverlay((prev) => !prev)
+      } else if (event.key.toLowerCase() === 'z') {
+        event.preventDefault()
+        setVideoScale((prev) => (prev === 'contain' ? 'cover' : prev === 'cover' ? 'fill' : 'contain'))
+      } else if (event.key === '?') {
+        event.preventDefault()
+        setShowShortcutsModal((prev) => !prev)
+      } else if (event.key === 'Escape') {
+        if (contextMenu) {
+          setContextMenu(null)
+        } else if (showShortcutsModal) {
+          setShowShortcutsModal(false)
+        } else if (!document.fullscreenElement) {
+          onClose()
+        }
+      } else if ((event.shiftKey && event.key.toLowerCase() === 'n' || event.key.toLowerCase() === 'n') && media.nextEpisode && onPlayNext) {
         event.preventDefault()
         onPlayNext(media.nextEpisode)
       } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
@@ -877,9 +1022,20 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
         scheduleHideControls()
       }
     }
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.key === ' ' && tempSpeedActiveRef.current) {
+        tempSpeedActiveRef.current = false
+        setTempSpeed2x(false)
+        setPlaybackRate(prevRateRef.current)
+      }
+    }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [applyVolume, media.nextEpisode, onPlayNext, scheduleHideControls, volume])
+    window.addEventListener('keyup', onKeyUp)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+    }
+  }, [applyVolume, contextMenu, media.nextEpisode, onClose, onPlayNext, playbackRate, scheduleHideControls, showShortcutsModal, volume])
 
   const syncMeasuredDuration = (video: HTMLVideoElement) => {
     if (playbackUrl.includes('/transcode')) return
@@ -1034,10 +1190,58 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
       <div
         className="relative flex h-full w-full items-center justify-center overflow-hidden bg-black"
         onMouseMove={scheduleHideControls}
+        onContextMenu={(event) => {
+          event.preventDefault()
+          setContextMenu({ x: Math.min(event.clientX, window.innerWidth - 220), y: Math.min(event.clientY, window.innerHeight - 190) })
+        }}
+        onWheel={(event) => {
+          if (trackMenuOpen || episodesMenuOpen || sourcesMenuOpen) return
+          const delta = event.deltaY < 0 ? 0.05 : -0.05
+          setVolume((prev) => {
+            const nextVol = Math.max(0, Math.min(3, Math.round((prev + delta) * 100) / 100))
+            const nextMuted = nextVol === 0
+            setMuted(nextMuted)
+            applyVolume(nextVol, nextMuted)
+            setSeekToast(`Volume ${Math.round(nextVol * 100)}%`)
+            window.setTimeout(() => setSeekToast(''), 700)
+            return nextVol
+          })
+        }}
+        onDragOver={(event) => {
+          event.preventDefault()
+        }}
+        onDrop={(event) => {
+          event.preventDefault()
+          const file = event.dataTransfer.files?.[0]
+          if (!file || !/\.(srt|vtt)$/i.test(file.name)) return
+          void file.text().then((raw) => {
+            const cues = parseWebVtt(raw)
+            if (cues.length === 0) return
+            const vttLines = ['WEBVTT', '']
+            for (const c of cues) {
+              const fmt = (sec: number) => {
+                const h = Math.floor(sec / 3600)
+                const m = Math.floor((sec % 3600) / 60)
+                const s = (sec % 60).toFixed(3).padStart(6, '0')
+                return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${s}`
+              }
+              vttLines.push(`${fmt(c.start)} --> ${fmt(c.end)}`, c.text, '')
+            }
+            const blob = new Blob([vttLines.join('\n')], { type: 'text/vtt' })
+            const url = URL.createObjectURL(blob)
+            setDroppedSubUrl(url)
+            setSelectedSubtitleUrl(url)
+            setPrimaryCues(cues)
+            setSeekToast(`Legenda carregada: ${file.name}`)
+            window.setTimeout(() => setSeekToast(''), 2000)
+          })
+        }}
       >
         <video
           ref={videoRef}
-          className={`h-full w-full object-contain ${
+          className={`h-full w-full ${
+            videoScale === 'cover' ? 'object-cover' : videoScale === 'fill' ? 'object-fill' : 'object-contain'
+          } ${
             subtitleSize === 'sm'
               ? '[&::cue]:text-sm'
               : subtitleSize === 'lg'
@@ -1214,6 +1418,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                 }
               }
               videoRef.current.playbackRate = playbackRate
+              setVideoResolution({ w: videoRef.current.videoWidth, h: videoRef.current.videoHeight })
               if (volume !== 1 || muted) {
                 applyVolume(volume, muted)
               }
@@ -1236,6 +1441,12 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
             if (videoRef.current) {
               syncMeasuredDuration(videoRef.current)
             }
+          }}
+          onProgress={() => {
+            const video = videoRef.current
+            if (!video || !effectiveDuration || video.buffered.length === 0) return
+            const end = video.buffered.end(video.buffered.length - 1)
+            setBufferedPct(Math.min(100, Math.round((end / effectiveDuration) * 100)))
           }}
           onTimeUpdate={() => {
             if (videoRef.current) {
@@ -1762,25 +1973,43 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                   </span>
                 </div>
               )}
-              <input
-                type="range"
-                aria-label="Progresso do vídeo"
-                aria-valuemin={0}
-                aria-valuemax={effectiveDuration || 100}
-                aria-valuenow={Math.floor(currentTime)}
-                aria-valuetext={`${formatClock(currentTime)} de ${effectiveDuration > 0 ? formatClock(effectiveDuration) : 'ao vivo'}`}
-                min={0}
-                max={effectiveDuration || Math.max(currentTime + 60, 100)}
-                step={1}
-                value={Math.min(currentTime, effectiveDuration || Math.max(currentTime + 60, 100))}
-                onChange={(event) => {
-                  seekTo(Number(event.target.value))
-                }}
-                className="h-1.5 w-full accent-[var(--sc-accent)]"
-              />
+              <div className="relative flex-1 flex items-center">
+                {bufferedPct > 0 && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 left-0 h-1.5 -translate-y-1/2 rounded-full bg-white/30"
+                    style={{ width: `${bufferedPct}%` }}
+                  />
+                )}
+                <input
+                  type="range"
+                  aria-label="Progresso do vídeo"
+                  aria-valuemin={0}
+                  aria-valuemax={effectiveDuration || 100}
+                  aria-valuenow={Math.floor(currentTime)}
+                  aria-valuetext={`${formatClock(currentTime)} de ${effectiveDuration > 0 ? formatClock(effectiveDuration) : 'ao vivo'}`}
+                  min={0}
+                  max={effectiveDuration || Math.max(currentTime + 60, 100)}
+                  step={1}
+                  value={Math.min(currentTime, effectiveDuration || Math.max(currentTime + 60, 100))}
+                  onChange={(event) => {
+                    seekTo(Number(event.target.value))
+                  }}
+                  className="relative z-10 h-1.5 w-full accent-[var(--sc-accent)]"
+                />
+              </div>
             </div>
-            <span className="w-12 text-xs font-medium tabular-nums text-white/65">
+            <span className="sc-tabular shrink-0 text-xs font-medium text-white/75">
               {effectiveDuration > 0 ? formatClock(effectiveDuration) : '--:--'}
+              {effectiveDuration > currentTime && (
+                <span className="ml-2 hidden text-[11px] text-white/50 sm:inline">
+                  · Termina às{' '}
+                  {new Date(nowEpochMs + ((effectiveDuration - currentTime) / playbackRate) * 1000).toLocaleTimeString('pt-BR', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </span>
+              )}
             </span>
           </div>
 
@@ -2222,7 +2451,14 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
           <PlayerTrackMenu
             audioTracks={streamInfo?.audio ?? []}
             embeddedSubtitles={streamInfo?.subtitles ?? []}
-            subtitleTracks={subtitleTracks}
+            subtitleTracks={
+              droppedSubUrl
+                ? [
+                    ...subtitleTracks,
+                    { label: 'Legenda local (arrastada)', url: droppedSubUrl },
+                  ]
+                : subtitleTracks
+            }
             audioStream={audioStream}
             subtitleStream={subtitleStream}
             selectedSubtitleUrl={selectedSubtitleUrl}
@@ -2266,6 +2502,168 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
               }
             }}
           />
+        )}
+
+        {/* Temporary 2x Hold Badge */}
+        {tempSpeed2x && (
+          <div className="pointer-events-none absolute top-6 left-1/2 z-30 -translate-x-1/2 rounded-full border border-[var(--sc-accent)]/60 bg-black/80 px-4 py-1 text-xs font-bold text-[var(--sc-accent)]">
+            2x
+          </div>
+        )}
+
+        {/* Optional Fullscreen Clock */}
+        {fullscreenClock && !isMinimized && (
+          <div className="sc-tabular pointer-events-none absolute top-5 right-20 z-20 rounded-full border border-white/10 bg-black/55 px-3 py-1 text-xs font-semibold text-white/85">
+            {clockLabel}
+          </div>
+        )}
+
+        {/* Stream Quality & Stats Overlay (Hold/Toggle D) */}
+        {showStatsOverlay && !isMinimized && (
+          <div className="sc-mono pointer-events-auto absolute top-20 left-6 z-30 w-64 space-y-1.5 rounded-[var(--sc-radius-md)] border border-white/15 bg-black/85 p-3.5 text-[11px] text-white backdrop-blur-md">
+            <div className="flex items-center justify-between border-b border-white/10 pb-1.5 font-sans text-xs font-bold">
+              <span>Estatísticas do Stream</span>
+              <button type="button" onClick={() => setShowStatsOverlay(false)} className="text-white/60 hover:text-white cursor-pointer">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-white/60">Resolução</span>
+              <span>
+                {videoResolution.w}×{videoResolution.h}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-white/60">Buffer</span>
+              <span>{bufferedPct}%</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-white/60">Velocidade</span>
+              <span>{playbackRate}x</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-white/60">Escala (Z)</span>
+              <span>{videoScale}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-white/60">Volume</span>
+              <span>{muted ? '0%' : `${Math.round(volume * 100)}%`}</span>
+            </div>
+          </div>
+        )}
+
+        {/* Right-Click Context Menu */}
+        {contextMenu && (
+          <div
+            className="pointer-events-auto fixed z-50 w-52 space-y-1 rounded-[var(--sc-radius-md)] border border-white/15 bg-[#12141c]/95 p-1.5 text-xs text-white shadow-2xl backdrop-blur-xl"
+            style={{ left: contextMenu.x, top: contextMenu.y }}
+            onMouseLeave={() => setContextMenu(null)}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(playbackUrl).catch(() => undefined)
+                setContextMenu(null)
+                setSeekToast('Link copiado')
+                window.setTimeout(() => setSeekToast(''), 1200)
+              }}
+              className="flex w-full items-center justify-between rounded px-2.5 py-2 text-left hover:bg-white/10 cursor-pointer"
+            >
+              <span>Copiar link do stream</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setVideoScale((prev) => (prev === 'contain' ? 'cover' : prev === 'cover' ? 'fill' : 'contain'))
+                setContextMenu(null)
+              }}
+              className="flex w-full items-center justify-between rounded px-2.5 py-2 text-left hover:bg-white/10 cursor-pointer"
+            >
+              <span>Escala: {videoScale}</span>
+              <span className="text-[10px] text-white/50">Z</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFullscreenClock((prev) => {
+                  const next = !prev
+                  try {
+                    localStorage.setItem(`savano-cine-fs-clock:${profileId}`, next ? '1' : '0')
+                  } catch {
+                    // ignore
+                  }
+                  return next
+                })
+                setContextMenu(null)
+              }}
+              className="flex w-full items-center justify-between rounded px-2.5 py-2 text-left hover:bg-white/10 cursor-pointer"
+            >
+              <span>Relógio: {fullscreenClock ? 'Ativo' : 'Oculto'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowStatsOverlay((prev) => !prev)
+                setContextMenu(null)
+              }}
+              className="flex w-full items-center justify-between rounded px-2.5 py-2 text-left hover:bg-white/10 cursor-pointer"
+            >
+              <span>Estatísticas</span>
+              <span className="text-[10px] text-white/50">D</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowShortcutsModal(true)
+                setContextMenu(null)
+              }}
+              className="flex w-full items-center justify-between rounded px-2.5 py-2 text-left hover:bg-white/10 cursor-pointer"
+            >
+              <span>Atalhos de teclado</span>
+              <span className="text-[10px] text-white/50">?</span>
+            </button>
+          </div>
+        )}
+
+        {/* Keyboard Shortcuts Guide Modal */}
+        {showShortcutsModal && (
+          <div
+            className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+            onClick={() => setShowShortcutsModal(false)}
+          >
+            <div
+              className="w-full max-w-md space-y-3 rounded-[var(--sc-radius-xl)] border border-white/15 bg-[#12141c] p-5 text-xs text-white shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+                <strong className="text-sm">Atalhos do Player</strong>
+                <button type="button" onClick={() => setShowShortcutsModal(false)} className="text-white/60 hover:text-white cursor-pointer">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  ['Espaço / K', 'Play / Pausar'],
+                  ['Segurar Espaço', 'Acelerar 2x'],
+                  ['← / →', 'Voltar / Avançar 10s'],
+                  ['↑ / ↓ ou Scroll', 'Volume'],
+                  ['M', 'Silenciar'],
+                  ['C', 'Idioma e legendas'],
+                  ['Shift + N', 'Próximo episódio'],
+                  ['F', 'Tela cheia'],
+                  ['Z', 'Escala (Contain/Cover/Fill)'],
+                  ['D', 'Estatísticas do stream'],
+                ].map(([key, desc]) => (
+                  <div key={key} className="flex items-center justify-between gap-2 rounded bg-white/5 px-2.5 py-1.5">
+                    <span className="text-white/75">{desc}</span>
+                    <kbd className="sc-mono rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-[var(--sc-accent)]">
+                      {key}
+                    </kbd>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </div>
