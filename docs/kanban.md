@@ -10,15 +10,26 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 
 | Prioridade | Cartão | Próxima verificação |
 | --- | --- | --- |
-| — | Nenhum cartão pendente no ciclo atual | Todos os itens do backlog foram implementados e verificados |
+| — | Nenhum cartão em andamento | Remodelagem principal aplicada e validada (18/18 E2E, 16/16 unit, lint e build verdes) |
 
 ## Próximo ciclo
 
 | Prioridade | Cartão | Resultado esperado |
 | --- | --- | --- |
-| — | Livre para novas ideias | Todos os itens de `docs/backlog-exploratorio.md` foram concluídos neste ciclo |
+| P2 | **Modularização estrutural adicional (`App.tsx`, `VideoPlayer.tsx`, `AdminView.tsx`, `AddonDetailView.tsx`)** | Extração opcional em subarquivos menores sem alteração de comportamento |
+| P2 | **Nova release APK Android (`Rule 1.0` / `Rule 2.0`)** | Gerar APK release assinado com os layouts Noir Âmbar atualizados |
 
 ## Concluído
+
+- **Remodelagem Frontend & Experiências (`Rule 8.0` / `savano-frontend-craft`)**:
+  - **Fundação & Primitivos (`1.5–1.9`):** `Outfit` + `Instrument Sans` + `JetBrains Mono` (`tabular-nums`), `--sc-accent-ink` (contraste WCAG AA `9.7:1` no âmbar e `6.8:1` no claro), remoção de `animate-ping` no `SavanoLoader`, remoção de `eyebrow` obrigatório no `Modal`, `CatalogSkeleton` temático e `Button`/`Badge` corrigidos.
+  - **Shell, Home & Cards (`2.3–2.6`):** `Sidebar`, `HeroCarousel`, `MediaCard`, `AddonCarouselRow` e cabeçalho/resultados do `App.tsx` sem `text-white` hardcoded, sem `animate-spin` no Atualizar e com `sc-tabular` + alvos ampliados.
+  - **Descoberta Multi-Tema & Comunidade (`4.1–4.7`):** novo endpoint `GET /api/discover/surprise` (`scripts/discover-surprise.mjs` + 3 testes unitários) com suporte a múltiplos temas combináveis, filtro Kids/não-assistidos e busca em addons; `SurprisePickerView.tsx` refeito do zero (Roleta tátil com parada exata no centro, Swipe arrastável com `←`/`→` e Batalha 1v1, zero emojis e zero gradientes roxos); `SocialFeedView.tsx` e `SocialRecommendModal.tsx` remodelados sem grid 3x3 clichê.
+  - **Detalhes, Perfis, Telemetria, Remoto & Android (`3.2`, `3.4`, `5.3–5.4`, `6.1–6.2`, `7.2–7.4`, `8.1`):** remoção do emoji `🇧🇷` em `AddonDetailView`, `OnlineCatalogView`, `DownloadsPanel`, `ProfileGate`, `PinGate`, `TelemetryDashboard` (temático nos 3 temas com `sc-tabular`/`sc-mono`), `PlayerTrackMenu`, `RemoteControlView` ergonômico (`>= 48px`) e layouts nativos Android (`activity_connect.xml` + `activity_main.xml`) alinhados ao Noir Âmbar.
+  - **Suíte & Infraestrutura de Teste (`vite.config.ts`, `test-e2e-isolated.mjs`, `critical-flows.spec.ts`):** correção de proxy/porta isolada (`CINE_API_PORT` + `preview.proxy`) e atualização dos fluxos E2E com **18/18 testes Playwright passando** + **16/16 testes unitários** + `oxlint` e `vite build` zerados.
+
+- **1.2–1.4 — DNA Visual, `docs/design-preview.html` & `docs/style-guide.md` (`Rule 3.12` + `Rule 8.1`)**: par tipográfico **Outfit + Instrument Sans** (+ **JetBrains Mono** para métricas tabulares), 3 paletas preservadas com contraste AA (`--sc-accent-ink`), geometria concêntrica e regras anti-AI-slop consolidadas.
+- **1.1 — Sincronização `origin/main` (`69d6022`) & Mapeamento Frontend (`Rule 8.0`)**: branch atualizada com `frontend-design-and-polish.md` e `savano-frontend-craft`, e inventário completo das 8 frentes registrado.
 
 - **Segurança, Banco Isolado E2E, WCAG 2.2, Unificação Online, ETag/HWAccel & Debrid (`security-url.mjs`, `test-e2e-isolated.mjs`, `Modal.tsx`, `AddonDetailView`, `VideoPlayer`, `api-server.mjs`)**: proteção redirect-SSRF + `net.BlockList`/DNS, CORS estrito + headers defensivos, `CINE_DB_PATH` + runner `test:e2e:isolated`, focus trap + `aria-labelledby` em modais, timeline `role="slider"`, remoção do legado `AddonStreamModal`, `DELETE /api/progress` no Continue assistindo local, setas no histórico de busca, `ETag/304` em `/api/library`, detecção de encoder GPU (`NVENC/QSV/AMF`), integração Debrid opcional e Auto-Skip/Abrir no VLC.
 - **Otimização de Streaming Addons/Torrent & Isolamento de TV/Séries (`torrent-stream.mjs`, `stremio-addons.mjs`, `api-server.mjs`, `OnlineCatalogView`, `AddonDetailView`, `VideoPlayer`)**: isolamento estrito de peças + prioridade do `moov` atom, 18 trackers, `POST /api/addons/torrent-prepare`, FFmpeg low-latency, proxy HTTP/HLS (`http-proxy`) e transcode (`http-transcode`) com `proxyHeaders`/`notWebReady`, circuit breaker em legendas, isolamento de catálogos `tv` na aba **TV / Ao Vivo**, remoção de episódios soltos/sem capa nas séries, ordenação inteligente + botão **Assistir Melhor Fonte**, telemetria de loading + **Trocar fonte agora** e auto-fallback em cascata (8s 0-peer e erro HTTP/codec).

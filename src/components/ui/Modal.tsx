@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react'
 type ModalProps = {
   open: boolean
   onClose: () => void
+  /** @deprecated Kept for backwards compatibility; ignored under Rule 8.3 (no decorative eyebrows). */
   eyebrow?: string
   title: string
   subtitle?: string
@@ -15,7 +16,6 @@ type ModalProps = {
 export function Modal({
   open,
   onClose,
-  eyebrow,
   title,
   subtitle,
   maxWidthClass = 'max-w-3xl',
@@ -78,12 +78,7 @@ export function Modal({
       >
         <div className="flex items-start justify-between gap-4 border-b border-[var(--sc-border-subtle)] px-6 py-4">
           <div className="min-w-0">
-            {eyebrow && (
-              <p className="m-0 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--sc-accent)]">
-                {eyebrow}
-              </p>
-            )}
-            <h2 id={titleId} className="mt-0.5 mb-0 truncate text-lg font-bold text-[var(--sc-text-primary)]">{title}</h2>
+            <h2 id={titleId} className="m-0 truncate text-lg font-bold text-[var(--sc-text-primary)]">{title}</h2>
             {subtitle && (
               <p className="mt-1 mb-0 text-xs text-[var(--sc-text-secondary)]">{subtitle}</p>
             )}
@@ -92,7 +87,7 @@ export function Modal({
             type="button"
             aria-label="Fechar"
             onClick={onClose}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)] transition hover:bg-[var(--sc-bg-surface-hover)] hover:text-[var(--sc-text-primary)] cursor-pointer"
+            className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)] transition hover:bg-[var(--sc-bg-surface-hover)] hover:text-[var(--sc-text-primary)] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>

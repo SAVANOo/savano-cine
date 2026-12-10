@@ -57,3 +57,35 @@ Objetivo: Consolidar achados técnicos reais da base de código e referências d
 | **Auto-Skip de Abertura & Auto-Play Próximo Episódio** | Preferência por perfil para pular abertura automaticamente ou avançar para o próximo episódio sem clique. |
 | **Botão "Reproduzir em App Externo" (VLC / MX Player)** | Link/intent `vlc://` ou `intent://` no player mobile/desktop para streams H.265/AC3 pesados sem transcode. |
 | **Perfis com Preferência de Áudio/Legenda Persistida** | Configuração explícita por perfil (*Dublado primeiro* vs *Legendado original + 2ª legenda de estudo*). |
+
+---
+
+## 6. Ciclo 2 — Expansão de Experiência, Design Craft & Produto (2026-12-10)
+
+### A. Descoberta & "Me Surpreenda"
+- **Histórico de Sorteios na Sessão:** trilha visual dos últimos títulos sorteados na Roleta para comparar e voltar sem perder um achado ao clicar em "Girar de novo".
+- **Ações Diretas nos Resultados:** botão **"Salvar na Minha Lista"** direto no card vencedor da Roleta e no campeão da Batalha 1v1.
+- **Filtros Avançados em `GET /api/discover/surprise`:** suporte a **década/ano** (Anos 80/90, 2000s, Recentes), **duração máxima** (para sessões curtas `< 100 min`), **nota mínima** e exclusão de títulos já rejeitados na sessão.
+- **Modo "Sessão em Grupo":** combinar preferências/temas de 2 perfis da casa para achar o meio-termo ideal para assistir juntos.
+
+### B. Home, Catálogo & Navegação
+- **Atalhos Rápidos de Contexto na Home:** chips discretos ("Para ver hoje", "Curtos", "Recém-adicionados", "Clássicos") sem sair da Home.
+- **Sagas & Coleções Enriquecidas:** ordem cronológica automática dentro das sagas (*Homem-Aranha*, *Nárnia*, *Maze Runner*, etc.) com indicador visual de quantos filmes da saga já foram assistidos.
+- **Comparador de Versões:** quando um filme tem múltiplas versões locais (`720p` / `1080p` / `4K` / Dublado / Legendado), exibir resumo claro de codec/idioma antes do play.
+
+### C. Comunidade & Perfis
+- **Ação Direta em Indicações (`SocialFeedView`):** botão **"+ Minha Lista"** e **"Assistir agora"** direto nos cards de *Indicados para você*.
+- **Filtros no Diário da Comunidade:** alternar entre *Tudo*, *Minhas avaliações*, *Indicações para mim* e busca por título.
+- **Estatísticas Visuais de Perfil:** gênero favorito, total de horas assistidas (`tabular-nums`) e últimas conquistas da casa.
+
+### D. Player, Watch Party & Controle Remoto
+- **Seek Direto no `RemoteControlView`:** exibir pôster do título em reprodução + slider de timeline interativa no celular (hoje apenas `±10s`) e seletor rápido de faixa de áudio/legenda pelo celular.
+- **Watch Party Aprimorado:** reações rápidas sincronizadas, indicador de quem está na sala e envio de convite rápido entre perfis.
+- **Player Audio/Legenda Inteligente:** pré-seleção automática por perfil (ex.: *sempre PT-BR dublado* para Kids/Convidado, *original + legenda PT-BR* para Admin).
+
+### E. Arquitetura, Acessibilidade (`Rule 5.4` / `Rule 8.4`) & Android
+- **Auditoria `@axe-core/playwright`:** suíte automatizada garantindo contraste WCAG AA (`>= 4.5:1`) e zero violações nos 3 temas (*Noir Âmbar*, *Claro*, *Momolada*) e em `375x812`.
+- **Varredura Final de Cores Hardcoded & Monolitos:** eliminar as 6 ocorrências restantes em `App.tsx`, validar `AdminView` / `ShowDetailView` / `CatalogModals` no tema Claro/Momolada e extrair subcomponentes de `VideoPlayer.tsx`, `App.tsx`, `AddonDetailView.tsx` e `AdminView.tsx`.
+- **Code-Splitting Vite:** configurar `manualChunks` em `vite.config.ts` para separar `hls.js` (`586 kB`) e reduzir o bundle inicial.
+- **Mídia & Docs Atualizados:** regenerar screenshots oficiais (`docs/media/*.png` e `demo.webm`) refletindo a nova UI.
+- **App Android (`Rule 1.0` / `Rule 2.0`):** atalho de reconexão rápida com último servidor conhecido, suporte a deep-link de Controle Remoto direto no app e publicação de nova release APK com os layouts Noir Âmbar atualizados.

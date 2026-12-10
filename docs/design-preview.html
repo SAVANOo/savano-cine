@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark" data-font="jakarta">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Savano Cine — Design Preview &amp; DNA Visual (Rule 3.12 / Rule 8.1)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --sc-bg-canvas: #090a0d;
+        --sc-bg-elevated: #12141a;
+        --sc-bg-surface: #15181e;
+        --sc-bg-surface-hover: #1d212b;
+        --sc-border-subtle: rgba(255, 255, 255, 0.09);
+        --sc-border-strong: rgba(255, 255, 255, 0.18);
+        --sc-text-primary: #fafaf9;
+        --sc-text-secondary: #b8b5b0;
+        --sc-text-muted: #8a8680;
+        --sc-accent: #f59e0b;
+        --sc-accent-hover: #fbbf24;
+        --sc-accent-ink: #090a0d;
+        --sc-accent-soft: rgba(245, 158, 11, 0.18);
+        --sc-rose: #f43f5e;
+        --sc-success: #22c55e;
+        --sc-shadow-card: 0 12px 28px rgba(0, 0, 0, 0.48);
+        --sc-font-display: "Space Grotesk", "Plus Jakarta Sans", system-ui, sans-serif;
+        --sc-font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+        --sc-font-mono: "JetBrains Mono", ui-monospace, monospace;
+      }
+
+      :root[data-theme="light"] {
+        --sc-bg-canvas: #f3f4f8;
+        --sc-bg-elevated: #ffffff;
+        --sc-bg-surface: #e7eaf2;
+        --sc-bg-surface-hover: #dce1ec;
+        --sc-border-subtle: rgba(17, 19, 26, 0.11);
+        --sc-border-strong: rgba(17, 19, 26, 0.22);
+        --sc-text-primary: #11131a;
+        --sc-text-secondary: #434a5c;
+        --sc-text-muted: #666e82;
+        --sc-accent: #d97706;
+        --sc-accent-hover: #b45309;
+        --sc-accent-ink: #090a0d;
+        --sc-accent-soft: rgba(217, 119, 6, 0.16);
+        --sc-shadow-card: 0 10px 24px rgba(17, 19, 26, 0.08);
+      }
+
+      :root[data-theme="momolada"] {
+        --sc-bg-canvas: #ffeaf4;
+        --sc-bg-elevated: #fff6fb;
+        --sc-bg-surface: #ffd6ea;
+        --sc-bg-surface-hover: #ffc2e0;
+        --sc-border-subtle: rgba(214, 31, 122, 0.18);
+        --sc-border-strong: rgba(214, 31, 122, 0.34);
+        --sc-text-primary: #3d0c27;
+        --sc-text-secondary: #74264f;
+        --sc-text-muted: #9e4d78;
+        --sc-accent: #e11d74;
+        --sc-accent-hover: #be185d;
+        --sc-accent-ink: #ffffff;
+        --sc-accent-soft: rgba(225, 29, 116, 0.16);
+        --sc-shadow-card: 0 10px 24px rgba(214, 31, 122, 0.12);
+      }
+
+      :root[data-font="jakarta"] {
+        --sc-font-display: "Space Grotesk", "Plus Jakarta Sans", system-ui, sans-serif;
+        --sc-font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+      }
+      :root[data-font="outfit"] {
+        --sc-font-display: "Outfit", "Instrument Sans", system-ui, sans-serif;
+        --sc-font-sans: "Instrument Sans", system-ui, sans-serif;
+      }
+      :root[data-font="syne"] {
+        --sc-font-display: "Syne", "Inter", system-ui, sans-serif;
+        --sc-font-sans: "Inter", system-ui, sans-serif;
+      }
+
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--sc-bg-canvas);
+        color: var(--sc-text-primary);
+        font-family: var(--sc-font-sans);
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        transition: background 180ms ease, color 180ms ease;
+      }
+      .tabular { font-variant-numeric: tabular-nums; }
+      .mono { font-family: var(--sc-font-mono); font-variant-numeric: tabular-nums; }
+      h1, h2, h3 { font-family: var(--sc-font-display); letter-spacing: -0.02em; }
+
+      .wrap { max-width: 1240px; margin: 0 auto; padding: 28px 24px 80px; }
+
+      /* Sticky Control Bar */
+      .studio-bar {
+        position: sticky; top: 12px; z-index: 40;
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+        padding: 12px 16px; border-radius: 18px;
+        border: 1px solid var(--sc-border-strong);
+        background: var(--sc-bg-elevated);
+        box-shadow: var(--sc-shadow-card);
+        margin-bottom: 28px;
+      }
+      .studio-brand { display: flex; align-items: center; gap: 12px; }
+      .studio-brand strong { display: block; font-family: var(--sc-font-display); font-size: 1rem; }
+      .studio-brand span { display: block; font-size: 0.78rem; color: var(--sc-text-secondary); }
+
+      .controls-group { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+      .seg {
+        display: inline-flex; padding: 4px; gap: 4px;
+        border-radius: 12px; border: 1px solid var(--sc-border-subtle); background: var(--sc-bg-surface);
+      }
+      .seg button {
+        min-height: 36px; padding: 6px 12px; border: none; border-radius: 8px;
+        background: transparent; color: var(--sc-text-secondary); font-family: inherit;
+        font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: background 140ms ease, color 140ms ease;
+      }
+      .seg button[aria-pressed="true"] {
+        background: var(--sc-accent); color: var(--sc-accent-ink);
+      }
+      .seg button:focus-visible, .btn:focus-visible, .chip:focus-visible {
+        outline: 2px solid var(--sc-accent-hover); outline-offset: 2px;
+      }
+
+      /* Section Frame */
+      .block {
+        margin-bottom: 28px;
+        border-radius: 20px;
+        border: 1px solid var(--sc-border-subtle);
+        background: var(--sc-bg-elevated);
+        padding: 22px;
+      }
+      .block-head {
+        display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px;
+        margin-bottom: 16px;
+      }
+      .block-head h2 { margin: 0; font-size: 1.2rem; }
+      .block-head span { font-size: 0.84rem; color: var(--sc-text-secondary); }
+
+      /* Primitives Row */
+      .prim-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+      @media (max-width: 900px) { .prim-grid { grid-template-columns: 1fr; } }
+      .sub-card {
+        border-radius: 14px; border: 1px solid var(--sc-border-subtle);
+        background: var(--sc-bg-surface); padding: 14px;
+      }
+      .sub-card h3 { margin: 0 0 10px; font-size: 0.95rem; }
+
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid transparent;
+        font-family: inherit; font-size: 0.88rem; font-weight: 700; cursor: pointer;
+        transition: transform 120ms ease, background 150ms ease;
+      }
+      .btn:active { transform: scale(0.98); }
+      .btn-primary { background: var(--sc-accent); color: var(--sc-accent-ink); }
+      .btn-primary:hover { background: var(--sc-accent-hover); }
+      .btn-secondary {
+        background: var(--sc-bg-elevated); color: var(--sc-text-primary); border-color: var(--sc-border-strong);
+      }
+      .btn-secondary:hover { background: var(--sc-bg-surface-hover); }
+
+      /* SavanoLoader without animate-ping */
+      @keyframes scSnakeCrawl {
+        0% { stroke-dasharray: 26 160; stroke-dashoffset: 30; }
+        52% { stroke-dasharray: 26 160; stroke-dashoffset: -92; }
+        66%, 90% { stroke-dasharray: 125 160; stroke-dashoffset: 0; }
+        100% { stroke-dasharray: 26 160; stroke-dashoffset: 30; }
+      }
+      .snake-anim { animation: scSnakeCrawl 3s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+
+      /* Hero Preview */
+      .hero {
+        position: relative; overflow: hidden; border-radius: 20px;
+        border: 1px solid var(--sc-border-subtle);
+        background: linear-gradient(110deg, #090a0d 0%, #17130d 55%, #2b1d09 100%);
+        color: #fafaf9;
+        padding: 36px 28px;
+        min-height: 260px;
+        display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
+      }
+      .hero h1 { margin: 8px 0 6px; font-size: clamp(1.6rem, 3vw, 2.3rem); color: #fafaf9; }
+      .hero p { margin: 0 0 18px; max-width: 560px; color: rgba(250, 250, 249, 0.82); font-size: 0.94rem; }
+      .badge {
+        display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+        border-radius: 6px; font-size: 0.76rem; font-weight: 700;
+        background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35);
+      }
+
+      /* MediaCard Thematic */
+      .cards-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+      @media (max-width: 820px) { .cards-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      .mcard {
+        border-radius: 16px; border: 1px solid var(--sc-border-subtle);
+        background: var(--sc-bg-surface); padding: 8px;
+        transition: border-color 160ms ease, transform 160ms ease;
+      }
+      .mcard:hover { border-color: var(--sc-border-strong); transform: translateY(-2px); }
+      .mcard-poster {
+        aspect-ratio: 2 / 3; border-radius: 8px; /* 16px - 8px padding = 8px concentric */
+        background: linear-gradient(160deg, var(--sc-bg-surface-hover), var(--sc-bg-canvas));
+        display: flex; align-items: flex-end; padding: 10px; position: relative; overflow: hidden;
+      }
+      .mcard-bar {
+        position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,0.16);
+      }
+      .mcard-bar > span { display: block; height: 100%; background: var(--sc-accent); }
+      .mcard-body { padding: 10px 4px 4px; }
+      .mcard-title { margin: 0; font-size: 0.92rem; font-weight: 700; color: var(--sc-text-primary); }
+      .mcard-meta {
+        display: flex; align-items: center; justify-content: space-between;
+        margin-top: 4px; font-size: 0.78rem; color: var(--sc-text-secondary);
+      }
+
+      /* Roulette */
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+      .chip {
+        display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px;
+        border-radius: 10px; border: 1px solid var(--sc-border-subtle); background: var(--sc-bg-surface);
+        color: var(--sc-text-secondary); font-family: inherit; font-size: 0.84rem; font-weight: 600; cursor: pointer;
+      }
+      .chip[aria-pressed="true"] {
+        background: var(--sc-accent-soft); color: var(--sc-accent); border-color: var(--sc-accent);
+      }
+      .reel-stage {
+        position: relative; overflow: hidden; border-radius: 14px;
+        border: 1px solid var(--sc-border-strong); background: var(--sc-bg-canvas); padding: 20px 0 16px;
+      }
+      .reel-pointer {
+        position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+        width: 2px; height: 100%; background: var(--sc-accent); z-index: 3; pointer-events: none;
+      }
+      .reel-pointer::before {
+        content: ""; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+        border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 10px solid var(--sc-accent);
+      }
+      .reel-track { display: flex; gap: 12px; will-change: transform; }
+      .reel-card {
+        flex: 0 0 124px; border-radius: 10px; border: 1px solid var(--sc-border-subtle);
+        background: var(--sc-bg-surface); padding: 8px; text-align: center;
+      }
+      .reel-card.winner { border-color: var(--sc-accent); background: var(--sc-accent-soft); }
+      .reel-poster {
+        height: 82px; border-radius: 6px; background: var(--sc-bg-elevated);
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        font-size: 0.74rem; color: var(--sc-text-secondary); margin-bottom: 6px;
+      }
+      .reel-title { font-size: 0.78rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+      /* Asymmetric Community + Telemetry */
+      .asym-2 { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
+      @media (max-width: 860px) { .asym-2 { grid-template-columns: 1fr; } }
+      .tel-row {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 10px 12px; border-radius: 8px; background: var(--sc-bg-elevated);
+        border: 1px solid var(--sc-border-subtle); font-size: 0.85rem;
+      }
+      .tel-row + .tel-row { margin-top: 8px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <!-- Interactive Control Bar -->
+      <header class="studio-bar">
+        <div class="studio-brand">
+          <svg width="38" height="38" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="sg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#f59e0b" />
+                <stop offset="1" stop-color="#b45309" />
+              </linearGradient>
+            </defs>
+            <rect width="64" height="64" rx="16" fill="url(#sg)" />
+            <path d="M 20 45 H 36 C 40 45 43 42 43 38 C 43 34 40 31 36 31 H 27 C 23 31 20 28 20 24 C 20 20 23 17 27 17 H 41" stroke="white" stroke-width="5.8" stroke-linecap="round" />
+            <circle cx="45" cy="17" r="4.1" fill="#f43f5e" stroke="white" stroke-width="1.3" />
+            <polygon points="28,26.5 38,32 28,37.5" fill="#090a0d" />
+          </svg>
+          <div>
+            <strong>Savano Cine — Design Preview</strong>
+            <span>Rule 3.12 &amp; Rule 8.1 · Validação de Paletas, Tipografia e Blocos</span>
+          </div>
+        </div>
+
+        <div class="controls-group">
+          <div class="seg" role="group" aria-label="Tema">
+            <button type="button" data-set-theme="dark" aria-pressed="true">Noir Âmbar</button>
+            <button type="button" data-set-theme="light" aria-pressed="false">Claro</button>
+            <button type="button" data-set-theme="momolada" aria-pressed="false">Momolada</button>
+          </div>
+          <div class="seg" role="group" aria-label="Par Tipográfico">
+            <button type="button" data-set-font="jakarta" aria-pressed="true">Space + Jakarta</button>
+            <button type="button" data-set-font="outfit" aria-pressed="false">Outfit + Instrument</button>
+            <button type="button" data-set-font="syne" aria-pressed="false">Syne + Inter</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- 1. Primitives & Concentric Geometry -->
+      <section class="block">
+        <div class="block-head">
+          <h2>1. Primitivos, Contraste AA &amp; Geometria Concêntrica</h2>
+          <span>R_externo (16px) = R_interno (8px) + padding (8px)</span>
+        </div>
+        <div class="prim-grid">
+          <div class="sub-card">
+            <h3>Botões com Contraste WCAG AA</h3>
+            <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center">
+              <button class="btn btn-primary" type="button">Assistir agora</button>
+              <button class="btn btn-secondary" type="button">Detalhes</button>
+            </div>
+            <p style="margin:10px 0 0; font-size:0.8rem; color:var(--sc-text-secondary)">
+              Alvo mínimo <code>44px</code>; texto <code>#090a0d</code> no âmbar (9.7:1).
+            </p>
+          </div>
+
+          <div class="sub-card">
+            <h3>Assinatura Animada (Rule 5.8)</h3>
+            <div style="display:flex; align-items:center; gap:14px">
+              <svg width="48" height="48" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                <rect width="64" height="64" rx="16" fill="var(--sc-accent)" />
+                <path class="snake-anim" d="M 8 45 H 36 C 40 45 43 42 43 38 C 43 34 40 31 36 31 H 27 C 23 31 20 28 20 24 C 20 20 23 17 27 17 H 42" stroke="white" stroke-width="5.8" stroke-linecap="round" />
+                <polygon points="28,26.5 38,32 28,37.5" fill="#090a0d" />
+              </svg>
+              <div>
+                <strong style="font-size:0.88rem">SavanoLoader limpo</strong>
+                <div style="font-size:0.78rem; color:var(--sc-text-secondary)">Sem <code>animate-ping</code> nem spinner genérico.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sub-card">
+            <h3>Métricas Tabulares</h3>
+            <div class="mono" style="font-size:1.35rem; font-weight:600">01:42:18 / 02:14:00</div>
+            <div style="font-size:0.78rem; color:var(--sc-text-secondary); margin-top:4px">
+              <code>tabular-nums</code> evita trepidação em timers e P95.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Home Hero + MediaCards -->
+      <section class="block">
+        <div class="block-head">
+          <h2>2. Home Cinematográfica &amp; Cards 100% Temáticos</h2>
+          <span>Sem texto branco hardcoded quebrando Claro/Momolada</span>
+        </div>
+        <div class="hero">
+          <div>
+            <span class="badge">Filme · 2017</span>
+            <h1>Blade Runner 2049</h1>
+            <p>Um novo blade runner descobre um segredo enterrado há muito tempo que pode mergulhar o que resta da sociedade no caos.</p>
+            <div style="display:flex; flex-wrap:wrap; gap:10px">
+              <button class="btn btn-primary" type="button">Retomar sessão</button>
+              <button class="btn btn-secondary" type="button" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.2)">Mais informações</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="cards-row">
+          <article class="mcard">
+            <div class="mcard-poster"><div class="mcard-bar"><span style="width:68%"></span></div></div>
+            <div class="mcard-body">
+              <h3 class="mcard-title">Interestelar</h3>
+              <div class="mcard-meta"><span>2014 · Ficção</span><span class="tabular">4.9</span></div>
+            </div>
+          </article>
+          <article class="mcard">
+            <div class="mcard-poster"><div class="mcard-bar"><span style="width:22%"></span></div></div>
+            <div class="mcard-body">
+              <h3 class="mcard-title">Cidade de Deus</h3>
+              <div class="mcard-meta"><span>2002 · Drama</span><span class="tabular">5.0</span></div>
+            </div>
+          </article>
+          <article class="mcard">
+            <div class="mcard-poster"></div>
+            <div class="mcard-body">
+              <h3 class="mcard-title">Whiplash</h3>
+              <div class="mcard-meta"><span>2014 · Drama</span><span class="tabular">4.8</span></div>
+            </div>
+          </article>
+          <article class="mcard">
+            <div class="mcard-poster"></div>
+            <div class="mcard-body">
+              <h3 class="mcard-title">Parasita</h3>
+              <div class="mcard-meta"><span>2019 · Suspense</span><span class="tabular">4.9</span></div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- 3. Surprise Picker Roulette -->
+      <section class="block">
+        <div class="block-head">
+          <h2>3. Me Surpreenda — Multi-Tema + Roleta Tátil (Zero Emojis)</h2>
+          <span>Alimentado por <code>GET /api/discover/surprise</code></span>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px">
+          <div class="chips" id="preview-chips">
+            <button type="button" class="chip" aria-pressed="true" data-genre="Ficção Científica">Ficção Científica</button>
+            <button type="button" class="chip" aria-pressed="true" data-genre="Ação">Ação</button>
+            <button type="button" class="chip" aria-pressed="false" data-genre="Comédia">Comédia</button>
+            <button type="button" class="chip" aria-pressed="false" data-genre="Suspense">Suspense</button>
+          </div>
+          <button id="preview-spin" class="btn btn-primary" type="button">Girar Roleta</button>
+        </div>
+        <div class="reel-stage" id="preview-stage">
+          <div class="reel-pointer"></div>
+          <div id="preview-track" class="reel-track"></div>
+        </div>
+        <p id="preview-result" class="tabular" style="margin:10px 0 0; font-size:0.86rem; color:var(--sc-text-secondary)">
+          Selecione os temas e gire para validar a física e o alinhamento central.
+        </p>
+      </section>
+
+      <!-- 4. Community + Telemetry -->
+      <section class="block">
+        <div class="block-head">
+          <h2>4. Comunidade Assimétrica &amp; Telemetria Temática (<code>paneloui.com</code>)</h2>
+          <span>Legível nos 3 temas sem grid 3x3 clichê</span>
+        </div>
+        <div class="asym-2">
+          <div class="sub-card">
+            <h3>Diário da Casa (Comunidade)</h3>
+            <div class="tel-row">
+              <div><strong>Sávio</strong> avaliou <strong>Duna: Parte 2</strong></div>
+              <span class="tabular" style="color:var(--sc-accent); font-weight:700">5/5</span>
+            </div>
+            <div class="tel-row">
+              <div><strong>Convidado</strong> indicou <strong>Parasita</strong></div>
+              <button class="btn btn-secondary" style="min-height:34px; padding:0 12px; font-size:0.78rem" type="button">+ Minha Lista</button>
+            </div>
+          </div>
+
+          <div class="sub-card">
+            <h3>Telemetria P95</h3>
+            <div class="tel-row"><span><code>/api/library</code></span><span class="mono">18 ms</span></div>
+            <div class="tel-row"><span><code>/api/discover/surprise</code></span><span class="mono">142 ms</span></div>
+            <div class="tel-row"><span><code>/api/addons/streams</code></span><span class="mono">410 ms</span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      // Theme & Font Switchers
+      document.querySelectorAll('[data-set-theme]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const t = btn.getAttribute('data-set-theme');
+          document.documentElement.setAttribute('data-theme', t);
+          document.querySelectorAll('[data-set-theme]').forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+        });
+      });
+
+      document.querySelectorAll('[data-set-font]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const f = btn.getAttribute('data-set-font');
+          document.documentElement.setAttribute('data-font', f);
+          document.querySelectorAll('[data-set-font]').forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+        });
+      });
+
+      // Roulette
+      const movies = [
+        { title: 'Interestelar', year: '2014', genre: 'Ficção Científica' },
+        { title: 'Mad Max', year: '2015', genre: 'Ação' },
+        { title: 'Blade Runner 2049', year: '2017', genre: 'Ficção Científica' },
+        { title: 'Parasita', year: '2019', genre: 'Suspense' },
+        { title: 'Superbad', year: '2007', genre: 'Comédia' },
+        { title: 'Duna: Parte 2', year: '2024', genre: 'Ficção Científica' },
+        { title: 'John Wick', year: '2014', genre: 'Ação' },
+        { title: 'Corra!', year: '2017', genre: 'Suspense' },
+        { title: 'Se Beber, Não Case!', year: '2009', genre: 'Comédia' },
+      ];
+      const stage = document.getElementById('preview-stage');
+      const track = document.getElementById('preview-track');
+      const resultEl = document.getElementById('preview-result');
+      const spinBtn = document.getElementById('preview-spin');
+      const chips = document.querySelectorAll('#preview-chips .chip');
+
+      let pool = [];
+      function buildReel() {
+        const active = Array.from(chips).filter((c) => c.getAttribute('aria-pressed') === 'true').map((c) => c.getAttribute('data-genre'));
+        const filtered = active.length ? movies.filter((m) => active.includes(m.genre)) : movies;
+        const base = filtered.length ? filtered : movies;
+        pool = [];
+        while (pool.length < 32) pool.push(...base);
+        pool = pool.slice(0, 32);
+        track.style.transition = 'none';
+        track.style.transform = 'translateX(0px)';
+        track.innerHTML = pool
+          .map((m, i) => `<div class="reel-card" data-idx="${i}"><div class="reel-poster"><strong>${m.year}</strong><span>${m.genre}</span></div><div class="reel-title">${m.title}</div></div>`)
+          .join('');
+      }
+      chips.forEach((c) => {
+        c.addEventListener('click', () => {
+          c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+          buildReel();
+        });
+      });
+      buildReel();
+
+      let spinning = false;
+      spinBtn.addEventListener('click', () => {
+        if (spinning) return;
+        spinning = true;
+        track.querySelectorAll('.reel-card').forEach((el) => el.classList.remove('winner'));
+        track.style.transition = 'none';
+        track.style.transform = 'translateX(0px)';
+        void track.offsetWidth;
+        const idx = 18 + Math.floor(Math.random() * 8);
+        const card = track.querySelector(`[data-idx="${idx}"]`);
+        const offset = card.offsetLeft + card.offsetWidth / 2 - stage.clientWidth / 2;
+        track.style.transition = 'transform 1.5s cubic-bezier(0.12, 0.85, 0.18, 1)';
+        track.style.transform = `translateX(-${Math.max(0, offset)}px)`;
+        window.setTimeout(() => {
+          card.classList.add('winner');
+          const picked = pool[idx];
+          resultEl.innerHTML = `Sorteado: <strong style="color:var(--sc-accent)">${picked.title}</strong> (${picked.year} · ${picked.genre})`;
+          spinning = false;
+        }, 1550);
+      });
+    </script>
+  </body>
+</html>
