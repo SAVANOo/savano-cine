@@ -80,10 +80,9 @@ $Manifest = [ordered]@{
   targetSdk   = 35
   releasedAt  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
   changelog   = @(
-    "Release v$VersionName ($Abi): remodelagem completa do frontend (Rule 8.0) com tipografia Outfit + Instrument Sans",
-    "Nova experiência Me Surpreenda multi-tema (/api/discover/surprise) com Roleta tátil, Swipe e Batalha 1v1",
-    "Comunidade remodelada, Controle Remoto com slider de timeline e telas nativas Android em Noir Âmbar",
-    "Streaming local e addons Stremio com Dual-Audio, legendas em camada GPU e telemetria temática"
+    "Release v$VersionName ($Abi): player com tempo de término, MediaSession, 2x temporário e drag-drop de legendas",
+    "Calendário com exportação .ics, marcar temporada inteira como assistida e preferências do perfil",
+    "Instalação PWA integrada na sidebar e base visual Noir Âmbar com tipografia Outfit + Instrument Sans"
   )
 }
 if ($SignerSha256) { $Manifest.signerSha256 = $SignerSha256 }
