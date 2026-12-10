@@ -45,14 +45,19 @@ $SizeBytes = (Get-Item $DestApk).Length
 $SignerSha256 = ""
 
 $apksignerCmd = Get-Command apksigner -ErrorAction SilentlyContinue
-if (-not $apksignerCmd -and $env:ANDROID_HOME) {
-  $foundSigner = Get-ChildItem (Join-Path $env:ANDROID_HOME "build-tools") -Recurse -Filter "apksigner.bat" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+$sdkRoot = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } elseif ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "Android\Sdk" } else { "" }
+if (-not $apksignerCmd -and $sdkRoot -and (Test-Path $sdkRoot)) {
+  $foundSigner = Get-ChildItem (Join-Path $sdkRoot "build-tools") -Recurse -Filter "apksigner.bat" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
   if ($foundSigner) { $apksignerCmd = $foundSigner.FullName }
 }
 if ($apksignerCmd) {
+  $prevEap = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
   $verifyOut = & $apksignerCmd verify --verbose --print-certs $DestApk 2>&1 | Out-String
-  if ($LASTEXITCODE -ne 0) { throw "Falha na verificação criptográfica (apksigner): $verifyOut" }
-  if ($verifyOut -match 'Signer #1 certificate SHA-256 digest:\s*([a-fA-F0-9]{64})') {
+  $verifyExit = $LASTEXITCODE
+  $ErrorActionPreference = $prevEap
+  if ($verifyExit -ne 0) { throw "Falha na verificação criptográfica (apksigner): $verifyOut" }
+  if ($verifyOut -match '(?:Signer #1|V[23] Signer:?|Signer)\s+certificate SHA-256 digest:\s*([a-fA-F0-9]{64})') {
     $SignerSha256 = $Matches[1].ToLower()
   }
 }
