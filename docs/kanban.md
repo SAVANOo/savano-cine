@@ -29,6 +29,12 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 | P1 | **Addons — Botão Atualizar Manifesto (`Upgrade`) & avisos de fonte/addon offline (`v6.1.3`)** | Atualizar manifestos Stremio instalados com 1 clique e feedback claro de offline |
 | P1 | **App & PWA — Botão "Instalar App" (`beforeinstallprompt`) + `env(safe-area-inset-*)` (`v5.1.0`)** | Instalação PWA guiada na Sidebar e respeito a notch/barras do sistema no mobile |
 | P1 | **Calendário — Aba de Lançamentos & Próximos Episódios (`v5.0.0-beta.42`)** | Calendário visual com próximos episódios das séries acompanhadas pelo perfil |
+| P0 | **Player — Segurar `Espaço` / toque longo para acelerar `2x` temporariamente (`v5.0.0-beta.32`)** | Segurar Espaço ou toque longo acelera para `2x` e restaura a velocidade anterior ao soltar |
+| P0 | **Player — Atalhos `Shift+N` (próximo ep.), `M` (mudo), `C` (legenda) e guia de atalhos (`v5.0.0-beta.32`)** | Novos atalhos de teclado + popover/modal listando todos os atalhos disponíveis |
+| P1 | **Séries — Marcar temporada inteira como assistida (`v5.0.0-beta.19`)** | Botão por temporada em `ShowDetailView` e `AddonDetailView` para marcar/desmarcar todos os episódios de uma vez |
+| P1 | **Player — Pausar ao minimizar/trocar de aba + menu de contexto com "Copiar link do stream" (`v5.0.0-beta.21`/`30`)** | Opção por perfil para pausar ao ocultar janela + clique direito no player com copiar URL |
+| P1 | **Perfil — Tela/Modal dedicado de Preferências (`Settings`) (`v5.1.0`)** | Centralizar preferências do perfil (áudio/legenda padrão, auto-skip, pausar ao minimizar, escala de vídeo, tema e Smart TV) |
+| P1 | **Navegação — Busca por teclado em dropdowns & página `404 NotFound` amigável (`v6.1.3`)** | Digitar para filtrar menus longos (gêneros/idiomas/addons) e rota fallback limpa com retorno para a Home |
 | P2 | **TV ao Vivo — Suporte a Guia de Programação (EPG) em catálogos `tv` (`v5.0.0-beta.40`)** | Exibir programa atual/próximo quando o addon Stremio fornecer metadados EPG |
 | P2 | **Modularização estrutural adicional (`App.tsx`, `VideoPlayer.tsx`, `AdminView.tsx`, `AddonDetailView.tsx`)** | Extração em subarquivos menores sem alteração de comportamento |
 | P2 | **Ciclo 2 Backlog — Seek no Remote, Sessão em Grupo (`Me Surpreenda`), Sagas e `@axe-core/playwright`** | Itens complementares de [backlog-exploratorio.md](file:///C:/Users/savio/Desktop/Geral/Estudos%20Sávio/Projetos%20de%20programação/savano-cine/docs/backlog-exploratorio.md) |
