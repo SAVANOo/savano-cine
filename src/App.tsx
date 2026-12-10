@@ -14,6 +14,7 @@ import type {
 import { PinGate } from './components/profile/PinGate'
 import { ProfileGate } from './components/profile/ProfileGate'
 import { ProfileModal } from './components/profile/ProfileModal'
+import { ProfileSettingsModal } from './components/profile/ProfileSettingsModal'
 import { CatalogSkeleton } from './components/ui/CatalogSkeleton'
 import { OnboardingTour } from './components/ui/OnboardingTour'
 import { SavanoLoader } from './components/ui/SavanoLoader'
@@ -30,6 +31,9 @@ const SurprisePickerView = lazy(() =>
 )
 const SocialFeedView = lazy(() =>
   import('./components/social/SocialFeedView').then((m) => ({ default: m.SocialFeedView })),
+)
+const CalendarView = lazy(() =>
+  import('./components/calendar/CalendarView').then((m) => ({ default: m.CalendarView })),
 )
 const RemoteControlView = lazy(() =>
   import('./components/player/RemoteControlView').then((m) => ({ default: m.RemoteControlView })),
@@ -84,6 +88,7 @@ const VIEW_TO_KIND = {
   continuar: 'Continuar',
   descobrir: 'Descobrir',
   social: 'Social',
+  calendario: 'Calendário',
 } as const
 
 const KIND_TO_VIEW: Record<string, string> = {
@@ -94,9 +99,10 @@ const KIND_TO_VIEW: Record<string, string> = {
   Continuar: 'continuar',
   Descobrir: 'descobrir',
   Social: 'social',
+  Calendário: 'calendario',
 }
 
-function getInitialKindFromUrl(): 'Todos' | 'Local' | 'Online' | 'Filme' | 'Série' | 'Continuar' | 'Descobrir' | 'Social' {
+function getInitialKindFromUrl(): 'Todos' | 'Local' | 'Online' | 'Filme' | 'Série' | 'Continuar' | 'Descobrir' | 'Social' | 'Calendário' {
   if (typeof window === 'undefined') return 'Todos'
   const pathSlug = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase()
   const viewParam = new URLSearchParams(window.location.search).get('view')?.toLowerCase() || ''
@@ -144,7 +150,8 @@ export function App() {
     if (typeof window === 'undefined') return ''
     return new URLSearchParams(window.location.search).get('remote')?.trim() || ''
   })
-  const [activeKind, setActiveKind] = useState<'Todos' | 'Local' | 'Online' | 'Filme' | 'Série' | 'Continuar' | 'Descobrir' | 'Social'>(() => getInitialKindFromUrl())
+  const [activeKind, setActiveKind] = useState<'Todos' | 'Local' | 'Online' | 'Filme' | 'Série' | 'Continuar' | 'Descobrir' | 'Social' | 'Calendário'>(() => getInitialKindFromUrl())
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [activeGenre, setActiveGenre] = useState('Todos')
   const [sortOrder, setSortOrder] = useState<'default' | 'az' | 'year-desc'>('default')
   const [unwatchedOnly, setUnwatchedOnly] = useState(false)
@@ -1087,6 +1094,7 @@ export function App() {
           setEditingProfile(profile)
           setProfileEditorOpen(true)
         }}
+        onOpenPreferences={() => setSettingsOpen(true)}
         onGoHome={() => {
           setActiveAddonItem(null)
           setActiveKind('Todos')
@@ -1365,6 +1373,18 @@ export function App() {
                 setActiveKind('Todos')
               }}
               onToggleWatchlist={(item) => void toggleWatchlist(item)}
+            />
+          </Suspense>
+        ) : activeKind === 'Calendário' ? (
+          <Suspense fallback={<CatalogSkeleton />}>
+            <CalendarView
+              profileId={activeProfile.id}
+              catalog={catalog}
+              onOpenShow={(item) => {
+                setSelectedShow(item)
+                setActiveKind('Todos')
+              }}
+              onPlayShow={playLibraryItem}
             />
           </Suspense>
         ) : activeKind === 'Descobrir' ? (
@@ -2000,6 +2020,13 @@ export function App() {
             handleProfileChange(fallback)
           }
         }}
+      />
+
+      <ProfileSettingsModal
+        open={settingsOpen}
+        profileId={activeProfile.id}
+        profileName={activeProfile.name}
+        onClose={() => setSettingsOpen(false)}
       />
       {profileFading && <SavanoLoader fullscreen label="Trocando perfil..." />}
       <OnboardingTour

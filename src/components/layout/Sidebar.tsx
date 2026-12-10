@@ -1,6 +1,8 @@
 import {
+  Calendar,
   Check,
   ChevronDown,
+  Download,
   Film,
   FolderPlus,
   Gamepad2,
@@ -17,26 +19,35 @@ import {
   Puzzle,
   RefreshCw,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Tv,
   Users,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { MediaSource, Profile } from '../../domain/catalog'
 import { getAvatarStyle } from '../../domain/uiHelpers'
 import { SavanoLogo } from '../ui/SavanoLogo'
+
+type SidebarKind = 'Todos' | 'Local' | 'Online' | 'Filme' | 'Série' | 'Continuar' | 'Descobrir' | 'Social' | 'Calendário'
+
+type BeforeInstallPromptEvent = Event & {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
 
 type SidebarProps = {
   sources: MediaSource[]
   sourcesError: string
   activeProfile: Profile
   profiles: Profile[]
-  activeKind: 'Todos' | 'Local' | 'Online' | 'Filme' | 'Série' | 'Continuar' | 'Descobrir' | 'Social'
-  onSelectKind: (kind: 'Todos' | 'Local' | 'Online' | 'Filme' | 'Série' | 'Continuar' | 'Descobrir' | 'Social') => void
+  activeKind: SidebarKind
+  onSelectKind: (kind: SidebarKind) => void
   onSelectProfile: (profileId: string) => void
   onOpenProfileEditor: (profile?: Profile) => void
+  onOpenPreferences?: () => void
   onGoHome: () => void
   onOpenAdmin: () => void
   onOpenAddons: () => void
@@ -63,6 +74,7 @@ export function Sidebar({
   onSelectKind,
   onSelectProfile,
   onOpenProfileEditor,
+  onOpenPreferences,
   onGoHome,
   onOpenAdmin,
   onOpenAddons,
@@ -93,6 +105,16 @@ export function Sidebar({
   })
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
   const [desktopCollapsed, setDesktopCollapsed] = useState(false)
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
+
+  useEffect(() => {
+    const onBeforeInstall = (event: Event) => {
+      event.preventDefault()
+      setInstallPrompt(event as BeforeInstallPromptEvent)
+    }
+    window.addEventListener('beforeinstallprompt', onBeforeInstall)
+    return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall)
+  }, [])
 
   const markAvatarBroken = (url: string) => {
     setBrokenAvatarUrls((prev) => {
@@ -382,6 +404,7 @@ export function Sidebar({
           { key: 'Online' as const, label: 'Acervo Online', icon: Globe },
           { key: 'Descobrir' as const, label: 'Me Surpreenda', icon: Sparkles },
           { key: 'Social' as const, label: 'Comunidade', icon: Users },
+          { key: 'Calendário' as const, label: 'Calendário', icon: Calendar },
           { key: 'Filme' as const, label: 'Filmes', icon: Film },
           { key: 'Série' as const, label: 'Séries', icon: Tv },
         ].map(({ key, label, icon: Icon }) => {
@@ -499,6 +522,28 @@ export function Sidebar({
             <Tv className="h-3.5 w-3.5" />
             <span>{tvMode ? 'Modo Smart TV: Ativo' : 'Ativar Modo Smart TV'}</span>
           </button>
+          {onOpenPreferences && (
+            <button
+              type="button"
+              onClick={onOpenPreferences}
+              className="mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-[var(--sc-radius-sm)] border border-transparent bg-[var(--sc-bg-elevated)] px-2 py-1 text-[11px] font-semibold text-[var(--sc-text-secondary)] transition hover:text-[var(--sc-text-primary)] cursor-pointer"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>Preferências do perfil</span>
+            </button>
+          )}
+          {installPrompt && (
+            <button
+              type="button"
+              onClick={() => {
+                void installPrompt.prompt().then(() => setInstallPrompt(null))
+              }}
+              className="mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-[var(--sc-radius-sm)] border border-[var(--sc-accent)]/40 bg-[var(--sc-accent-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--sc-accent)] transition hover:opacity-90 cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Instalar App</span>
+            </button>
+          )}
         </div>
 
         {gamepadConnected && (
