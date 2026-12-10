@@ -45,7 +45,7 @@ export function MediaCard({ item, variant = 'poster', onPlay, onOpenDetails, onT
         type="button"
         onClick={handleCoverClick}
         aria-label={playable ? `Assistir ${item.title}` : `Abrir detalhes de ${item.title}`}
-        className={`sc-clickable-card relative w-full overflow-hidden border-0 bg-neutral-900 p-0 text-left ${
+        className={`sc-clickable-card relative w-full overflow-hidden border-0 bg-[var(--sc-bg-elevated)] p-0 text-left ${
           variant === 'landscape' ? 'aspect-video' : 'aspect-[2/3]'
         }`}
       >
@@ -54,12 +54,12 @@ export function MediaCard({ item, variant = 'poster', onPlay, onOpenDetails, onT
             src={imageUrl}
             alt={item.title}
             loading="lazy"
-            className="h-full w-full animate-none bg-neutral-800 object-cover transition-transform duration-300 group-hover:scale-105"
+            className="h-full w-full animate-none bg-[var(--sc-bg-surface-hover)] object-cover transition-transform duration-300 group-hover:scale-105"
           />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-neutral-800 via-neutral-900 to-black p-4 text-center">
-            <span className="line-clamp-3 text-sm font-bold text-white/90">{item.title}</span>
-            {item.year && <span className="mt-1 text-xs text-white/55">{item.year}</span>}
+          <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#1b1f2a] via-[#12141a] to-[#090a0d] p-4 text-center">
+            <span className="line-clamp-3 text-sm font-bold text-white/95">{item.title}</span>
+            {item.year && <span className="sc-tabular mt-1 text-xs text-white/65">{item.year}</span>}
           </div>
         )}
 
@@ -87,7 +87,7 @@ export function MediaCard({ item, variant = 'poster', onPlay, onOpenDetails, onT
                     onRemoveFromContinue(item)
                   }
                 }}
-                className="pointer-events-auto flex h-6 w-6 items-center justify-center rounded-full bg-black/80 text-white/85 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-red-600 hover:text-white cursor-pointer"
+                className="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full bg-black/80 text-white/90 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-red-600 hover:text-white cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </span>
@@ -119,10 +119,10 @@ export function MediaCard({ item, variant = 'poster', onPlay, onOpenDetails, onT
             className="min-w-0 flex-1 border-0 bg-transparent p-0 text-left cursor-pointer"
             title={`Mais informações sobre ${item.title}`}
           >
-            <h3 className="m-0 min-h-[2.5rem] line-clamp-2 text-sm font-semibold leading-snug text-white transition-colors group-hover:text-white">
+            <h3 className="m-0 min-h-[2.5rem] line-clamp-2 text-sm font-semibold leading-snug text-[var(--sc-text-primary)] transition-colors">
               {item.title}
             </h3>
-            <p className="mt-1 mb-0 truncate text-xs text-[var(--sc-text-secondary)]">
+            <p className="sc-tabular mt-1 mb-0 truncate text-xs text-[var(--sc-text-secondary)]">
               {item.year ? `${item.year} · ` : ''}
               {item.meta}
             </p>
@@ -135,10 +135,10 @@ export function MediaCard({ item, variant = 'poster', onPlay, onOpenDetails, onT
                 onClick={() => onToggleWatchlist(item)}
                 aria-label={item.inWatchlist ? `Remover ${item.title} da minha lista` : `Adicionar ${item.title} à minha lista`}
                 title={item.inWatchlist ? 'Na minha lista' : 'Adicionar à minha lista'}
-                className={`flex h-8 w-8 items-center justify-center rounded-full border transition ${
+                className={`flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-full border transition cursor-pointer ${
                   item.inWatchlist
-                    ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-white'
-                    : 'border-white/15 bg-white/8 text-white/85 hover:border-white/40 hover:bg-white/20 hover:text-white'
+                    ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
+                    : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] text-[var(--sc-text-secondary)] hover:border-[var(--sc-border-strong)] hover:bg-[var(--sc-bg-surface-hover)] hover:text-[var(--sc-text-primary)]'
                 }`}
               >
                 {item.inWatchlist ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
@@ -149,7 +149,7 @@ export function MediaCard({ item, variant = 'poster', onPlay, onOpenDetails, onT
               onClick={() => onOpenDetails(item)}
               aria-label={`Mais informações sobre ${item.title}`}
               title="Mais informações"
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/8 text-white/85 transition hover:border-white/40 hover:bg-white/20 hover:text-white"
+              className="flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] text-[var(--sc-text-secondary)] transition hover:border-[var(--sc-border-strong)] hover:bg-[var(--sc-bg-surface-hover)] hover:text-[var(--sc-text-primary)] cursor-pointer"
             >
               <Info className="h-4 w-4" />
             </button>
@@ -161,7 +161,7 @@ export function MediaCard({ item, variant = 'poster', onPlay, onOpenDetails, onT
             {(item.genres ?? []).slice(0, 2).map(translateGenre).join(' · ') || item.detail}
           </span>
           {stars > 0 && (
-            <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-[var(--sc-gold)]">
+            <span className="sc-tabular inline-flex shrink-0 items-center gap-0.5 font-semibold text-[var(--sc-accent)]">
               <Star className="h-3 w-3 fill-current" />
               {stars}
             </span>

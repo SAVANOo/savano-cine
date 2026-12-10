@@ -272,9 +272,6 @@ export function AdminView({
             Voltar ao catálogo
           </Button>
           <div>
-            <p className="m-0 text-[11px] font-bold uppercase tracking-widest text-[var(--sc-accent)]">
-              ADMINISTRAÇÃO
-            </p>
             <h1 className="m-0 text-2xl font-extrabold text-[var(--sc-text-primary)]">Painel do Catálogo</h1>
           </div>
         </div>

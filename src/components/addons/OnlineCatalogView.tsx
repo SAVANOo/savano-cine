@@ -281,7 +281,7 @@ export function OnlineCatalogView({
 
       {onlineProgress.length > 0 && (
         <div className="space-y-2.5">
-          <p className="m-0 text-xs font-bold uppercase tracking-wider text-[var(--sc-text-secondary)]">
+          <p className="m-0 text-sm font-bold text-[var(--sc-text-primary)]">
             Continuar assistindo (Online)
           </p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
@@ -316,7 +316,7 @@ export function OnlineCatalogView({
                   </div>
                   <div className="p-2">
                     <p className="truncate text-xs font-semibold text-[var(--sc-text-primary)]">{entry.title}</p>
-                    <p className="text-[10px] text-[var(--sc-text-muted)]">{pct}% assistido</p>
+                    <p className="sc-tabular text-[10px] text-[var(--sc-text-muted)]">{pct}% assistido</p>
                   </div>
                 </button>
               )
@@ -353,7 +353,7 @@ export function OnlineCatalogView({
               }}
               className="group overflow-hidden rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-left transition hover:border-[var(--sc-accent)] cursor-pointer"
             >
-              <div className="aspect-[2/3] w-full bg-gradient-to-br from-neutral-900 via-neutral-950 to-black">
+              <div className="aspect-[2/3] w-full bg-[var(--sc-bg-elevated)]">
                 {item.poster && !brokenPosters.has(item.poster) ? (
                   <img
                     src={item.poster}
@@ -367,7 +367,7 @@ export function OnlineCatalogView({
                 ) : (
                   <div className="flex h-full flex-col items-center justify-center p-3 text-center text-[var(--sc-text-muted)]">
                     {item.type === 'series' ? <Tv className="mb-2 h-7 w-7 opacity-60" /> : <Film className="mb-2 h-7 w-7 opacity-60" />}
-                    <span className="line-clamp-3 text-xs font-bold text-white/85">{item.name}</span>
+                    <span className="line-clamp-3 text-xs font-bold text-[var(--sc-text-primary)]">{item.name}</span>
                   </div>
                 )}
               </div>

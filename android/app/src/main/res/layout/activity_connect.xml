@@ -2,7 +2,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#08090D"
+    android:background="#090A0D"
     android:fillViewport="true">
 
     <LinearLayout
@@ -23,7 +23,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:text="Savano Cine"
-            android:textColor="#F5F5F7"
+            android:textColor="#FAFAF9"
             android:textSize="26sp"
             android:textStyle="bold" />
 
@@ -33,14 +33,14 @@
             android:layout_marginTop="6dp"
             android:gravity="center"
             android:text="Conecte ao servidor aberto no seu PC (mesmo Wi-Fi ou link de túnel)"
-            android:textColor="#B4B8C5"
+            android:textColor="#B8B5B0"
             android:textSize="13sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="28dp"
-            android:background="#161821"
+            android:background="#12141A"
             android:orientation="vertical"
             android:padding="18dp">
 
@@ -48,7 +48,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Endereço do Servidor"
-                android:textColor="#F5F5F7"
+                android:textColor="#FAFAF9"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
@@ -57,14 +57,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:layout_marginTop="10dp"
-                android:background="#1E212E"
+                android:background="#15181E"
                 android:hint="http://192.168.18.136:4174"
                 android:inputType="textUri"
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
                 android:singleLine="true"
-                android:textColor="#FFFFFF"
-                android:textColorHint="#7F8596"
+                android:textColor="#FAFAF9"
+                android:textColorHint="#8A8680"
                 android:textSize="14sp" />
 
             <Button
@@ -72,10 +72,10 @@
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:layout_marginTop="14dp"
-                android:backgroundTint="#E50914"
+                android:backgroundTint="#F59E0B"
                 android:text="Conectar ao Servidor"
                 android:textAllCaps="false"
-                android:textColor="#FFFFFF"
+                android:textColor="#090A0D"
                 android:textStyle="bold" />
 
             <ProgressBar

@@ -1196,8 +1196,8 @@ export function App() {
               )}
               {searchFocused && visibleSearchHistory.length > 0 && (
                 <div className="absolute top-12 right-0 left-0 z-40 overflow-hidden rounded-[var(--sc-radius-lg)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] py-1.5 shadow-2xl backdrop-blur-xl">
-                  <div className="flex items-center justify-between px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--sc-text-muted)]">
-                    <span>Buscas de {activeProfile.name}</span>
+                  <div className="flex items-center justify-between px-3 py-1 text-[11px] font-semibold text-[var(--sc-text-muted)]">
+                    <span>Buscas recentes · {activeProfile.name}</span>
                     <button
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}
@@ -1253,7 +1253,7 @@ export function App() {
                   setActiveGenre(event.target.value)
                   setSelectedShow(null)
                 }}
-                className="h-10 rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-4 text-xs font-semibold text-white focus:border-white/35 focus:outline-none"
+                className="h-10 rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-4 text-xs font-semibold text-[var(--sc-text-primary)] focus:border-[var(--sc-accent)] focus:outline-none"
               >
                 <option value="Todos">Todos os gêneros</option>
                 {genreOptions.map((genre) => (
@@ -1270,7 +1270,7 @@ export function App() {
                   setSortOrder(event.target.value as 'default' | 'az' | 'year-desc')
                   setSelectedShow(null)
                 }}
-                className="h-10 rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-4 text-xs font-semibold text-white focus:border-white/35 focus:outline-none"
+                className="h-10 rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-4 text-xs font-semibold text-[var(--sc-text-primary)] focus:border-[var(--sc-accent)] focus:outline-none"
               >
                 <option value="default">Ordem padrão</option>
                 <option value="az">Título (A–Z)</option>
@@ -1284,10 +1284,10 @@ export function App() {
                   setUnwatchedOnly((value) => !value)
                   setSelectedShow(null)
                 }}
-                className={`h-10 rounded-full border px-3.5 text-xs font-semibold transition ${
+                className={`h-10 rounded-full border px-3.5 text-xs font-semibold transition cursor-pointer ${
                   unwatchedOnly
-                    ? 'border-[var(--sc-accent)] bg-[var(--sc-accent)]/20 text-white'
-                    : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)] hover:text-white'
+                    ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
+                    : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
                 }`}
               >
                 Não assistidos
@@ -1369,6 +1369,7 @@ export function App() {
         ) : activeKind === 'Descobrir' ? (
           <Suspense fallback={<CatalogSkeleton />}>
             <SurprisePickerView
+              profileId={activeProfile.id}
               localCatalog={catalog}
               onlineTrending={homeTrendingOnline}
               onPlayLocal={playLibraryItem}
@@ -1438,7 +1439,7 @@ export function App() {
 
             {activeKind === 'Continuar' && onlineContinueItems.length > 0 && (
               <div className="space-y-3">
-                <h2 className="m-0 text-sm font-bold uppercase tracking-wider text-[var(--sc-text-secondary)]">
+                <h2 className="m-0 text-sm font-bold text-[var(--sc-text-primary)]">
                   Continuar assistindo (Online · Addons)
                 </h2>
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
@@ -1535,8 +1536,8 @@ export function App() {
                   if (groupItems.length === 0) return null
                   return (
                     <div key={kindGroup} className="space-y-3">
-                      <h2 className="m-0 text-sm font-bold uppercase tracking-wider text-[var(--sc-text-secondary)]">
-                        {kindGroup === 'Filme' ? 'Filmes' : 'Séries'} ({groupItems.length})
+                      <h2 className="m-0 text-sm font-bold text-[var(--sc-text-primary)]">
+                        {kindGroup === 'Filme' ? 'Filmes' : 'Séries'} <span className="sc-tabular text-[var(--sc-text-muted)]">({groupItems.length})</span>
                       </h2>
                       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
                         {groupItems.map((item) => (

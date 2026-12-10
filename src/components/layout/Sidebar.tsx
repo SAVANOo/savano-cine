@@ -144,7 +144,7 @@ export function Sidebar({
             type="button"
             onClick={() => setMobileDrawerOpen(true)}
             aria-label="Abrir menu"
-            className="flex h-9 w-9 items-center justify-center rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-primary)] cursor-pointer"
+            className="flex h-11 w-11 items-center justify-center rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-primary)] cursor-pointer"
           >
             <Menu className="h-5 w-5" />
           </button>
@@ -282,7 +282,7 @@ export function Sidebar({
             )}
           </span>
           <span className="min-w-0 flex-1">
-            <strong className="block truncate text-sm font-semibold text-white">
+            <strong className="block truncate text-sm font-semibold text-[var(--sc-text-primary)]">
               {activeProfile.name}
             </strong>
             <span className="block text-[11px] text-[var(--sc-text-muted)]">Trocar perfil</span>
@@ -296,8 +296,8 @@ export function Sidebar({
 
         {profileMenuOpen && (
           <div className="flex flex-col gap-1 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] p-2">
-            <p className="m-0 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--sc-text-muted)]">
-              Quem está assistindo?
+            <p className="m-0 px-2 py-1 text-xs font-semibold text-[var(--sc-text-secondary)]">
+              Perfis disponíveis
             </p>
             {profiles.map((profile) => {
               const style = getAvatarStyle(profile.avatarKey)
@@ -311,7 +311,9 @@ export function Sidebar({
                       setProfileMenuOpen(false)
                     }}
                     className={`flex min-w-0 flex-1 items-center gap-2 rounded-[var(--sc-radius-sm)] px-2 py-1.5 text-left text-xs transition cursor-pointer ${
-                      selected ? 'bg-white/12 text-white' : 'text-[var(--sc-text-secondary)] hover:bg-white/8 hover:text-white'
+                      selected
+                        ? 'bg-[var(--sc-accent-soft)] text-[var(--sc-text-primary)] font-semibold'
+                        : 'text-[var(--sc-text-secondary)] hover:bg-[var(--sc-bg-surface-hover)] hover:text-[var(--sc-text-primary)]'
                     }`}
                   >
                     <span
@@ -332,9 +334,9 @@ export function Sidebar({
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1 truncate">
                         <span className="truncate">{profile.name}</span>
-                        {profile.hasPassword && <Lock className="h-3 w-3 shrink-0 text-amber-300" />}
+                        {profile.hasPassword && <Lock className="h-3 w-3 shrink-0 text-[var(--sc-accent)]" />}
                       </span>
-                      <span className="block text-[10px] text-[var(--sc-text-muted)]">
+                      <span className="sc-tabular block text-[10px] text-[var(--sc-text-muted)]">
                         {profile.watchedCount ?? 0} assistido(s)
                       </span>
                     </span>
@@ -348,7 +350,7 @@ export function Sidebar({
                         onOpenProfileEditor(profile)
                         setProfileMenuOpen(false)
                       }}
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--sc-radius-sm)] text-[var(--sc-text-muted)] hover:bg-white/10 hover:text-white cursor-pointer"
+                      className="flex h-9 w-9 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-[var(--sc-radius-sm)] text-[var(--sc-text-muted)] hover:bg-[var(--sc-bg-surface-hover)] hover:text-[var(--sc-text-primary)] cursor-pointer"
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
@@ -362,7 +364,7 @@ export function Sidebar({
                 onOpenProfileEditor(undefined)
                 setProfileMenuOpen(false)
               }}
-              className="mt-1 flex items-center gap-2 rounded-[var(--sc-radius-sm)] border border-dashed border-white/15 px-2 py-1.5 text-xs text-[var(--sc-text-secondary)] hover:border-white/30 hover:text-white cursor-pointer"
+              className="mt-1 flex items-center gap-2 rounded-[var(--sc-radius-sm)] border border-dashed border-[var(--sc-border-subtle)] px-2 py-1.5 text-xs text-[var(--sc-text-secondary)] hover:border-[var(--sc-border-strong)] hover:text-[var(--sc-text-primary)] cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               Criar perfil
@@ -402,7 +404,7 @@ export function Sidebar({
               className={`flex shrink-0 items-center gap-2.5 rounded-[var(--sc-radius-md)] border px-3 py-2 text-sm font-medium transition cursor-pointer ${
                 active
                   ? 'border-[var(--sc-accent)]/45 bg-[var(--sc-accent-soft)] text-[var(--sc-text-primary)]'
-                  : 'border-transparent text-[var(--sc-text-secondary)] hover:bg-white/6 hover:text-white'
+                  : 'border-transparent text-[var(--sc-text-secondary)] hover:bg-[var(--sc-bg-surface)] hover:text-[var(--sc-text-primary)]'
               }`}
             >
               <Icon className="h-4 w-4 shrink-0" />
@@ -419,7 +421,7 @@ export function Sidebar({
               className={`flex shrink-0 items-center gap-2.5 rounded-[var(--sc-radius-md)] border px-3 py-2 text-sm font-medium transition cursor-pointer ${
                 addonsActive
                   ? 'border-[var(--sc-accent)]/45 bg-[var(--sc-accent-soft)] text-[var(--sc-text-primary)]'
-                  : 'border-transparent text-[var(--sc-text-secondary)] hover:bg-white/6 hover:text-white'
+                  : 'border-transparent text-[var(--sc-text-secondary)] hover:bg-[var(--sc-bg-surface)] hover:text-[var(--sc-text-primary)]'
               }`}
             >
               <Puzzle className="h-4 w-4 shrink-0" />
@@ -432,7 +434,7 @@ export function Sidebar({
               className={`flex shrink-0 items-center justify-between gap-2 rounded-[var(--sc-radius-md)] border px-3 py-2 text-sm font-medium transition cursor-pointer ${
                 adminActive && !addonsActive
                   ? 'border-[var(--sc-accent)]/45 bg-[var(--sc-accent-soft)] text-[var(--sc-text-primary)]'
-                  : 'border-transparent text-[var(--sc-text-secondary)] hover:bg-white/6 hover:text-white'
+                  : 'border-transparent text-[var(--sc-text-secondary)] hover:bg-[var(--sc-bg-surface)] hover:text-[var(--sc-text-primary)]'
               }`}
             >
               <span className="flex items-center gap-2.5">
@@ -440,7 +442,7 @@ export function Sidebar({
                 <span>Admin</span>
               </span>
               {adminBadgeCount > 0 && (
-                <span className="rounded-full bg-[var(--sc-accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--sc-accent-hover)]">
+                <span className="sc-tabular rounded-full bg-[var(--sc-accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--sc-accent)]">
                   {adminBadgeCount}
                 </span>
               )}
@@ -471,8 +473,8 @@ export function Sidebar({
                 onClick={() => onChangeTheme(opt.id)}
                 className={`rounded-[var(--sc-radius-sm)] px-1.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
                   theme === opt.id
-                    ? 'bg-[var(--sc-accent)] text-white'
-                    : 'bg-black/20 text-[var(--sc-text-secondary)] hover:text-white'
+                    ? 'bg-[var(--sc-accent)] text-[var(--sc-accent-ink)]'
+                    : 'bg-[var(--sc-bg-elevated)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
                 }`}
               >
                 {opt.label}
@@ -491,7 +493,7 @@ export function Sidebar({
             className={`mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-[var(--sc-radius-sm)] border px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
               tvMode
                 ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
-                : 'border-transparent bg-black/20 text-[var(--sc-text-secondary)] hover:text-white'
+                : 'border-transparent bg-[var(--sc-bg-elevated)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
             }`}
           >
             <Tv className="h-3.5 w-3.5" />
@@ -507,7 +509,7 @@ export function Sidebar({
         )}
         <div className="rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-3 py-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-white">
+            <span className="sc-tabular text-xs font-semibold text-[var(--sc-text-primary)]">
               {sourcesError ? 'API indisponível' : `${onlineCount}/${sources.length} fonte(s)`}
             </span>
             <span
@@ -520,7 +522,7 @@ export function Sidebar({
             {sources.map((source) => (
               <div key={source.id} className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="truncate text-[var(--sc-text-secondary)]">{source.name}</span>
-                <span className="shrink-0 text-[var(--sc-text-muted)]">{source.itemCount}</span>
+                <span className="sc-tabular shrink-0 text-[var(--sc-text-muted)]">{source.itemCount}</span>
               </div>
             ))}
           </div>
@@ -531,16 +533,16 @@ export function Sidebar({
             type="button"
             disabled={refreshing}
             onClick={onRefreshCatalog}
-            className="flex flex-1 items-center gap-1.5 rounded-[var(--sc-radius-sm)] px-2 py-1.5 text-xs text-[var(--sc-text-secondary)] hover:bg-white/8 hover:text-white cursor-pointer disabled:opacity-50"
+            className="flex flex-1 items-center gap-1.5 rounded-[var(--sc-radius-sm)] px-2 py-1.5 text-xs text-[var(--sc-text-secondary)] hover:bg-[var(--sc-bg-surface)] hover:text-[var(--sc-text-primary)] cursor-pointer disabled:opacity-50"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className="h-3.5 w-3.5" />
             {refreshing ? 'Atualizando...' : 'Atualizar'}
           </button>
           <button
             type="button"
             onClick={() => setAddingSource((value) => !value)}
             title="Adicionar fonte"
-            className="flex items-center gap-1 rounded-[var(--sc-radius-sm)] px-2 py-1.5 text-xs text-[var(--sc-text-secondary)] hover:bg-white/8 hover:text-white cursor-pointer"
+            className="flex items-center gap-1 rounded-[var(--sc-radius-sm)] px-2 py-1.5 text-xs text-[var(--sc-text-secondary)] hover:bg-[var(--sc-bg-surface)] hover:text-[var(--sc-text-primary)] cursor-pointer"
           >
             <FolderPlus className="h-3.5 w-3.5" />
             Fonte
@@ -550,7 +552,7 @@ export function Sidebar({
               type="button"
               onClick={onStartTour}
               title="Rever tutorial passo a passo"
-              className="flex items-center gap-1 rounded-[var(--sc-radius-sm)] px-2 py-1.5 text-xs text-[var(--sc-text-secondary)] hover:bg-white/8 hover:text-[var(--sc-accent)] cursor-pointer"
+              className="flex items-center gap-1 rounded-[var(--sc-radius-sm)] px-2 py-1.5 text-xs text-[var(--sc-text-secondary)] hover:bg-[var(--sc-bg-surface)] hover:text-[var(--sc-accent)] cursor-pointer"
             >
               <HelpCircle className="h-3.5 w-3.5" />
               Tutorial
@@ -564,19 +566,19 @@ export function Sidebar({
               value={sourceName}
               onChange={(event) => setSourceName(event.target.value)}
               placeholder="Nome (opcional)"
-              className="h-8 rounded border border-white/10 bg-black/40 px-2 text-xs text-white focus:border-[var(--sc-accent)] focus:outline-none"
+              className="h-9 rounded border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] px-2 text-xs text-[var(--sc-text-primary)] focus:border-[var(--sc-accent)] focus:outline-none"
             />
             <input
               value={sourcePath}
               onChange={(event) => setSourcePath(event.target.value)}
               placeholder="Pasta ou URL"
               required
-              className="h-8 rounded border border-white/10 bg-black/40 px-2 text-xs text-white focus:border-[var(--sc-accent)] focus:outline-none"
+              className="h-9 rounded border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] px-2 text-xs text-[var(--sc-text-primary)] focus:border-[var(--sc-accent)] focus:outline-none"
             />
             <button
               type="submit"
               disabled={savingSource}
-              className="h-8 rounded bg-[var(--sc-accent)] text-xs font-semibold text-white hover:bg-[var(--sc-accent-hover)] cursor-pointer"
+              className="h-9 rounded bg-[var(--sc-accent)] text-xs font-semibold text-[var(--sc-accent-ink)] hover:bg-[var(--sc-accent-hover)] cursor-pointer"
             >
               {savingSource ? 'Salvando...' : 'Salvar fonte'}
             </button>

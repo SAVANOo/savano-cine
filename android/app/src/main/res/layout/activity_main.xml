@@ -2,7 +2,7 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#08090D">
+    android:background="#090A0D">
 
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
         android:id="@+id/swipeRefresh"
@@ -26,7 +26,7 @@
         android:id="@+id/offlineOverlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#EE08090D"
+        android:background="#EE090A0D"
         android:gravity="center"
         android:orientation="vertical"
         android:padding="28dp"
@@ -36,7 +36,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Servidor desconectado"
-            android:textColor="#F5F5F7"
+            android:textColor="#FAFAF9"
             android:textSize="20sp"
             android:textStyle="bold" />
 
@@ -47,7 +47,7 @@
             android:layout_marginTop="8dp"
             android:gravity="center"
             android:text="Abra o Savano Cine no seu PC e toque em Tentar novamente."
-            android:textColor="#B4B8C5"
+            android:textColor="#B8B5B0"
             android:textSize="13sp" />
 
         <Button
@@ -55,10 +55,10 @@
             android:layout_width="220dp"
             android:layout_height="46dp"
             android:layout_marginTop="18dp"
-            android:backgroundTint="#E50914"
+            android:backgroundTint="#F59E0B"
             android:text="Tentar novamente"
             android:textAllCaps="false"
-            android:textColor="#FFFFFF" />
+            android:textColor="#090A0D" />
 
         <Button
             android:id="@+id/changeServerButton"
@@ -68,7 +68,7 @@
             android:backgroundTint="#1E212E"
             android:text="Trocar servidor"
             android:textAllCaps="false"
-            android:textColor="#F5F5F7" />
+            android:textColor="#FAFAF9" />
     </LinearLayout>
 
 </FrameLayout>

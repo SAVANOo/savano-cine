@@ -123,12 +123,12 @@ export function DownloadsPanel({ alwaysVisible = false, onRefreshCatalog }: Down
                       {item.mode.toUpperCase()} · {item.message} · {item.targetDir}
                     </p>
                   </div>
-                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-[var(--sc-text-primary)]">
+                  <span className="sc-tabular rounded-full bg-[var(--sc-bg-elevated)] px-2 py-0.5 text-[11px] font-bold text-[var(--sc-text-primary)]">
                     {item.status === 'qbittorrent' ? 'qBittorrent' : `${pct}%`}
                   </span>
                 </div>
                 {item.status !== 'qbittorrent' && (
-                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--sc-bg-elevated)]">
                     <div
                       className={`h-full transition-all ${done ? 'bg-emerald-500' : 'bg-[var(--sc-accent)]'}`}
                       style={{ width: `${pct}%` }}

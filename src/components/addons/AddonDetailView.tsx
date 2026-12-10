@@ -775,7 +775,7 @@ export function AddonDetailView({
                 {(
                   [
                     { id: 'all', label: 'Todas' },
-                    { id: 'pt', label: '🇧🇷 PT / Dublado' },
+                    { id: 'pt', label: 'PT / Dublado' },
                     { id: 'hd', label: '4K / 1080p' },
                   ] as const
                 ).map((f) => (

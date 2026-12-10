@@ -110,9 +110,9 @@ export function AddonCarouselRow({
                       />
                     ) : (
                       <div className="flex h-full flex-col items-center justify-center p-3 text-center">
-                        <span className="line-clamp-3 text-xs font-bold text-white/90">{item.name}</span>
+                        <span className="line-clamp-3 text-xs font-bold text-white/95">{item.name}</span>
                         {item.releaseInfo ? (
-                          <span className="mt-1 text-[10px] text-[var(--sc-text-muted)]">{item.releaseInfo}</span>
+                          <span className="sc-tabular mt-1 text-[10px] text-white/65">{item.releaseInfo}</span>
                         ) : null}
                       </div>
                     )}
@@ -137,7 +137,7 @@ export function AddonCarouselRow({
                       e.stopPropagation()
                       onRemove(item)
                     }}
-                    className="absolute top-2 right-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/80 text-white/80 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-red-600 hover:text-white cursor-pointer"
+                    className="absolute top-2 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-black/80 text-white/90 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-red-600 hover:text-white cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>

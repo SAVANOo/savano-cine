@@ -42,11 +42,11 @@ export function PinGate({ onUnlocked }: PinGateProps) {
       role="dialog"
       aria-modal="true"
       aria-label="Acesso protegido por PIN"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#08090d] px-6 text-white"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--sc-bg-canvas)] px-6 text-[var(--sc-text-primary)]"
     >
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-sm space-y-5 rounded-[var(--sc-radius-xl)] border border-white/15 bg-[#12141c] p-7 text-center shadow-2xl"
+        className="w-full max-w-sm space-y-5 rounded-[var(--sc-radius-xl)] border border-[var(--sc-border-strong)] bg-[var(--sc-bg-elevated)] p-7 text-center shadow-2xl"
       >
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]">
           <Lock className="h-6 w-6" />
@@ -64,7 +64,7 @@ export function PinGate({ onUnlocked }: PinGateProps) {
           value={pin}
           onChange={(e) => setPin(e.target.value)}
           placeholder="PIN de acesso"
-          className="w-full rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-4 py-2.5 text-center text-lg tracking-widest text-white outline-none focus:border-white/50"
+          className="w-full rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-4 py-2.5 text-center text-lg tracking-widest text-[var(--sc-text-primary)] outline-none focus:border-[var(--sc-accent)]"
         />
         {error ? <p className="text-xs text-red-400">{error}</p> : null}
         <Button type="submit" className="w-full" disabled={submitting}>

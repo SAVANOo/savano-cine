@@ -64,9 +64,9 @@ export function HeroCarousel({ items, onPlay, onOpenDetails, onToggleWatchlist }
           <div className="flex max-w-2xl flex-col justify-end">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <Badge tone="accent">{active.kind}</Badge>
-            {active.year && <Badge tone="dark">{active.year}</Badge>}
-            {(active.genres ?? []).slice(0, 3).map((genre) => (
-              <Badge key={genre} tone="neutral">
+            {active.year && <Badge tone="dark" className="sc-tabular">{active.year}</Badge>}
+            {(active.genres ?? []).slice(0, 2).map((genre) => (
+              <Badge key={genre} tone="dark">
                 {translateGenre(genre)}
               </Badge>
             ))}
@@ -76,7 +76,7 @@ export function HeroCarousel({ items, onPlay, onOpenDetails, onToggleWatchlist }
             {active.title}
           </h1>
 
-          <p className="mt-2 mb-0 text-xs font-medium text-[var(--sc-text-secondary)] sm:text-sm">
+          <p className="sc-tabular mt-2 mb-0 text-xs font-medium text-white/75 sm:text-sm">
             {active.meta}
             {active.resume?.season && active.resume?.episode
               ? ` · Continuar T${active.resume.season}:E${active.resume.episode}`
@@ -122,7 +122,7 @@ export function HeroCarousel({ items, onPlay, onOpenDetails, onToggleWatchlist }
               type="button"
               aria-label="Destaque anterior"
               onClick={() => setIndex((current) => (current - 1 + slides.length) % slides.length)}
-              className="absolute top-1/2 left-3 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/55 text-white/90 backdrop-blur-md transition hover:bg-black/80 sm:flex cursor-pointer"
+              className="absolute top-1/2 left-3 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/55 text-white/90 backdrop-blur-md transition hover:bg-black/80 sm:flex cursor-pointer"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -130,22 +130,26 @@ export function HeroCarousel({ items, onPlay, onOpenDetails, onToggleWatchlist }
               type="button"
               aria-label="Próximo destaque"
               onClick={() => setIndex((current) => (current + 1) % slides.length)}
-              className="absolute top-1/2 right-3 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/55 text-white/90 backdrop-blur-md transition hover:bg-black/80 sm:flex cursor-pointer"
+              className="absolute top-1/2 right-3 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/55 text-white/90 backdrop-blur-md transition hover:bg-black/80 sm:flex cursor-pointer"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
 
-            <div className="absolute right-6 bottom-5 z-20 flex items-center gap-1.5">
+            <div className="absolute right-5 bottom-4 z-20 flex items-center gap-1">
               {slides.map((slide, slideIndex) => (
                 <button
                   key={slide.id}
                   type="button"
                   aria-label={`Ir para destaque ${slideIndex + 1}`}
                   onClick={() => setIndex(slideIndex)}
-                  className={`h-2 rounded-full border-0 transition-all cursor-pointer ${
-                    slideIndex === safeIndex ? 'w-6 bg-white' : 'w-2 bg-white/35 hover:bg-white/60'
-                  }`}
-                />
+                  className="flex h-7 items-center justify-center border-0 bg-transparent px-1 cursor-pointer"
+                >
+                  <span
+                    className={`block h-2 rounded-full transition-all ${
+                      slideIndex === safeIndex ? 'w-6 bg-white' : 'w-2 bg-white/35 hover:bg-white/60'
+                    }`}
+                  />
+                </button>
               ))}
             </div>
           </>

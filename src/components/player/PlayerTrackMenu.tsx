@@ -93,7 +93,7 @@ export function PlayerTrackMenu({
   return (
     <div className="absolute right-6 bottom-24 z-30 grid max-h-[65vh] w-[min(92vw,480px)] grid-cols-2 gap-4 overflow-y-auto rounded-[var(--sc-radius-lg)] border border-white/15 bg-[#14161f]/95 p-5 shadow-2xl backdrop-blur-xl">
       <div className="flex flex-col gap-1.5 border-r border-white/10 pr-3">
-        <h4 className="m-0 mb-1 text-xs font-bold uppercase tracking-wider text-white">
+        <h4 className="m-0 mb-1 text-xs font-bold text-white">
           Idioma
         </h4>
         <button
@@ -126,7 +126,7 @@ export function PlayerTrackMenu({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <h4 className="m-0 mb-1 text-xs font-bold uppercase tracking-wider text-white">
+        <h4 className="m-0 mb-1 text-xs font-bold text-white">
           Legendas
         </h4>
         <button
