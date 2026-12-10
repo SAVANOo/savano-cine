@@ -19,3 +19,4 @@ Este arquivo é o ponto de entrada das regras replicadas em `.savano-playbook/ru
 - `Rule 5.0` — Qualidade, Acessibilidade, UX Mobile & Definition of Done ([security-and-quality.md](security-and-quality.md))
 - `Rule 6.0` — Código Limpo, Nomenclatura & Arquitetura ([clean-code-and-architecture.md](clean-code-and-architecture.md))
 - `Rule 7.0` — Runtime Local & Launcher Padronizado ([runtime-and-launcher.md](runtime-and-launcher.md))
+- `Rule 8.0` — Frontend Design, Anti-AI-Slop & Polish ([frontend-design-and-polish.md](frontend-design-and-polish.md))
