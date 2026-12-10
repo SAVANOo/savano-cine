@@ -36,6 +36,7 @@ export function parseWebVtt(vttText: string): VttCue[] {
     const text = lines
       .slice(timingIndex + 1)
       .join('\n')
+      .replace(/\{\\[^}]+\}/g, '')
       .replace(/<[^>]+>/g, '')
       .trim()
     if (text) cues.push({ start, end, text })

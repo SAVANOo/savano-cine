@@ -82,4 +82,12 @@ test('parseWebVtt and findActiveCueText parse cues and match timestamps for dual
   assert.equal(findActiveCueText(cues, 2.5), 'Olá mundo')
   assert.equal(findActiveCueText(cues, 6.2), 'Привет мир')
   assert.equal(findActiveCueText(cues, 10), '')
+
+  const assSample = `WEBVTT
+
+00:00:01.000 --> 00:00:03.000
+{\\an8}{\\pos(320,50)}Texto limpo
+`
+  const assCues = parseWebVtt(assSample)
+  assert.equal(assCues[0]?.text, 'Texto limpo')
 })
