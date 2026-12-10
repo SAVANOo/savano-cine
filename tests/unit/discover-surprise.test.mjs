@@ -87,3 +87,12 @@ test('buildSurprisePool respects isKids and excludeWatched', () => {
 test('SURPRISE_THEMES contains at least 6 distinct themes', () => {
   assert.ok(SURPRISE_THEMES.length >= 6)
 })
+
+test('buildSurprisePool filters by era (recent, 2000s, classic)', () => {
+  const recent = buildSurprisePool({ localItems: LOCAL_SAMPLE, era: 'recent', excludeWatched: false, seed: 1 })
+  assert.equal(recent.length, 0)
+
+  const twoThousands = buildSurprisePool({ localItems: LOCAL_SAMPLE, era: '2000s', excludeWatched: false, seed: 1 })
+  assert.ok(twoThousands.some((item) => item.title === 'Interestelar'))
+  assert.ok(twoThousands.some((item) => item.title === 'Superbad'))
+})

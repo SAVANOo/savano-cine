@@ -817,6 +817,7 @@ function detectHwEncoder(ffmpegAvailable) {
       .filter(Boolean)
     const kind = requestUrl.searchParams.get('kind') || 'all'
     const scope = requestUrl.searchParams.get('scope') || 'both'
+    const era = requestUrl.searchParams.get('era') || 'all'
     const excludeWatched = requestUrl.searchParams.get('excludeWatched') !== '0'
     const query = requestUrl.searchParams.get('q') || ''
     const seedRaw = Number(requestUrl.searchParams.get('seed'))
@@ -834,6 +835,7 @@ function detectHwEncoder(ffmpegAvailable) {
         themes,
         kind,
         scope,
+        era,
         excludeWatched,
         query,
         seed,

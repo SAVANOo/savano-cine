@@ -73,6 +73,21 @@ function isKidsBlocked(genres) {
   return (genres || []).some((g) => KIDS_BLOCKED_GENRES.has(normalize(g)))
 }
 
+function parseReleaseYear(value) {
+  const match = String(value || '').match(/\d{4}/)
+  return match ? Number(match[0]) : 0
+}
+
+function matchesEra(yearValue, era) {
+  if (!era || era === 'all') return true
+  const y = parseReleaseYear(yearValue)
+  if (!y) return false
+  if (era === 'recent') return y >= 2018
+  if (era === '2000s') return y >= 2000 && y <= 2017
+  if (era === 'classic') return y < 2000
+  return true
+}
+
 /**
  * Scores, filters, and deterministically shuffles local + online candidates
  * for multi-theme discovery without collapsing to a small static list.
@@ -85,6 +100,7 @@ export function buildSurprisePool({
   themes = [],
   kind = 'all',
   scope = 'both',
+  era = 'all',
   excludeWatched = true,
   query = '',
   seed = Date.now(),
@@ -105,6 +121,7 @@ export function buildSurprisePool({
       if (item.sourceStatus === 'offline') continue
       if (kind === 'movie' && item.kind !== 'Filme') continue
       if (kind === 'series' && item.kind !== 'Série') continue
+      if (!matchesEra(item.year, era)) continue
       if (isKids && isKidsBlocked(item.genres)) continue
       if (excludeWatched && ((item.progress ?? 0) >= 90 || watchedKeys.has(`local:${item.id}`))) continue
 
@@ -152,6 +169,7 @@ export function buildSurprisePool({
       const itemType = item.type === 'movie' ? 'movie' : 'series'
       if (kind === 'movie' && itemType !== 'movie') continue
       if (kind === 'series' && itemType === 'movie') continue
+      if (!matchesEra(item.releaseInfo, era)) continue
       if (isKids && isKidsBlocked(item.genres)) continue
 
       const key = `online:${itemType}:${item.id}`
@@ -211,7 +229,7 @@ export function buildSurprisePool({
  */
 export async function fetchSurpriseRecommendations(
   database,
-  { localItems, profileId, isKids = false, themes = [], kind = 'all', scope = 'both', excludeWatched = true, query = '', seed = Date.now() },
+  { localItems, profileId, isKids = false, themes = [], kind = 'all', scope = 'both', era = 'all', excludeWatched = true, query = '', seed = Date.now() },
 ) {
   const watchedRows = profileId
     ? database
@@ -266,6 +284,7 @@ export async function fetchSurpriseRecommendations(
     themes,
     kind,
     scope,
+    era,
     excludeWatched,
     query,
     seed,

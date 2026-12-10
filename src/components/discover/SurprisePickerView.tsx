@@ -15,6 +15,7 @@ import {
   ThumbsDown,
   ThumbsUp,
   Trophy,
+  Plus,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { LibraryItem } from '../../domain/catalog'
@@ -64,6 +65,7 @@ type SurprisePickerViewProps = {
   onPlayLocal: (item: LibraryItem) => void
   onOpenLocalDetails: (item: LibraryItem) => void
   onOpenOnlineItem: (item: AddonMetaSummary) => void
+  onToggleWatchlist?: (item: LibraryItem) => void
 }
 
 function normalizeText(value: string): string {
@@ -85,11 +87,13 @@ export function SurprisePickerView({
   onPlayLocal,
   onOpenLocalDetails,
   onOpenOnlineItem,
+  onToggleWatchlist,
 }: SurprisePickerViewProps) {
   const [selectedThemes, setSelectedThemes] = useState<string[]>([])
   const [promptText, setPromptText] = useState('')
   const [sourceScope, setSourceScope] = useState<'both' | 'local' | 'online'>('both')
   const [kindFilter, setKindFilter] = useState<'all' | 'movie' | 'series'>('all')
+  const [eraFilter, setEraFilter] = useState<'all' | 'recent' | '2000s' | 'classic'>('all')
   const [unwatchedOnly, setUnwatchedOnly] = useState(true)
   const [discoveryMode, setDiscoveryMode] = useState<'roulette' | 'swipe' | 'battle'>('roulette')
   const [seed, setSeed] = useState(() => Date.now())
@@ -103,6 +107,7 @@ export function SurprisePickerView({
   const [spinning, setSpinning] = useState(false)
   const [winnerIndex, setWinnerIndex] = useState<number | null>(null)
   const [winnerCandidate, setWinnerCandidate] = useState<SurpriseCandidate | null>(null)
+  const [spinHistory, setSpinHistory] = useState<SurpriseCandidate[]>([])
 
   // Swipe state
   const [swipeIndex, setSwipeIndex] = useState(0)
@@ -128,6 +133,7 @@ export function SurprisePickerView({
     if (selectedThemes.length > 0) params.set('themes', selectedThemes.join(','))
     params.set('kind', kindFilter)
     params.set('scope', sourceScope)
+    params.set('era', eraFilter)
     params.set('excludeWatched', unwatchedOnly ? '1' : '0')
     if (promptText.trim().length >= 2) params.set('q', promptText.trim())
     params.set('seed', String(nextSeed))
@@ -171,7 +177,7 @@ export function SurprisePickerView({
     } finally {
       setLoadingPool(false)
     }
-  }, [kindFilter, localMap, profileId, promptText, selectedThemes, sourceScope, unwatchedOnly])
+  }, [eraFilter, kindFilter, localMap, profileId, promptText, selectedThemes, sourceScope, unwatchedOnly])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -312,8 +318,12 @@ export function SurprisePickerView({
 
     window.setTimeout(
       () => {
+        const picked = reelPool[targetIdx] ?? null
         setWinnerIndex(targetIdx)
-        setWinnerCandidate(reelPool[targetIdx] ?? null)
+        setWinnerCandidate(picked)
+        if (picked) {
+          setSpinHistory((prev) => [picked, ...prev.filter((item) => item.key !== picked.key)].slice(0, 6))
+        }
         setSpinning(false)
       },
       reducedMotion ? 20 : 1650,
@@ -467,7 +477,7 @@ export function SurprisePickerView({
           })}
         </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
+        <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto_auto_auto_auto]">
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--sc-text-muted)]" />
             <input
@@ -488,6 +498,18 @@ export function SurprisePickerView({
             <option value="all">Filmes e Séries</option>
             <option value="movie">Apenas Filmes</option>
             <option value="series">Apenas Séries</option>
+          </select>
+
+          <select
+            aria-label="Época de lançamento"
+            value={eraFilter}
+            onChange={(e) => setEraFilter(e.target.value as 'all' | 'recent' | '2000s' | 'classic')}
+            className="h-11 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-3 text-xs font-semibold text-[var(--sc-text-primary)] focus:border-[var(--sc-accent)] focus:outline-none"
+          >
+            <option value="all">Qualquer época</option>
+            <option value="recent">Recentes (2018+)</option>
+            <option value="2000s">Anos 2000–2017</option>
+            <option value="classic">Clássicos (&lt; 2000)</option>
           </select>
 
           <select
@@ -623,7 +645,46 @@ export function SurprisePickerView({
                     <Info className="h-4 w-4" />
                     Detalhes
                   </Button>
+                  {winnerCandidate.localItem && onToggleWatchlist && (
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      onClick={() => onToggleWatchlist(winnerCandidate.localItem!)}
+                    >
+                      {winnerCandidate.localItem.inWatchlist ? (
+                        <Check className="h-4 w-4" />
+                      ) : (
+                        <Plus className="h-4 w-4" />
+                      )}
+                      {winnerCandidate.localItem.inWatchlist ? 'Na minha lista' : 'Minha lista'}
+                    </Button>
+                  )}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {spinHistory.length > 0 && (
+            <div className="border-t border-[var(--sc-border-subtle)] pt-3">
+              <p className="mt-0 mb-2 text-xs font-semibold text-[var(--sc-text-muted)]">
+                Sorteados nesta sessão <span className="sc-tabular">({spinHistory.length})</span>
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {spinHistory.map((item) => (
+                  <button
+                    key={`hist-${item.key}`}
+                    type="button"
+                    onClick={() => setWinnerCandidate(item)}
+                    className={`inline-flex min-h-9 items-center gap-2 rounded-[var(--sc-radius-md)] border px-3 text-xs font-semibold transition cursor-pointer ${
+                      winnerCandidate?.key === item.key
+                        ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
+                        : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
+                    }`}
+                  >
+                    <span className="max-w-44 truncate">{item.title}</span>
+                    {item.year && <span className="sc-tabular text-[10px] opacity-75">{item.year}</span>}
+                  </button>
+                ))}
               </div>
             </div>
           )}
@@ -739,6 +800,12 @@ export function SurprisePickerView({
                   <Play className="h-4 w-4 fill-current" />
                   Assistir Campeão
                 </Button>
+                {battleChampion.localItem && onToggleWatchlist && (
+                  <Button variant="secondary" size="lg" onClick={() => onToggleWatchlist(battleChampion.localItem!)}>
+                    {battleChampion.localItem.inWatchlist ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                    {battleChampion.localItem.inWatchlist ? 'Na minha lista' : 'Minha lista'}
+                  </Button>
+                )}
                 <Button variant="secondary" size="lg" onClick={startBattle}>
                   Novo Torneio
                 </Button>

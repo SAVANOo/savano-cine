@@ -1364,6 +1364,7 @@ export function App() {
                 setQuery(title)
                 setActiveKind('Todos')
               }}
+              onToggleWatchlist={(item) => void toggleWatchlist(item)}
             />
           </Suspense>
         ) : activeKind === 'Descobrir' ? (
@@ -1375,6 +1376,7 @@ export function App() {
               onPlayLocal={playLibraryItem}
               onOpenLocalDetails={(target) => setSelectedShow(target)}
               onOpenOnlineItem={(item) => setActiveAddonItem(item)}
+              onToggleWatchlist={(target) => void toggleWatchlist(target)}
             />
           </Suspense>
         ) : activeKind === 'Online' ? (
@@ -1950,7 +1952,7 @@ export function App() {
                 setUnlockError('Falha ao validar senha do perfil.')
               }
             }}
-            className="w-full max-w-sm space-y-4 rounded-[var(--sc-radius-xl)] border border-white/15 bg-[#12141c] p-6 text-white shadow-2xl"
+            className="w-full max-w-sm space-y-4 rounded-[var(--sc-radius-xl)] border border-[var(--sc-border-strong)] bg-[var(--sc-bg-elevated)] p-6 text-[var(--sc-text-primary)] shadow-[var(--sc-shadow-modal)]"
           >
             <h2 className="m-0 text-lg font-bold">Senha do perfil: {pendingUnlockProfile.name}</h2>
             <input
@@ -1959,20 +1961,20 @@ export function App() {
               value={unlockPassword}
               onChange={(e) => setUnlockPassword(e.target.value)}
               placeholder="Digite a senha deste perfil"
-              className="w-full rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-3.5 py-2 text-sm text-white outline-none focus:border-white/50"
+              className="w-full rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-3.5 py-2 text-sm text-[var(--sc-text-primary)] outline-none focus:border-[var(--sc-accent)]"
             />
             {unlockError ? <p className="text-xs text-red-400">{unlockError}</p> : null}
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setPendingUnlockProfile(null)}
-                className="rounded-[var(--sc-radius-md)] border border-white/15 bg-transparent px-4 py-2 text-xs font-semibold text-white/80 hover:bg-white/10 cursor-pointer"
+                className="min-h-10 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-transparent px-4 py-2 text-xs font-semibold text-[var(--sc-text-secondary)] hover:bg-[var(--sc-bg-surface)] hover:text-[var(--sc-text-primary)] cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                className="rounded-[var(--sc-radius-md)] bg-[var(--sc-accent)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--sc-accent-hover)] cursor-pointer"
+                className="min-h-10 rounded-[var(--sc-radius-md)] bg-[var(--sc-accent)] px-4 py-2 text-xs font-bold text-[var(--sc-accent-ink)] hover:bg-[var(--sc-accent-hover)] cursor-pointer"
               >
                 Desbloquear
               </button>
