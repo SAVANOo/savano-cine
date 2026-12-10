@@ -1,4 +1,5 @@
 import { Check, Info, Play, Plus, Star, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import type { LibraryItem } from '../../domain/catalog'
 import { resolvePlayableMedia, translateGenre } from '../../domain/uiHelpers'
 import { Badge } from '../ui/Badge'
@@ -29,6 +30,21 @@ export function MediaCard({ item, variant = 'poster', onPlay, onOpenDetails, onT
       : item.artwork.posterUrl || item.artwork.bannerUrl
   const stars = item.rating?.score ? Math.max(1, Math.min(5, Math.round(item.rating.score / 2))) : 0
   const progress = Math.max(0, Math.min(100, item.progress ?? 0))
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
+
+  useEffect(() => {
+    if (!contextMenu) return
+    const close = () => setContextMenu(null)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close()
+    }
+    window.addEventListener('click', close)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('click', close)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [contextMenu])
 
   function handleCoverClick() {
     if (playable) {
@@ -39,7 +55,16 @@ export function MediaCard({ item, variant = 'poster', onPlay, onOpenDetails, onT
   }
 
   return (
-    <article className="group relative flex h-full w-full flex-col overflow-hidden rounded-[var(--sc-radius-lg)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] transition-all duration-200 hover:border-white/30 hover:shadow-[var(--sc-shadow-card)]">
+    <article
+      onContextMenu={(event) => {
+        event.preventDefault()
+        setContextMenu({
+          x: Math.min(event.clientX, window.innerWidth - 200),
+          y: Math.min(event.clientY, window.innerHeight - 170),
+        })
+      }}
+      className="group relative flex h-full w-full flex-col overflow-hidden rounded-[var(--sc-radius-lg)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] transition-all duration-200 hover:border-[var(--sc-border-strong)] hover:shadow-[var(--sc-shadow-card)]"
+    >
       {/* Cover / Direct Play Zone */}
       <button
         type="button"
@@ -168,6 +193,70 @@ export function MediaCard({ item, variant = 'poster', onPlay, onOpenDetails, onT
           )}
         </div>
       </div>
+
+      {contextMenu && (
+        <div
+          role="menu"
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+          onClick={(e) => e.stopPropagation()}
+          className="fixed z-50 w-48 space-y-1 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-strong)] bg-[var(--sc-bg-elevated)] p-1.5 text-xs text-[var(--sc-text-primary)] shadow-[var(--sc-shadow-modal)]"
+        >
+          {playable && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setContextMenu(null)
+                onPlay(item)
+              }}
+              className="flex w-full items-center gap-2 rounded-[var(--sc-radius-sm)] px-2.5 py-2 text-left hover:bg-[var(--sc-bg-surface)] cursor-pointer"
+            >
+              <Play className="h-3.5 w-3.5 text-[var(--sc-accent)]" />
+              Assistir agora
+            </button>
+          )}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setContextMenu(null)
+              onOpenDetails(item)
+            }}
+            className="flex w-full items-center gap-2 rounded-[var(--sc-radius-sm)] px-2.5 py-2 text-left hover:bg-[var(--sc-bg-surface)] cursor-pointer"
+          >
+            <Info className="h-3.5 w-3.5" />
+            Mais informações
+          </button>
+          {onToggleWatchlist && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setContextMenu(null)
+                onToggleWatchlist(item)
+              }}
+              className="flex w-full items-center gap-2 rounded-[var(--sc-radius-sm)] px-2.5 py-2 text-left hover:bg-[var(--sc-bg-surface)] cursor-pointer"
+            >
+              {item.inWatchlist ? <Check className="h-3.5 w-3.5 text-[var(--sc-accent)]" /> : <Plus className="h-3.5 w-3.5" />}
+              {item.inWatchlist ? 'Remover da lista' : 'Minha lista'}
+            </button>
+          )}
+          {onRemoveFromContinue && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setContextMenu(null)
+                onRemoveFromContinue(item)
+              }}
+              className="flex w-full items-center gap-2 rounded-[var(--sc-radius-sm)] px-2.5 py-2 text-left text-red-400 hover:bg-red-500/10 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+              Remover de Continue
+            </button>
+          )}
+        </div>
+      )}
     </article>
   )
 }

@@ -143,6 +143,12 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 
 ## Concluído
 
+- **Ondas 1–5 (Features Stremio Web `v5–v6.2.0` & UX)**:
+  - **Player & Atalhos (`VideoPlayer.tsx`, `vttParser.ts`):** horário estimado de término (`Termina às HH:MM` ajustado por `playbackRate`), relógio discreto opcional, debounce de seek (`220ms`), `navigator.mediaSession`, segurar `Espaço` para `2x` temporário, `Shift+N`/`M`/`C`/`D`/`Z`/`?`/`Esc` + guia de atalhos, estatísticas do stream (`Hold D`), escala de vídeo (`contain`/`cover`/`fill`), pausar ao minimizar/trocar de aba, menu de contexto com copiar link, indicador de buffer na seek bar, volume via scroll, `document.title` dinâmico, drag & drop de `.srt`/`.vtt` e higienização de tags ASS (`{\an8}`, `{\pos}`) em `vttParser.ts` (+ teste unitário).
+  - **Séries & Cards (`ShowDetailView.tsx`, `MediaCard.tsx`, `api-server.mjs`):** `POST /api/progress/season` + botão **Marcar/Desmarcar temporada**, scroll automático até o episódio em progresso, scroll-to-top ao trocar temporada e menu de contexto (clique direito) no `MediaCard`.
+  - **Addons, Calendário, Preferências & PWA (`StremioAddonsPanel.tsx`, `CalendarView.tsx`, `ProfileSettingsModal.tsx`, `Sidebar.tsx`, `App.tsx`, `index.css`):** `POST /api/addons/:id/upgrade` + botão Atualizar manifesto, aba **Calendário de Séries** + `GET /api/calendar.ics`, modal dedicado **Preferências do perfil**, botão **Instalar App** (`beforeinstallprompt`) e `env(safe-area-inset-*)`.
+  - **Verificação:** `oxlint` (0 warnings/erros), `tsc -b && vite build`, `17/17` testes unitários e `20/20` testes E2E Playwright (`critical-flows.spec.ts`).
+
 - **Ciclo 2 — Evolução de Experiência (Descoberta, Comunidade, Remoto, Chunking & E2E Mobile)**:
   - **Me Surpreenda (`SurprisePickerView` + `discover-surprise.mjs`):** filtro por época/década (`recent`, `2000s`, `classic`), botão **Minha lista** no vencedor da Roleta e Batalha 1v1, e trilha de **Sorteados nesta sessão** (+ teste unitário `buildSurprisePool filters by era`).
   - **Comunidade (`SocialFeedView`):** botão **+ Lista** direto nas indicações recebidas, filtro por texto e abas (*Tudo*, *Minhas*, *Para mim*).

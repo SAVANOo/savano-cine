@@ -582,6 +582,36 @@ function detectHwEncoder(ffmpegAvailable) {
     return send(response, 200, { position, duration, watched: Boolean(watched) })
   }
 
+  if (requestUrl.pathname === '/api/progress/season' && request.method === 'POST') {
+    let body
+    try {
+      body = await readJson(request)
+    } catch {
+      return send(response, 400, { error: 'JSON inválido.' })
+    }
+    const profileId = String(body?.profileId || '').trim()
+    const mediaIds = Array.isArray(body?.mediaIds) ? body.mediaIds.filter((id) => typeof id === 'string' && id.trim()) : []
+    const watched = Boolean(body?.watched)
+    if (!profileId || mediaIds.length === 0) {
+      return send(response, 400, { error: 'profileId e mediaIds são obrigatórios.' })
+    }
+    const upsert = database.prepare(`
+      INSERT INTO watch_progress (profile_id, media_item_id, position_seconds, duration_seconds, watched)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(profile_id, media_item_id) DO UPDATE SET
+        position_seconds = excluded.position_seconds,
+        duration_seconds = excluded.duration_seconds,
+        watched = excluded.watched,
+        updated_at = CURRENT_TIMESTAMP
+    `)
+    const del = database.prepare('DELETE FROM watch_progress WHERE profile_id = ? AND media_item_id = ?')
+    for (const mediaId of mediaIds) {
+      if (watched) upsert.run(profileId, mediaId, 100, 100, 1)
+      else del.run(profileId, mediaId)
+    }
+    return send(response, 200, { updated: mediaIds.length, watched })
+  }
+
   if (requestUrl.pathname === '/api/rating' && request.method === 'GET') {
     const profileId = requestUrl.searchParams.get('profileId')
     const mediaId = requestUrl.searchParams.get('mediaId')
@@ -1445,6 +1475,51 @@ function detectHwEncoder(ffmpegAvailable) {
     } catch (error) {
       return send(response, 400, { error: error instanceof Error ? error.message : 'Falha ao carregar catálogo.' })
     }
+  }
+
+  const addonUpgradeMatch = requestUrl.pathname.match(/^\/api\/addons\/([^/]+)\/upgrade$/)
+  if (addonUpgradeMatch && request.method === 'POST') {
+    if (!requireAdmin(request, response)) return
+    const addonId = decodeURIComponent(addonUpgradeMatch[1])
+    const row = database.prepare('SELECT manifest_url AS manifestUrl FROM stremio_addons WHERE id = ?').get(addonId)
+    if (!row?.manifestUrl) return send(response, 404, { error: 'Addon não encontrado.' })
+    try {
+      const upgraded = await installStremioAddon(database, row.manifestUrl)
+      return send(response, 200, { addon: upgraded })
+    } catch (error) {
+      return send(response, 400, { error: error instanceof Error ? error.message : 'Falha ao atualizar manifesto.' })
+    }
+  }
+
+  if (requestUrl.pathname === '/api/calendar.ics' && request.method === 'GET') {
+    const profileId = requestUrl.searchParams.get('profileId') || ''
+    const shows = database.prepare('SELECT id, title FROM shows ORDER BY title COLLATE NOCASE LIMIT 40').all()
+    const nowStamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z'
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Savano Cine//Calendar//PT-BR',
+      'CALSCALE:GREGORIAN',
+      'X-WR-CALNAME:Savano Cine — Séries',
+    ]
+    for (const s of shows) {
+      const safeTitle = String(s.title || 'Série').replace(/[\r\n,;]/g, ' ')
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:savano-${s.id}-${profileId || 'all'}@savanocine.local`,
+        `DTSTAMP:${nowStamp}`,
+        `DTSTART:${nowStamp}`,
+        `SUMMARY:${safeTitle}`,
+        'DESCRIPTION:Acompanhe novos episódios no Savano Cine',
+        'END:VEVENT',
+      )
+    }
+    lines.push('END:VCALENDAR')
+    response.writeHead(200, {
+      'Content-Type': 'text/calendar; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="savano-cine-calendario.ics"',
+    })
+    return response.end(lines.join('\r\n'))
   }
 
   const addonMetaMatch = requestUrl.pathname.match(/^\/api\/addons\/([^/]+)\/meta$/)

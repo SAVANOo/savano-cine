@@ -54,6 +54,8 @@ body {
 body {
   min-width: 320px;
   margin: 0;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
   background: var(--sc-bg-canvas);
   color: var(--sc-text-primary);
   cursor: var(--sc-cursor-default);

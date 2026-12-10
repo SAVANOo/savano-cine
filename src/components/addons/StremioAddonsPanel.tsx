@@ -1,4 +1,4 @@
-import { Check, Globe, Plus, Power, Puzzle, Trash2 } from 'lucide-react'
+import { Check, Globe, Plus, Power, Puzzle, RefreshCw, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { StremioAddonDescriptor } from '../../domain/sourceAdapter'
@@ -106,6 +106,22 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
       if (response.ok) await loadAddons()
     } catch {
       // ignore
+    }
+  }
+
+  async function upgradeAddon(addon: StremioAddonDescriptor) {
+    setFeedback(`Atualizando manifesto de ${addon.name}...`)
+    try {
+      const res = await fetch(`/api/addons/${encodeURIComponent(addon.id)}/upgrade`, { method: 'POST' })
+      const body = await res.json().catch(() => null)
+      if (!res.ok) {
+        setFeedback(body?.error || 'Falha ao atualizar addon.')
+        return
+      }
+      setFeedback(`Addon "${addon.name}" atualizado para v${body?.addon?.version || addon.version}.`)
+      await loadAddons()
+    } catch {
+      setFeedback('Erro de conexão ao atualizar addon.')
     }
   }
 
@@ -246,6 +262,9 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
                   {addon.catalogs.length > 0 ? `${addon.catalogs.length} catálogo(s)` : 'Addon de stream / legenda'}
                 </span>
                 <div className="flex items-center gap-1.5">
+                  <Button type="button" size="sm" variant="ghost" onClick={() => void upgradeAddon(addon)} title="Atualizar manifesto">
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  </Button>
                   <Button type="button" size="sm" variant="ghost" onClick={() => void toggleAddon(addon)} title="Ativar/Pausar">
                     <Power className="h-3.5 w-3.5" />
                   </Button>

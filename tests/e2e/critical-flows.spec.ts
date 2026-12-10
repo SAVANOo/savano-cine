@@ -320,4 +320,18 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
     const surpriseOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
     expect(surpriseOverflow).toBe(false)
   })
+
+  test('Calendário de Séries e Preferências do Perfil abrem e funcionam', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByText(/Novo volume/i)).toBeVisible({ timeout: 10000 })
+    await page.getByRole('navigation').getByRole('button', { name: 'Calendário', exact: true }).click()
+    await expect(page.getByRole('heading', { name: /Calendário de Séries/i })).toBeVisible()
+    await expect(page.getByRole('link', { name: /Assinar \/ Baixar/i })).toBeVisible()
+
+    await page.getByRole('button', { name: /Preferências do perfil/i }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.getByText(/Pausar ao minimizar/i)).toBeVisible()
+    await page.getByRole('button', { name: 'Concluir' }).click()
+    await expect(page.getByRole('dialog')).toBeHidden()
+  })
 })
