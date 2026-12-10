@@ -17,7 +17,7 @@ const apiPort = process.env.E2E_API_PORT || '4184'
 const webPort = process.env.E2E_WEB_PORT || '4183'
 
 const apiProc = spawn(process.execPath, ['scripts/api-server.mjs'], {
-  env: { ...process.env, PORT: apiPort, CINE_DB_PATH: tempDb },
+  env: { ...process.env, PORT: apiPort, CINE_API_PORT: apiPort, CINE_DB_PATH: tempDb },
   stdio: 'inherit',
   windowsHide: true,
 })

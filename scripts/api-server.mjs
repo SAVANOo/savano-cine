@@ -23,6 +23,7 @@ import { handleAdminRoutes, trackClientConnection } from './routes/admin-routes.
 import { handleTelemetryRoutes } from './routes/telemetry-routes.mjs'
 import { handleRealtimeRoutes } from './routes/realtime-routes.mjs'
 import { handleSocialRoutes } from './routes/social-routes.mjs'
+import { fetchSurpriseRecommendations, SURPRISE_THEMES } from './discover-surprise.mjs'
 import {
   deleteStremioAddon,
   ensureStremioAddonsTable,
@@ -804,6 +805,42 @@ function detectHwEncoder(ffmpegAvailable) {
       return send(response, 201, installed)
     } catch (error) {
       return send(response, 400, { error: error instanceof Error ? error.message : 'Falha ao instalar addon.' })
+    }
+  }
+
+  if (requestUrl.pathname === '/api/discover/surprise' && request.method === 'GET') {
+    const profileId = requestUrl.searchParams.get('profileId') || ''
+    const themesParam = requestUrl.searchParams.get('themes') || ''
+    const themes = themesParam
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    const kind = requestUrl.searchParams.get('kind') || 'all'
+    const scope = requestUrl.searchParams.get('scope') || 'both'
+    const excludeWatched = requestUrl.searchParams.get('excludeWatched') !== '0'
+    const query = requestUrl.searchParams.get('q') || ''
+    const seedRaw = Number(requestUrl.searchParams.get('seed'))
+    const seed = Number.isFinite(seedRaw) && seedRaw > 0 ? seedRaw : Date.now()
+
+    try {
+      const profileRow = profileId
+        ? database.prepare('SELECT is_kids AS isKids FROM profiles WHERE id = ?').get(profileId)
+        : null
+      const payload = await buildLibrary(profileId)
+      const items = await fetchSurpriseRecommendations(database, {
+        localItems: payload.items || [],
+        profileId,
+        isKids: Boolean(profileRow?.isKids),
+        themes,
+        kind,
+        scope,
+        excludeWatched,
+        query,
+        seed,
+      })
+      return send(response, 200, { themes: SURPRISE_THEMES, items, seed })
+    } catch (error) {
+      return send(response, 400, { error: error instanceof Error ? error.message : 'Falha ao sortear sugestões.' })
     }
   }
 

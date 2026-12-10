@@ -81,7 +81,7 @@ export function SocialRecommendModal({
               type="button"
               onClick={() => setRating(star)}
               aria-label={`${star} estrela(s)`}
-              className="p-0.5 cursor-pointer"
+              className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--sc-bg-surface)] cursor-pointer"
             >
               <Star
                 className={`h-5 w-5 ${

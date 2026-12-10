@@ -251,23 +251,24 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
     }
   })
 
-  test('Me Surpreenda abre pela navbar, escolhe clima e sorteia sugestão visual', async ({ page }) => {
+  test('Me Surpreenda abre pela navbar, seleciona múltiplos temas e gira a Roleta', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByText(/Novo volume/i)).toBeVisible({ timeout: 10000 })
     await page.getByRole('navigation').getByRole('button', { name: 'Me Surpreenda', exact: true }).click()
     await expect(page.getByRole('heading', { name: /Me Surpreenda/i })).toBeVisible()
-    await page.getByRole('button', { name: /Para Dar Risada/i }).click()
-    await page.getByRole('button', { name: /Sortear sugestão/i }).click()
-    await expect(page.getByRole('button', { name: /Sortear outro/i }).first()).toBeVisible({ timeout: 5000 })
+    await page.getByRole('button', { name: /Comédia & Leveza/i }).click()
+    await page.getByRole('button', { name: /Adrenalina & Ação/i }).click()
+    await page.getByRole('button', { name: /Girar Roleta/i }).click()
+    await expect(page.getByRole('button', { name: /Girar de novo/i })).toBeVisible({ timeout: 8000 })
   })
 
-  test('Comunidade (Espaço Social) exibe feed e publica nova avaliação', async ({ page }) => {
+  test('Comunidade & Diário exibe feed e publica nova avaliação', async ({ page }) => {
     const uniqueTitle = `Filme E2E ${Date.now()}`
     try {
       await page.goto('/')
       await expect(page.getByText(/Novo volume/i)).toBeVisible({ timeout: 10000 })
       await page.getByRole('navigation').getByRole('button', { name: 'Comunidade', exact: true }).click()
-      await expect(page.getByRole('heading', { name: /Espaço Social/i })).toBeVisible()
+      await expect(page.getByRole('heading', { name: /Comunidade & Diário/i })).toBeVisible()
       await page.getByPlaceholder(/Nome do filme ou série/i).fill(uniqueTitle)
       await page.getByPlaceholder(/O que você achou/i).fill('Excelente filme para testar!')
       await page.getByRole('button', { name: 'Publicar', exact: true }).click()
