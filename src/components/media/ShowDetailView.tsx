@@ -1,5 +1,5 @@
 import { ArrowLeft, Archive, Check, Download, HeartHandshake, Image, Pencil, Play, Plus, Puzzle, RotateCcw, Subtitles } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Episode, LibraryItem, Profile, Season } from '../../domain/catalog'
 import { findNextEpisode, getRelatedItems, resolvePlayableMedia, translateGenre } from '../../domain/uiHelpers'
@@ -141,6 +141,37 @@ export function ShowDetailView({
 
   const activeSeason: Season | undefined =
     seasons.find((s) => s.number === selectedSeasonNumber) ?? seasons[0]
+  const episodeListRef = useRef<HTMLDivElement | null>(null)
+  const resumeEpisodeRef = useRef<HTMLDivElement | null>(null)
+  const [markingSeason, setMarkingSeason] = useState(false)
+
+  useEffect(() => {
+    resumeEpisodeRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [show.id])
+
+  const allSeasonWatched =
+    Boolean(activeSeason) &&
+    activeSeason.episodes.length > 0 &&
+    activeSeason.episodes.every((ep) => (ep.progress ?? 0) >= 90)
+
+  async function toggleSeasonWatched() {
+    if (!activeSeason || activeSeason.episodes.length === 0 || markingSeason) return
+    setMarkingSeason(true)
+    try {
+      const res = await fetch('/api/progress/season', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          profileId,
+          mediaIds: activeSeason.episodes.map((ep) => ep.mediaId),
+          watched: !allSeasonWatched,
+        }),
+      })
+      if (res.ok) onCatalogUpdated()
+    } finally {
+      setMarkingSeason(false)
+    }
+  }
   const playable = resolvePlayableMedia(show, false)
   const restartable = resolvePlayableMedia(show, true)
   const hasResume = Boolean(show.resume) || (show.progress ?? 0) > 0
@@ -441,19 +472,33 @@ export function ShowDetailView({
             <div className="flex flex-col gap-4">
               {seasons.length > 0 && activeSeason ? (
                 <>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {seasons.map((season) => (
-                      <Button
-                        key={season.number}
-                        variant={season.number === activeSeason.number ? 'light' : 'secondary'}
-                        size="sm"
-                        onClick={() => setSelectedSeasonNumber(season.number)}
-                      >
-                        Temporada {season.number}
-                      </Button>
-                    ))}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {seasons.map((season) => (
+                        <Button
+                          key={season.number}
+                          variant={season.number === activeSeason.number ? 'primary' : 'secondary'}
+                          size="sm"
+                          onClick={() => {
+                            setSelectedSeasonNumber(season.number)
+                            episodeListRef.current?.scrollTo({ top: 0 })
+                          }}
+                        >
+                          Temporada {season.number}
+                        </Button>
+                      ))}
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={markingSeason}
+                      onClick={() => void toggleSeasonWatched()}
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      {allSeasonWatched ? 'Desmarcar temporada' : 'Marcar temporada'}
+                    </Button>
                   </div>
-                  <div className="flex flex-col gap-2">
+                  <div ref={episodeListRef} className="flex flex-col gap-2">
                     {activeSeason.episodes.map((ep: Episode) => {
                       const isResumeEpisode =
                         Boolean(show.resume?.mediaId && ep.mediaId === show.resume.mediaId) ||
@@ -479,6 +524,7 @@ export function ShowDetailView({
                       return (
                         <div
                           key={ep.id}
+                          ref={isResumeEpisode ? resumeEpisodeRef : undefined}
                           role={ep.mediaUrl && !epOffline ? 'button' : undefined}
                           tabIndex={ep.mediaUrl && !epOffline ? 0 : undefined}
                           onClick={playEp}
@@ -493,11 +539,11 @@ export function ShowDetailView({
                           } ${
                             isResumeEpisode
                               ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)]'
-                              : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] hover:border-white/30 hover:bg-white/[0.04]'
+                              : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] hover:border-[var(--sc-border-strong)] hover:bg-[var(--sc-bg-surface-hover)]'
                           }`}
                         >
                           {ep.thumbnailUrl && !epOffline && (
-                            <div className="relative hidden h-16 w-28 shrink-0 overflow-hidden rounded-[var(--sc-radius-sm)] bg-neutral-900 sm:block">
+                            <div className="relative hidden h-16 w-28 shrink-0 overflow-hidden rounded-[var(--sc-radius-sm)] bg-[var(--sc-bg-elevated)] sm:block">
                               <img
                                 src={ep.thumbnailUrl}
                                 alt={`${ep.title}`}
@@ -514,10 +560,10 @@ export function ShowDetailView({
                           )}
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-xs font-bold text-[var(--sc-accent)]">
+                              <span className="sc-tabular text-xs font-bold text-[var(--sc-accent)]">
                                 E{ep.number}
                               </span>
-                              <strong className="truncate text-sm text-white">{ep.title}</strong>
+                              <strong className="truncate text-sm text-[var(--sc-text-primary)]">{ep.title}</strong>
                               {epOffline && (
                                 <Badge tone="neutral">Fonte offline</Badge>
                               )}
