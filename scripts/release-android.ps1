@@ -3,6 +3,9 @@
   [int]$VersionCode = 10000,
   [string]$Abi = "arm64-v8a",
   [switch]$SkipBuild,
+  [switch]$SmokeTest,
+  [switch]$SkipSmokeTest,
+  [string]$AvdName = "",
   [switch]$PublishGitHub,
   [string]$StoreRepoPath = "",
   [string]$GradleBin = "C:\Users\savio\.gradle\wrapper\dists\gradle-9.2.1-bin\2t0n5ozlw9xmuyvbp7dnzaxug\gradle-9.2.1\bin\gradle.bat"
@@ -95,6 +98,85 @@ if ($SignerSha256) { $Manifest.signerSha256 = $SignerSha256 }
 
 Write-Host "Manifesto gerado em: $ManifestPath" -ForegroundColor Green
 Write-Host "APK: $DestApk ($SizeBytes bytes | SHA-256: $Sha256)" -ForegroundColor Green
+
+$shouldRunSmoke = $SmokeTest -or ($PublishGitHub -and -not $SkipSmokeTest)
+if ($shouldRunSmoke) {
+  $adbCmd = (Get-Command adb -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1)
+  if (-not $adbCmd -and $sdkRoot) {
+    $candidateAdb = Join-Path $sdkRoot "platform-tools\adb.exe"
+    if (Test-Path $candidateAdb) { $adbCmd = $candidateAdb }
+  }
+  if (-not $adbCmd) { throw "adb não encontrado para executar o smoke test (Rule 1.7)." }
+
+  $startedEmulator = $false
+  $targetSerial = ""
+  function Get-ConnectedAndroidSerial([string]$AdbPath) {
+    $lines = & $AdbPath devices 2>$null
+    foreach ($line in $lines) {
+      if ($line -match '^(\S+)\s+device$') { return $Matches[1] }
+    }
+    return ""
+  }
+
+  & $adbCmd start-server | Out-Null
+  $targetSerial = Get-ConnectedAndroidSerial $adbCmd
+  if (-not $targetSerial) {
+    $emulatorExe = if ($sdkRoot) { Join-Path $sdkRoot "emulator\emulator.exe" } else { "" }
+    if (-not $emulatorExe -or -not (Test-Path $emulatorExe)) {
+      throw "Nenhum aparelho conectado no adb e emulator.exe não encontrado para smoke test (Rule 1.7)."
+    }
+    $avdToBoot = $AvdName
+    if (-not $avdToBoot) {
+      $avdList = & $emulatorExe -list-avds 2>$null | Where-Object { $_.Trim() -ne "" }
+      $avdToBoot = $avdList | Select-Object -First 1
+    }
+    if (-not $avdToBoot) { throw "Nenhum AVD configurado no Android Emulator para executar smoke test." }
+
+    Write-Host "Nenhum device conectado. Subindo emulador '$avdToBoot' em modo headless..." -ForegroundColor Cyan
+    $emuProc = Start-Process -FilePath $emulatorExe -ArgumentList @("-avd", $avdToBoot, "-no-window", "-no-audio", "-no-boot-anim") -PassThru
+    $startedEmulator = $true
+
+    $deadline = (Get-Date).AddSeconds(180)
+    while ((Get-Date) -lt $deadline) {
+      if ($emuProc.HasExited) { throw "Emulador '$avdToBoot' encerrou inesperadamente durante o boot." }
+      $targetSerial = Get-ConnectedAndroidSerial $adbCmd
+      if ($targetSerial) {
+        $bootCompleted = (& $adbCmd -s $targetSerial shell getprop sys.boot_completed 2>$null | Out-String).Trim()
+        if ($bootCompleted -eq "1") { break }
+      }
+      Start-Sleep -Seconds 3
+    }
+    if (-not $targetSerial) { throw "Timeout aguardando boot do emulador '$avdToBoot'." }
+    $bootCompleted = (& $adbCmd -s $targetSerial shell getprop sys.boot_completed 2>$null | Out-String).Trim()
+    if ($bootCompleted -ne "1") { throw "Emulador '$avdToBoot' não concluiu o boot dentro de 180s." }
+  }
+
+  try {
+    Write-Host "Executando smoke test (Rule 1.7) em '$targetSerial'..." -ForegroundColor Cyan
+    & $adbCmd -s $targetSerial install -r $DestApk
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar APK de release via adb install." }
+
+    & $adbCmd -s $targetSerial logcat -c
+    & $adbCmd -s $targetSerial shell am start -W -n "com.savanocine.app/.ConnectActivity"
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao iniciar com.savanocine.app/.ConnectActivity." }
+
+    Start-Sleep -Seconds 5
+    $logOut = (& $adbCmd -s $targetSerial logcat -d -s AndroidRuntime:E 2>&1 | Out-String)
+    if ($logOut -match 'FATAL EXCEPTION|ExceptionInInitializerError') {
+      throw "Crash detectado no smoke test do APK release:`n$logOut"
+    }
+    $appPid = (& $adbCmd -s $targetSerial shell pidof com.savanocine.app 2>$null | Out-String).Trim()
+    if (-not $appPid) {
+      throw "Processo com.savanocine.app não permaneceu ativo após abertura no smoke test."
+    }
+    Write-Host "Smoke test OK: com.savanocine.app ativo (PID $appPid) e sem crashes no logcat." -ForegroundColor Green
+  } finally {
+    if ($startedEmulator -and $targetSerial) {
+      Write-Host "Encerrando emulador '$targetSerial'..." -ForegroundColor DarkGray
+      & $adbCmd -s $targetSerial emu kill 2>$null | Out-Null
+    }
+  }
+}
 
 if ($PublishGitHub) {
   $gh = Get-Command gh -ErrorAction SilentlyContinue
