@@ -10,16 +10,22 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 
 | Prioridade | Cartão | Próxima verificação |
 | --- | --- | --- |
-| — | Nenhum cartão em andamento | Remodelagem principal aplicada e validada (18/18 E2E, 16/16 unit, lint e build verdes) |
+| — | Nenhum cartão em andamento | Ciclo 2 concluído e validado (19/19 E2E incluindo `375x812`, 17/17 unit, lint e build verdes) |
 
 ## Próximo ciclo
 
 | Prioridade | Cartão | Resultado esperado |
 | --- | --- | --- |
 | P2 | **Modularização estrutural adicional (`App.tsx`, `VideoPlayer.tsx`, `AdminView.tsx`, `AddonDetailView.tsx`)** | Extração opcional em subarquivos menores sem alteração de comportamento |
-| P2 | **Nova release APK Android (`Rule 1.0` / `Rule 2.0`)** | Gerar APK release assinado com os layouts Noir Âmbar atualizados |
+| P2 | **Publicar nova release APK Android (`Rule 1.0` / `Rule 2.0`)** | Incrementar versão (`1.0.2`), publicar no GitHub e atualizar Savano Store quando solicitado |
 
 ## Concluído
+
+- **Ciclo 2 — Evolução de Experiência (Descoberta, Comunidade, Remoto, Chunking & E2E Mobile)**:
+  - **Me Surpreenda (`SurprisePickerView` + `discover-surprise.mjs`):** filtro por época/década (`recent`, `2000s`, `classic`), botão **Minha lista** no vencedor da Roleta e Batalha 1v1, e trilha de **Sorteados nesta sessão** (+ teste unitário `buildSurprisePool filters by era`).
+  - **Comunidade (`SocialFeedView`):** botão **+ Lista** direto nas indicações recebidas, filtro por texto e abas (*Tudo*, *Minhas*, *Para mim*).
+  - **Controle Remoto (`RemoteControlView` + `VideoPlayer`):** slider de timeline interativa com `seekTo` e `formatRemoteTime` (`sc-tabular`).
+  - **Acabamento & Performance:** remoção das cores hardcoded do modal de senha de perfil em `App.tsx`, `manualChunks` (`hls`, `icons`) no `vite.config.ts` e novo teste E2E em viewport mobile `375x812` (`19/19` E2E + `17/17` unit + `oxlint` 0 warnings).
 
 - **Remodelagem Frontend & Experiências (`Rule 8.0` / `savano-frontend-craft`)**:
   - **Fundação & Primitivos (`1.5–1.9`):** `Outfit` + `Instrument Sans` + `JetBrains Mono` (`tabular-nums`), `--sc-accent-ink` (contraste WCAG AA `9.7:1` no âmbar e `6.8:1` no claro), remoção de `animate-ping` no `SavanoLoader`, remoção de `eyebrow` obrigatório no `Modal`, `CatalogSkeleton` temático e `Button`/`Badge` corrigidos.

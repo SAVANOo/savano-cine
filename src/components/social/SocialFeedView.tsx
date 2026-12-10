@@ -1,5 +1,5 @@
-import { HeartHandshake, MessageSquareHeart, Send, Sparkles, Star, Trash2, Users } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { Check, HeartHandshake, MessageSquareHeart, Plus, Send, Sparkles, Star, Trash2, Users } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { LibraryItem, Profile } from '../../domain/catalog'
 import { getAvatarStyle } from '../../domain/uiHelpers'
@@ -39,6 +39,7 @@ type SocialFeedViewProps = {
   localCatalog: LibraryItem[]
   onOpenLocalItem: (item: LibraryItem) => void
   onSearchTitle: (title: string) => void
+  onToggleWatchlist?: (item: LibraryItem) => void
 }
 
 /** Social Space: community reviews, ratings, profile stats and recommendations between household profiles. */
@@ -48,6 +49,7 @@ export function SocialFeedView({
   localCatalog,
   onOpenLocalItem,
   onSearchTitle,
+  onToggleWatchlist,
 }: SocialFeedViewProps) {
   const [data, setData] = useState<SocialFeedPayload | null>(null)
   const [loading, setLoading] = useState(true)
@@ -58,6 +60,8 @@ export function SocialFeedView({
   const [recommendedTo, setRecommendedTo] = useState('')
   const [posting, setPosting] = useState(false)
   const [feedback, setFeedback] = useState('')
+  const [feedFilter, setFeedFilter] = useState<'all' | 'mine' | 'recommended'>('all')
+  const [feedSearch, setFeedSearch] = useState('')
 
   const loadFeed = useCallback(async () => {
     setLoading(true)
@@ -130,10 +134,33 @@ export function SocialFeedView({
     await loadFeed()
   }
 
+  const findLocalMatch = useCallback(
+    (review: SocialReview) => {
+      if (review.contentKey.startsWith('local:')) {
+        const id = review.contentKey.slice('local:'.length)
+        const byId = localCatalog.find((item) => item.id === id)
+        if (byId) return byId
+      }
+      return localCatalog.find(
+        (item) => item.id === review.contentKey || item.title.toLowerCase() === review.title.toLowerCase(),
+      )
+    },
+    [localCatalog],
+  )
+
+  const filteredReviews = useMemo(() => {
+    const list = data?.reviews ?? []
+    const q = feedSearch.trim().toLowerCase()
+    return list.filter((rev) => {
+      if (feedFilter === 'mine' && rev.profileId !== activeProfile.id) return false
+      if (feedFilter === 'recommended' && rev.recommendedToProfileId !== activeProfile.id) return false
+      if (q && !rev.title.toLowerCase().includes(q) && !rev.comment.toLowerCase().includes(q)) return false
+      return true
+    })
+  }, [activeProfile.id, data?.reviews, feedFilter, feedSearch])
+
   function openReviewTarget(review: SocialReview) {
-    const matched = localCatalog.find(
-      (item) => item.id === review.contentKey || item.title.toLowerCase() === review.title.toLowerCase(),
-    )
+    const matched = findLocalMatch(review)
     if (matched) {
       onOpenLocalItem(matched)
     } else {
@@ -180,26 +207,42 @@ export function SocialFeedView({
             Indicados para {activeProfile.name} ({data.recommendedForMe.length})
           </h2>
           <div className="grid gap-3 md:grid-cols-2">
-            {data.recommendedForMe.map((rec) => (
-              <div
-                key={`rec-${rec.id}`}
-                className="flex items-start justify-between gap-3 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] p-3.5"
-              >
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-bold text-[var(--sc-text-primary)]">{rec.title}</span>
-                    <Badge tone="gold">{rec.rating}★</Badge>
+            {data.recommendedForMe.map((rec) => {
+              const localMatch = findLocalMatch(rec)
+              return (
+                <div
+                  key={`rec-${rec.id}`}
+                  className="flex items-start justify-between gap-3 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] p-3.5"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-[var(--sc-text-primary)]">{rec.title}</span>
+                      <Badge tone="gold" className="sc-tabular">{rec.rating}★</Badge>
+                    </div>
+                    <p className="m-0 text-xs text-[var(--sc-text-secondary)]">
+                      Indicado por <strong>{rec.authorName}</strong>
+                      {rec.comment ? `: "${rec.comment}"` : ''}
+                    </p>
                   </div>
-                  <p className="m-0 text-xs text-[var(--sc-text-secondary)]">
-                    Indicado por <strong>{rec.authorName}</strong>
-                    {rec.comment ? `: "${rec.comment}"` : ''}
-                  </p>
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    {localMatch && onToggleWatchlist && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={localMatch.inWatchlist ? 'primary' : 'secondary'}
+                        onClick={() => onToggleWatchlist(localMatch)}
+                      >
+                        {localMatch.inWatchlist ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                        {localMatch.inWatchlist ? 'Na lista' : 'Lista'}
+                      </Button>
+                    )}
+                    <Button type="button" size="sm" onClick={() => openReviewTarget(rec)}>
+                      Ver título
+                    </Button>
+                  </div>
                 </div>
-                <Button type="button" size="sm" onClick={() => openReviewTarget(rec)}>
-                  Ver título
-                </Button>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       )}
@@ -298,19 +341,55 @@ export function SocialFeedView({
 
       {/* Community Feed */}
       <div className="space-y-3">
-        <h2 className="m-0 flex items-center gap-2 text-base font-bold text-[var(--sc-text-primary)]">
-          <Sparkles className="h-4 w-4 text-[var(--sc-accent)]" />
-          Avaliações Recentes da Comunidade ({data?.reviews.length ?? 0})
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="m-0 flex items-center gap-2 text-base font-bold text-[var(--sc-text-primary)]">
+            <Sparkles className="h-4 w-4 text-[var(--sc-accent)]" />
+            Avaliações Recentes da Comunidade <span className="sc-tabular text-[var(--sc-text-muted)]">({filteredReviews.length})</span>
+          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="search"
+              value={feedSearch}
+              onChange={(e) => setFeedSearch(e.target.value)}
+              placeholder="Filtrar diário..."
+              aria-label="Filtrar diário da comunidade"
+              className="h-9 w-44 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-3 text-xs text-[var(--sc-text-primary)] placeholder:text-[var(--sc-text-muted)]"
+            />
+            <div className="inline-flex rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] p-0.5 gap-0.5">
+              {(
+                [
+                  { id: 'all', label: 'Tudo' },
+                  { id: 'mine', label: 'Minhas' },
+                  { id: 'recommended', label: 'Para mim' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFeedFilter(tab.id)}
+                  className={`rounded-[var(--sc-radius-sm)] px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                    feedFilter === tab.id
+                      ? 'bg-[var(--sc-accent)] text-[var(--sc-accent-ink)]'
+                      : 'text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
         {loading ? (
           <SavanoLoader label="Carregando avaliações da comunidade..." />
-        ) : !data || data.reviews.length === 0 ? (
+        ) : filteredReviews.length === 0 ? (
           <p className="rounded-[var(--sc-radius-lg)] border border-dashed border-[var(--sc-border-subtle)] p-8 text-center text-xs text-[var(--sc-text-muted)]">
-            Nenhuma avaliação postada ainda. Seja o primeiro a avaliar ou indicar um título!
+            {data && data.reviews.length > 0
+              ? 'Nenhuma avaliação encontrada para o filtro atual.'
+              : 'Nenhuma avaliação postada ainda. Seja o primeiro a avaliar ou indicar um título!'}
           </p>
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
-            {data.reviews.map((rev) => {
+            {filteredReviews.map((rev) => {
               const avatar = getAvatarStyle(rev.authorAvatarKey)
               const canDelete = rev.profileId === activeProfile.id && !rev.id.startsWith('legacy-')
               return (

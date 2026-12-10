@@ -11,6 +11,16 @@ export default defineConfig({
   build: {
     target: ['es2020', 'chrome87', 'safari14'],
     cssTarget: ['chrome87', 'safari14'],
+    chunkSizeWarningLimit: 650,
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/hls.js')) return 'hls'
+          if (id.includes('node_modules/lucide-react')) return 'icons'
+          return undefined
+        },
+      },
+    },
   },
   server: {
     proxy: {

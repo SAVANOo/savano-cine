@@ -296,11 +296,28 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
     await expect(dialog).toBeHidden()
   })
 
-  test('Controle Remoto Mobile (/?remote=TEST99) renderiza controles de reprodução', async ({ page }) => {
+  test('Controle Remoto Mobile (/?remote=TEST99) renderiza controles e slider de timeline', async ({ page }) => {
     await page.goto('/?remote=TEST99')
     await expect(page.getByText(/Controle Remoto/i).first()).toBeVisible({ timeout: 10000 })
     await expect(page.getByRole('button', { name: /Play ou Pausar/i })).toBeVisible()
     await expect(page.getByRole('button', { name: /Voltar 10s/i })).toBeVisible()
     await expect(page.getByRole('button', { name: /Avançar 10s/i })).toBeVisible()
+    await expect(page.getByRole('slider', { name: /Posição da reprodução/i })).toBeVisible()
+  })
+
+  test('Viewport mobile (375x812) renderiza Home e Me Surpreenda sem overflow horizontal', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/')
+    await expect(page.getByRole('button', { name: 'Abrir menu' })).toBeVisible({ timeout: 10000 })
+    await expect(page.getByRole('button', { name: /Mais informações/i }).first()).toBeVisible({ timeout: 10000 })
+    const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
+    expect(homeOverflow).toBe(false)
+
+    await page.getByRole('button', { name: 'Abrir menu' }).click()
+    await page.getByRole('button', { name: 'Me Surpreenda', exact: true }).click()
+    await expect(page.getByRole('heading', { name: /Me Surpreenda/i })).toBeVisible()
+    await expect(page.getByLabel('Época de lançamento')).toBeVisible()
+    const surpriseOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
+    expect(surpriseOverflow).toBe(false)
   })
 })

@@ -7,6 +7,17 @@ type RemoteControlViewProps = {
   onExit: () => void
 }
 
+function formatRemoteTime(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds))
+  const hours = Math.floor(safe / 3600)
+  const mins = Math.floor((safe % 3600) / 60)
+  const secs = safe % 60
+  if (hours > 0) {
+    return `${hours}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+}
+
 /** Mobile-first remote control UI accessed via QR code (/remote?session=CODE) to control the PC/TV player. */
 export function RemoteControlView({ sessionCode, onExit }: RemoteControlViewProps) {
   const [state, setState] = useState<{ title: string; paused: boolean; currentTime: number; duration: number }>({
@@ -83,6 +94,27 @@ export function RemoteControlView({ sessionCode, onExit }: RemoteControlViewProp
             Reproduzindo agora
           </span>
           <h1 className="m-0 truncate pt-2 text-lg font-bold text-[var(--sc-text-primary)]">{state.title}</h1>
+        </div>
+
+        <div className="space-y-1.5 text-left">
+          <input
+            type="range"
+            aria-label="Posição da reprodução"
+            min={0}
+            max={Math.max(1, Math.floor(state.duration || 0))}
+            value={Math.min(Math.floor(state.currentTime || 0), Math.max(1, Math.floor(state.duration || 0)))}
+            disabled={state.duration <= 0}
+            onChange={(e) => {
+              const targetSec = Number(e.target.value)
+              setState((prev) => ({ ...prev, currentTime: targetSec }))
+              void sendCommand('seekTo', targetSec)
+            }}
+            className="h-2 w-full cursor-pointer accent-[var(--sc-accent)] disabled:opacity-40"
+          />
+          <div className="sc-tabular flex items-center justify-between text-[11px] text-[var(--sc-text-muted)]">
+            <span>{formatRemoteTime(state.currentTime)}</span>
+            <span>{state.duration > 0 ? formatRemoteTime(state.duration) : '--:--'}</span>
+          </div>
         </div>
 
         <div className="flex items-center justify-center gap-5">

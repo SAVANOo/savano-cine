@@ -948,6 +948,8 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
           else video.pause()
         } else if (cmd.action === 'seekBy' && typeof cmd.value === 'number') {
           video.currentTime = Math.max(0, video.currentTime + cmd.value)
+        } else if (cmd.action === 'seekTo' && typeof cmd.value === 'number') {
+          video.currentTime = Math.max(0, cmd.value)
         } else if (cmd.action === 'toggleMute') {
           const nextMuted = !muted
           setMuted(nextMuted)
