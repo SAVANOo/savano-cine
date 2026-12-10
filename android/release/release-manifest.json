@@ -1,18 +1,23 @@
 {
     "packageId":  "com.savanocine.app",
     "name":  "Savano Cine",
-    "versionName":  "1.0.1",
-    "versionCode":  10001,
+    "tagline":  "Streaming local e catálogo pessoal",
+    "versionName":  "2.0.0",
+    "versionCode":  20000,
     "abi":  "arm64-v8a",
-    "apkFileName":  "savano-cine-1.0.1-arm64-v8a.apk",
+    "apkFileName":  "savano-cine-v2.0.0-arm64-v8a.apk",
+    "apkUrl":  "https://github.com/SAVANOo/savano-cine/releases/download/v2.0.0/savano-cine-v2.0.0-arm64-v8a.apk",
     "sizeBytes":  1651527,
-    "sha256":  "0f6f3a962942da0117e93d3e43a13cf2b59bc32c9529eeb7e2a747a8a381800d",
+    "sha256":  "ddc57c53051256b24fe6f02ddab89637a9e1231455d4c2849be7e72e52966251",
     "iconUrl":  "https://raw.githubusercontent.com/SAVANOo/savano-cine/main/public/icon-512.png",
-    "releasedAt":  "2026-11-28T03:18:56Z",
+    "minSdk":  24,
+    "targetSdk":  35,
+    "releasedAt":  "2026-12-10T20:25:06Z",
     "changelog":  [
-                      "Release v1.0.1 (arm64-v8a) assinada com keystore externa e R8/ProGuard",
-                      "Streaming local e addons Stremio com Dual-Audio e legendas em camada GPU",
-                      "Download sequencial por bandas em torrents, recuperacao de peer e seek estavel",
-                      "Telemetria end-to-end de fluxos, player e APIs no painel Admin"
-                  ]
+                      "Release v2.0.0 (arm64-v8a): remodelagem completa do frontend (Rule 8.0) com tipografia Outfit + Instrument Sans",
+                      "Nova experiência Me Surpreenda multi-tema (/api/discover/surprise) com Roleta tátil, Swipe e Batalha 1v1",
+                      "Comunidade remodelada, Controle Remoto com slider de timeline e telas nativas Android em Noir Âmbar",
+                      "Streaming local e addons Stremio com Dual-Audio, legendas em camada GPU e telemetria temática"
+                  ],
+    "signerSha256":  "c29d29511ed09c98f69c6a7d9fd668a3e42b9768160250242cd9eafafaeaebbb"
 }
