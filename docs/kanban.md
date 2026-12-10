@@ -35,6 +35,11 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 | P1 | **Player — Pausar ao minimizar/trocar de aba + menu de contexto com "Copiar link do stream" (`v5.0.0-beta.21`/`30`)** | Opção por perfil para pausar ao ocultar janela + clique direito no player com copiar URL |
 | P1 | **Perfil — Tela/Modal dedicado de Preferências (`Settings`) (`v5.1.0`)** | Centralizar preferências do perfil (áudio/legenda padrão, auto-skip, pausar ao minimizar, escala de vídeo, tema e Smart TV) |
 | P1 | **Navegação — Busca por teclado em dropdowns & página `404 NotFound` amigável (`v6.1.3`)** | Digitar para filtrar menus longos (gêneros/idiomas/addons) e rota fallback limpa com retorno para a Home |
+| P1 | **Player — Indicador de buffer na seek bar & volume pela roda do mouse (`v5.0.0-alpha25`)** | Barra de progresso mostra camada de buffer pré-carregado + scroll do mouse sobre o vídeo ajusta volume com toast |
+| P1 | **Player — Tempo configurável do popup Próximo Episódio (`v5.0.0-beta.3`)** | Preferência do perfil para exibir o card de próximo episódio nos últimos `15s`, `30s`, `60s` ou `90s` |
+| P1 | **Legendas — Parâmetros `videoHash`/`videoSize` na busca OpenSubtitles (`v5.0.0-alpha23`)** | Enviar tamanho/hash do arquivo local na consulta para casar legendas exatamente sincronizadas com o release |
+| P1 | **Biblioteca — Notificações e selo de "Novo episódio" em séries acompanhadas (`v5.0.0-alpha25`)** | Toggle por série na Minha Lista para avisar quando houver episódio novo no catálogo/addons |
+| P2 | **Calendário — Exportação / assinatura `.ics` de lançamentos (`v5.0.0-alpha23`)** | Endpoint `/api/calendar.ics` para assinar estreias de episódios no Google/Apple Calendar |
 | P2 | **TV ao Vivo — Suporte a Guia de Programação (EPG) em catálogos `tv` (`v5.0.0-beta.40`)** | Exibir programa atual/próximo quando o addon Stremio fornecer metadados EPG |
 | P2 | **Modularização estrutural adicional (`App.tsx`, `VideoPlayer.tsx`, `AdminView.tsx`, `AddonDetailView.tsx`)** | Extração em subarquivos menores sem alteração de comportamento |
 | P2 | **Ciclo 2 Backlog — Seek no Remote, Sessão em Grupo (`Me Surpreenda`), Sagas e `@axe-core/playwright`** | Itens complementares de [backlog-exploratorio.md](file:///C:/Users/savio/Desktop/Geral/Estudos%20Sávio/Projetos%20de%20programação/savano-cine/docs/backlog-exploratorio.md) |
