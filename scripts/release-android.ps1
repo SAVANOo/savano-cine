@@ -1,6 +1,6 @@
 ﻿param(
-  [string]$VersionName = "2.1.0",
-  [int]$VersionCode = 20100,
+  [string]$VersionName = "2.2.0",
+  [int]$VersionCode = 20200,
   [string]$Abi = "arm64-v8a",
   [switch]$SkipBuild,
   [switch]$SmokeTest,
@@ -83,9 +83,9 @@ $Manifest = [ordered]@{
   targetSdk   = 35
   releasedAt  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
   changelog   = @(
-    "Release v$VersionName ($Abi): cache multi-GB persistente em disco e fast input seek no torrent e http-transcode",
-    "Busca e títulos em PT-BR (busca global, catálogos online e Me Surpreenda) com cache SQLite",
-    "Segregação de fontes por idioma com contadores reais e curadoria dos 8 addons elite"
+    "Release v$VersionName ($Abi): identidade visual Cabine 35mm Savano com fisica de molas, Ambilight e audio tatil",
+    "Novo shell imersivo com topbar flutuante, paleta de comandos Ctrl+K, hero Ambilight e cards 3D especulares",
+    "Player assinatura com timeline elastica, miniplayer magnetico e Me Surpreenda 3D em 4 modos cinematograficos"
   )
 }
 if ($SignerSha256) { $Manifest.signerSha256 = $SignerSha256 }
