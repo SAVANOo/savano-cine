@@ -1,12 +1,15 @@
 import { ArrowLeft, Download, ExternalLink, Film, HardDrive, HeartHandshake, Play, Subtitles, Tv } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { LibraryItem, Profile } from '../../domain/catalog'
+import { extractEpgNowNext } from '../../domain/epgHelper'
 import {
   classifyStreamLanguage,
   extractStreamLanguages,
   matchesPreferredSourceLanguage,
+  sortAddonStreams,
   type AddonLanguageProfile,
   type PreferredSourceLanguage,
+  type StreamSortMode,
 } from '../../domain/streamLanguages'
 import { parseRuntimeToSeconds, translateGenre, type AlternativeSource, type PlayableMedia } from '../../domain/uiHelpers'
 import { SocialRecommendModal } from '../social/SocialRecommendModal'
@@ -40,6 +43,7 @@ type AddonStreamItem = {
   ytId: string | null
   infoHash: string | null
   fileIdx?: number | null
+  trackers?: string[]
   seeders?: number | null
   sizeLabel?: string | null
 }
@@ -77,6 +81,9 @@ function buildStreamPlaybackUrl(s: AddonStreamItem): string | null {
   if (s.infoHash) {
     const params = new URLSearchParams({ infoHash: s.infoHash })
     if (typeof s.fileIdx === 'number') params.set('fileIdx', String(s.fileIdx))
+    if (Array.isArray(s.trackers) && s.trackers.length > 0) {
+      params.set('tr', s.trackers.slice(0, 8).join(','))
+    }
     return `/api/addons/torrent-stream?${params.toString()}`
   }
   return null
@@ -192,6 +199,8 @@ export function AddonDetailView({
   const [resumeTarget, setResumeTarget] = useState<{ season: number; episode: number; positionSec: number } | null>(null)
   const [episodeProgressMap, setEpisodeProgressMap] = useState<Record<string, number>>({})
   const [visibleStreamLimit, setVisibleStreamLimit] = useState(30)
+  const [streamSortMode, setStreamSortMode] = useState<StreamSortMode>('recommended')
+  const autoPlayedTargetRef = useRef<string>('')
   const [quickPlaying, setQuickPlaying] = useState(false)
   const [error, setError] = useState('')
 
@@ -422,6 +431,7 @@ export function AddonDetailView({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: streamTargetLabel || detail.name,
+          poster: detail.poster || undefined,
           url: stream.url || undefined,
           infoHash: stream.infoHash || undefined,
           fileIdx: stream.fileIdx,
@@ -569,6 +579,62 @@ export function AddonDetailView({
       active = false
     }
   }, [detail.description, detail.name, detail.poster, detail.runtime, detail.type, detail.videos, selectedEpisodeId])
+
+  useEffect(() => {
+    const targetKey = detail.type === 'series' ? selectedEpisodeId : detail.id
+    if (!targetKey || loadingStreams || streams.length === 0) return
+    let autoPlayEnabled = false
+    try {
+      autoPlayEnabled = localStorage.getItem(`savano-cine-autoplay-best:${profileId}`) === '1'
+    } catch {
+      autoPlayEnabled = false
+    }
+    if (!autoPlayEnabled || autoPlayedTargetRef.current === targetKey) return
+    const repMap = (() => {
+      try {
+        return JSON.parse(localStorage.getItem('savano-cine-addon-reputation') || '{}') as Record<string, number>
+      } catch {
+        return {} as Record<string, number>
+      }
+    })()
+    const viable = streams.filter((s) => Boolean((s.isDirectHttp && s.url) || s.infoHash))
+    const best = sortAddonStreams(viable, streamSortMode, (s) => scoreAddonStream(s, repMap, preferredLang)).find((s) =>
+      Boolean(buildStreamPlaybackUrl(s)),
+    )
+    const bestUrl = best ? buildStreamPlaybackUrl(best) : null
+    if (!best || !bestUrl) return
+    autoPlayedTargetRef.current = targetKey
+    onPlayStream({
+      mediaId: '',
+      title: `${streamTargetLabel || detail.name} (${best.addonName})`,
+      url: bestUrl,
+      duration: parseRuntimeToSeconds(detail.runtime),
+      poster: detail.poster || undefined,
+      overview: detail.description,
+      nextEpisode: detail.type === 'series' ? nextOnlineEpisode : undefined,
+      externalSubtitles: subtitles.slice(0, 30).map((sub) => ({
+        label: `${sub.lang.toUpperCase()} (${sub.addonName})`,
+        url: `/api/addons/subtitle-proxy?url=${encodeURIComponent(sub.url)}`,
+      })),
+    })
+  }, [
+    detail.description,
+    detail.id,
+    detail.name,
+    detail.poster,
+    detail.runtime,
+    detail.type,
+    loadingStreams,
+    nextOnlineEpisode,
+    onPlayStream,
+    preferredLang,
+    profileId,
+    selectedEpisodeId,
+    streamSortMode,
+    streamTargetLabel,
+    streams,
+    subtitles,
+  ])
 
   const backdrop = detail.background || detail.poster
 
@@ -877,10 +943,41 @@ export function AddonDetailView({
                   >
                     Agrupar: {streamGroupBy === 'language' ? 'Idioma' : 'Addon'}
                   </button>
+                  <select
+                    aria-label="Ordenar fontes"
+                    value={streamSortMode}
+                    onChange={(e) => setStreamSortMode(e.target.value as StreamSortMode)}
+                    className="rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-2.5 py-0.5 font-semibold text-[var(--sc-text-secondary)] outline-none focus:border-[var(--sc-accent)] cursor-pointer"
+                  >
+                    <option value="recommended">Ordem: Recomendada</option>
+                    <option value="seeds">Ordem: Mais seeds</option>
+                    <option value="smallest">Ordem: Menor tamanho</option>
+                    <option value="largest">Ordem: Maior tamanho</option>
+                  </select>
                 </div>
               )
             })()}
           </div>
+          {detail.type === 'tv' && (() => {
+            const epg = extractEpgNowNext(detail)
+            if (!epg.now && !epg.next) return null
+            return (
+              <div className="flex flex-wrap items-center gap-4 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-3.5 py-2.5 text-xs">
+                {epg.now && (
+                  <span>
+                    <strong className="text-[var(--sc-accent)]">No ar agora ({epg.now.timeLabel}):</strong>{' '}
+                    <span className="text-[var(--sc-text-primary)]">{epg.now.title}</span>
+                  </span>
+                )}
+                {epg.next && (
+                  <span>
+                    <strong className="text-[var(--sc-text-secondary)]">A seguir ({epg.next.timeLabel}):</strong>{' '}
+                    <span className="text-[var(--sc-text-muted)]">{epg.next.title}</span>
+                  </span>
+                )}
+              </div>
+            )
+          })()}
           {error ? <p className="text-xs text-red-400">{error}</p> : null}
           {!streamTargetLabel ? (
             <p className="text-xs text-[var(--sc-text-secondary)]">
@@ -909,7 +1006,7 @@ export function AddonDetailView({
             const viableStreams = streams.filter(
               (s) => Boolean((s.isDirectHttp && s.url) || s.infoHash || s.ytId || s.externalUrl),
             )
-            const sortedStreams = [...viableStreams].sort((a, b) => scoreStream(b) - scoreStream(a))
+            const sortedStreams = sortAddonStreams(viableStreams, streamSortMode, scoreStream)
 
             const alternativeSources: AlternativeSource[] = sortedStreams
               .map((s, idx) => {
@@ -1156,7 +1253,7 @@ export function AddonDetailView({
                         </a>
                       ) : canPlayTorrent && stream.infoHash ? (
                         <a
-                          href={`/api/addons/torrent-stream?infoHash=${encodeURIComponent(stream.infoHash)}${typeof stream.fileIdx === 'number' ? `&fileIdx=${stream.fileIdx}` : ''}`}
+                          href={`/api/addons/torrent-stream?infoHash=${encodeURIComponent(stream.infoHash)}${typeof stream.fileIdx === 'number' ? `&fileIdx=${stream.fileIdx}` : ''}${stream.trackers?.length ? `&tr=${encodeURIComponent(stream.trackers.slice(0, 8).join(','))}` : ''}`}
                           download={`${streamTargetLabel || detail.name}.mp4`}
                           onClick={(e) => e.stopPropagation()}
                           title="Baixar arquivo neste dispositivo"

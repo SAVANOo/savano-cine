@@ -114,6 +114,11 @@ export function MediaCard({
         <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-1.5">
           <div className="flex items-center gap-1">
             <Badge tone="dark">{item.kind}</Badge>
+            {item.hasNewEpisode && (
+              <Badge tone="accent">
+                {item.newEpisodeCount && item.newEpisodeCount > 1 ? `+${item.newEpisodeCount} ep.` : 'Novo ep.'}
+              </Badge>
+            )}
           </div>
           <div className="flex items-center gap-1">
             <span

@@ -310,7 +310,17 @@ export function App() {
 
   const setSelectedShow = useCallback((item: LibraryItem | null) => {
     setSelectedShowId(item?.id ?? null)
-  }, [])
+    if (item?.kind === 'Série' && item.hasNewEpisode && activeProfileId) {
+      const totalEps = (item.seasons ?? []).reduce((sum, s) => sum + s.episodes.length, 0)
+      if (totalEps > 0) {
+        void fetch('/api/watchlist/seen-episodes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ profileId: activeProfileId, targetId: item.id, episodeCount: totalEps }),
+        }).catch(() => undefined)
+      }
+    }
+  }, [activeProfileId])
 
   const completeProfileSwitch = useCallback(
     (nextId: string) => {
