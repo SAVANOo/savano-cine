@@ -10,6 +10,12 @@ type HoverPreviewState = {
   imgOk: boolean
 }
 
+type ChapterItem = {
+  title: string
+  startSec: number
+  endSec: number
+}
+
 type CinemaScrubberProps = {
   mediaId?: string
   currentTime: number
@@ -19,12 +25,13 @@ type CinemaScrubberProps = {
   torrentProgress?: number
   playbackRate: number
   nowEpochMs: number
+  chapters?: ChapterItem[]
   formatClock: (sec: number) => string
   onScrubChange: (val: number) => void
   onScrubCommit: () => void
 }
 
-/** Elastic 35mm film scrubber with velocity-reactive thumbnail tilt and NumberFlow ETA. */
+/** Elastic 35mm film scrubber with velocity-reactive thumbnail tilt, chapters, and NumberFlow ETA. */
 export function CinemaScrubber({
   mediaId,
   currentTime,
@@ -34,6 +41,7 @@ export function CinemaScrubber({
   torrentProgress = 0,
   playbackRate,
   nowEpochMs,
+  chapters = [],
   formatClock,
   onScrubChange,
   onScrubCommit,
@@ -111,19 +119,37 @@ export function CinemaScrubber({
                   className="h-20 w-36 rounded object-cover"
                   onError={() => setHoverPreview((prev) => (prev ? { ...prev, imgOk: false } : null))}
                 />
+                {(() => {
+                  const ch = chapters.find((c) => hoverPreview.seconds >= c.startSec && hoverPreview.seconds < c.endSec)
+                  return ch ? (
+                    <span className="max-w-36 truncate text-[10px] font-semibold text-[var(--sc-accent)]">
+                      {ch.title}
+                    </span>
+                  ) : null
+                })()}
                 <span className="sc-mono text-[11px] font-semibold text-white">
                   {formatClock(hoverPreview.seconds)}
                 </span>
               </>
             ) : (
-              <span className="sc-mono flex items-center gap-1.5 whitespace-nowrap text-[11px] font-semibold text-white">
-                <span>{formatClock(hoverPreview.seconds)}</span>
-                {effectiveDuration > 0 && (
-                  <span className="text-white/55">
-                    · {Math.round((hoverPreview.seconds / effectiveDuration) * 100)}%
-                  </span>
-                )}
-              </span>
+              <div className="flex flex-col items-center gap-0.5">
+                {(() => {
+                  const ch = chapters.find((c) => hoverPreview.seconds >= c.startSec && hoverPreview.seconds < c.endSec)
+                  return ch ? (
+                    <span className="max-w-44 truncate text-[10px] font-semibold text-[var(--sc-accent)]">
+                      {ch.title}
+                    </span>
+                  ) : null
+                })()}
+                <span className="sc-mono flex items-center gap-1.5 whitespace-nowrap text-[11px] font-semibold text-white">
+                  <span>{formatClock(hoverPreview.seconds)}</span>
+                  {effectiveDuration > 0 && (
+                    <span className="text-white/55">
+                      · {Math.round((hoverPreview.seconds / effectiveDuration) * 100)}%
+                    </span>
+                  )}
+                </span>
+              </div>
             )}
             <span
               aria-hidden="true"
@@ -157,6 +183,17 @@ export function CinemaScrubber({
             className="pointer-events-none absolute inset-y-0 left-0 rounded-full bg-[var(--sc-accent)]"
             style={{ width: `${progressPct}%` }}
           />
+          {effectiveDuration > 0 &&
+            chapters
+              .filter((c) => c.startSec > 0 && c.startSec < effectiveDuration)
+              .map((c) => (
+                <span
+                  key={`ch-${c.startSec}`}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 w-0.5 bg-black/75"
+                  style={{ left: `${(c.startSec / effectiveDuration) * 100}%` }}
+                />
+              ))}
         </div>
 
         {/* Luminous Playhead Needle */}

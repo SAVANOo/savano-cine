@@ -48,8 +48,9 @@ type VideoPlayerProps = {
 type StreamInfo = {
   duration?: number
   needsTranscode?: boolean
-  audio: Array<{ index: number; language: string; title: string }>
+  audio: Array<{ index: number; language: string; title: string; codec?: string; channels?: number }>
   subtitles: Array<{ index: number; language: string; title: string }>
+  chapters?: Array<{ title: string; startSec: number; endSec: number }>
 }
 
 type TorrentLiveStats = {
@@ -214,6 +215,31 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
   const [muted, setMuted] = useState(false)
   const [nightMode, setNightMode] = useState(false)
   const compressorRef = useRef<DynamicsCompressorNode | null>(null)
+  const delayNodeRef = useRef<DelayNode | null>(null)
+  const [forceStereo, setForceStereo] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(`savano-cine-force-stereo:${profileId}`) === '1'
+    } catch {
+      return false
+    }
+  })
+  const [audioDelayMs, setAudioDelayMs] = useState(0)
+  const [subtitleBold, setSubtitleBold] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('sc_sub_bold') === '1'
+    } catch {
+      return false
+    }
+  })
+  const [subtitleOffsetBottomPx, setSubtitleOffsetBottomPx] = useState<number>(() => {
+    try {
+      const val = Number(localStorage.getItem('sc_sub_bottom_px') || 0)
+      return Number.isFinite(val) && val >= 0 && val <= 96 ? val : 0
+    } catch {
+      return 0
+    }
+  })
+  const [subtitleLangFilter, setSubtitleLangFilter] = useState<'all' | 'pt-en'>('all')
   const [isMinimized, setIsMinimized] = useState(false)
   const [miniCorner, setMiniCorner] = useState<'br' | 'bl' | 'tr' | 'tl'>('br')
   const preloadedNextRef = useRef<string>('')
@@ -345,33 +371,64 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [profileId])
 
-  const applyVolume = useCallback((nextVol: number, nextMuted: boolean) => {
+  const ensureAudioGraph = useCallback(() => {
     const video = videoRef.current
-    if (!video) return
+    if (!video) return false
     const isSameOrigin = !/^https?:\/\//i.test(playbackUrl) || playbackUrl.startsWith(window.location.origin)
-    if (nextVol > 1 && isSameOrigin && !gainNodeRef.current && typeof AudioContext !== 'undefined') {
+    if (!isSameOrigin || typeof AudioContext === 'undefined') return false
+    if (!gainNodeRef.current) {
       try {
         const ctx = new AudioContext()
         const source = ctx.createMediaElementSource(video)
+        const delay = ctx.createDelay(1.0)
         const gain = ctx.createGain()
         const compressor = ctx.createDynamicsCompressor()
-        compressor.threshold.value = -4
+        compressor.threshold.value = nightMode ? -32 : -4
         compressor.knee.value = 10
-        compressor.ratio.value = 6
+        compressor.ratio.value = nightMode ? 10 : 6
         compressor.attack.value = 0.003
         compressor.release.value = 0.15
-        source.connect(gain)
+        delay.delayTime.value = Math.max(0, Math.min(0.5, audioDelayMs / 1000))
+        if (forceStereo) {
+          gain.channelCount = 2
+          gain.channelCountMode = 'explicit'
+        }
+        source.connect(delay)
+        delay.connect(gain)
         gain.connect(compressor)
         compressor.connect(ctx.destination)
         audioCtxRef.current = ctx
+        delayNodeRef.current = delay
         gainNodeRef.current = gain
         compressorRef.current = compressor
       } catch {
-        // Fallback to native volume if Web Audio is unavailable
+        return false
       }
     }
     if (audioCtxRef.current?.state === 'suspended') {
       void audioCtxRef.current.resume().catch(() => undefined)
+    }
+    return Boolean(gainNodeRef.current)
+  }, [audioDelayMs, forceStereo, nightMode, playbackUrl])
+
+  useEffect(() => {
+    if (forceStereo || audioDelayMs > 0) {
+      ensureAudioGraph()
+    }
+    if (gainNodeRef.current) {
+      gainNodeRef.current.channelCount = forceStereo ? 2 : 6
+      gainNodeRef.current.channelCountMode = forceStereo ? 'explicit' : 'max'
+    }
+    if (delayNodeRef.current) {
+      delayNodeRef.current.delayTime.value = Math.max(0, Math.min(0.5, audioDelayMs / 1000))
+    }
+  }, [audioDelayMs, ensureAudioGraph, forceStereo])
+
+  const applyVolume = useCallback((nextVol: number, nextMuted: boolean) => {
+    const video = videoRef.current
+    if (!video) return
+    if (nextVol > 1 || nightMode || forceStereo || audioDelayMs > 0) {
+      ensureAudioGraph()
     }
     if (gainNodeRef.current) {
       video.volume = 1
@@ -381,7 +438,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
       video.volume = Math.max(0, Math.min(1, nextVol))
       video.muted = nextMuted
     }
-  }, [playbackUrl])
+  }, [audioDelayMs, ensureAudioGraph, forceStereo, nightMode])
 
   const scheduleHideControls = useCallback(() => {
     if (hideTimer.current) window.clearTimeout(hideTimer.current)
@@ -1047,6 +1104,20 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
         } else if (!document.fullscreenElement) {
           onClose()
         }
+      } else if (event.key === '[' || event.key === ']') {
+        const chapters = streamInfo?.chapters ?? []
+        if (chapters.length > 0) {
+          event.preventDefault()
+          const targetChapter =
+            event.key === ']'
+              ? chapters.find((c) => c.startSec > lastKnownTimeRef.current + 2)
+              : [...chapters].reverse().find((c) => c.startSec < lastKnownTimeRef.current - 3)
+          if (targetChapter) {
+            seekToRef.current(targetChapter.startSec)
+            setSeekToast(`Capítulo: ${targetChapter.title}`)
+            window.setTimeout(() => setSeekToast(''), 2000)
+          }
+        }
       } else if ((event.shiftKey && event.key.toLowerCase() === 'n' || event.key.toLowerCase() === 'n') && media.nextEpisode && onPlayNext) {
         event.preventDefault()
         onPlayNext(media.nextEpisode)
@@ -1076,7 +1147,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
     }
-  }, [applyVolume, contextMenu, media.nextEpisode, onClose, onPlayNext, playbackRate, scheduleHideControls, showShortcutsModal, volume])
+  }, [applyVolume, contextMenu, media.nextEpisode, onClose, onPlayNext, playbackRate, scheduleHideControls, showShortcutsModal, streamInfo?.chapters, volume])
 
   const syncMeasuredDuration = (video: HTMLVideoElement) => {
     if (playbackUrl.includes('/transcode')) return
@@ -1623,6 +1694,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
           return (
             <div
               aria-live="off"
+              style={subtitleOffsetBottomPx > 0 ? { paddingBottom: `${subtitleOffsetBottomPx}px` } : undefined}
               className={`pointer-events-none absolute inset-x-4 z-30 flex transform-gpu flex-col items-center gap-1.5 text-center transition-[bottom] duration-200 ${
                 controlsVisible || isPaused ? 'bottom-28' : 'bottom-8'
               }`}
@@ -1631,14 +1703,14 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                 <>
                   {studyText && (
                     <span
-                      className={`max-w-3xl whitespace-pre-line rounded bg-black/65 px-3 py-1 font-medium drop-shadow ${smallerSizeClass} ${studyColorClass}`}
+                      className={`max-w-3xl whitespace-pre-line rounded bg-black/65 px-3 py-1 drop-shadow ${subtitleBold ? 'font-extrabold' : 'font-medium'} ${smallerSizeClass} ${studyColorClass}`}
                     >
                       {studyText}
                     </span>
                   )}
                   {primaryText && (
                     <span
-                      className={`max-w-3xl whitespace-pre-line rounded bg-black/75 px-3.5 py-1 font-bold text-white drop-shadow ${largerSizeClass}`}
+                      className={`max-w-3xl whitespace-pre-line rounded bg-black/75 px-3.5 py-1 text-white drop-shadow ${subtitleBold ? 'font-extrabold' : 'font-bold'} ${largerSizeClass}`}
                     >
                       {primaryText}
                     </span>
@@ -1648,14 +1720,14 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                 <>
                   {primaryText && (
                     <span
-                      className={`max-w-3xl whitespace-pre-line rounded bg-black/65 px-3 py-1 font-medium text-white/90 drop-shadow ${smallerSizeClass}`}
+                      className={`max-w-3xl whitespace-pre-line rounded bg-black/65 px-3 py-1 text-white/90 drop-shadow ${subtitleBold ? 'font-extrabold' : 'font-medium'} ${smallerSizeClass}`}
                     >
                       {primaryText}
                     </span>
                   )}
                   {studyText && (
                     <span
-                      className={`max-w-3xl whitespace-pre-line rounded bg-black/75 px-3.5 py-1 font-bold drop-shadow ${largerSizeClass} ${studyColorClass}`}
+                      className={`max-w-3xl whitespace-pre-line rounded bg-black/75 px-3.5 py-1 drop-shadow ${subtitleBold ? 'font-extrabold' : 'font-bold'} ${largerSizeClass} ${studyColorClass}`}
                     >
                       {studyText}
                     </span>
@@ -2020,6 +2092,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
               torrentProgress={torrentStats?.progress}
               playbackRate={playbackRate}
               nowEpochMs={nowEpochMs}
+              chapters={streamInfo?.chapters}
               formatClock={formatClock}
               onScrubChange={(next) => {
                 scrubValueRef.current = next
@@ -2382,6 +2455,11 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
             subtitleOffsetSec={subtitleOffsetSec}
             subtitleSize={subtitleSize}
             subtitleBg={subtitleBg}
+            forceStereo={forceStereo}
+            audioDelayMs={audioDelayMs}
+            subtitleBold={subtitleBold}
+            subtitleOffsetBottomPx={subtitleOffsetBottomPx}
+            subtitleLangFilter={subtitleLangFilter}
             onChangeAudio={changeAudioStream}
             onChangeEmbeddedSubtitle={changeSubtitleStream}
             onSelectExternalSubtitle={setSelectedSubtitleUrl}
@@ -2413,6 +2491,42 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                 // ignore
               }
             }}
+            onToggleForceStereo={() => {
+              setForceStereo((prev) => {
+                const next = !prev
+                try {
+                  localStorage.setItem(`savano-cine-force-stereo:${profileId}`, next ? '1' : '0')
+                } catch {
+                  // ignore
+                }
+                return next
+              })
+            }}
+            onAdjustAudioDelay={(deltaOrZero) => {
+              setAudioDelayMs((prev) =>
+                deltaOrZero === 0 ? 0 : Math.max(0, Math.min(500, prev + deltaOrZero)),
+              )
+            }}
+            onToggleSubtitleBold={() => {
+              setSubtitleBold((prev) => {
+                const next = !prev
+                try {
+                  localStorage.setItem('sc_sub_bold', next ? '1' : '0')
+                } catch {
+                  // ignore
+                }
+                return next
+              })
+            }}
+            onChangeSubtitleBottomOffset={(px) => {
+              setSubtitleOffsetBottomPx(px)
+              try {
+                localStorage.setItem('sc_sub_bottom_px', String(px))
+              } catch {
+                // ignore
+              }
+            }}
+            onChangeSubtitleLangFilter={setSubtitleLangFilter}
           />
         )}
 

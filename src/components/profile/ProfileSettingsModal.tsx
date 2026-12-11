@@ -39,6 +39,28 @@ export function ProfileSettingsModal({ open, profileId, profileName, onClose }: 
       return false
     }
   })
+  const [forceStereo, setForceStereo] = useState(() => {
+    try {
+      return localStorage.getItem(`savano-cine-force-stereo:${profileId}`) === '1'
+    } catch {
+      return false
+    }
+  })
+  const [autoPlayBest, setAutoPlayBest] = useState(() => {
+    try {
+      return localStorage.getItem(`savano-cine-autoplay-best:${profileId}`) === '1'
+    } catch {
+      return false
+    }
+  })
+  const [nextEpTriggerSec, setNextEpTriggerSec] = useState<15 | 30 | 60 | 90>(() => {
+    try {
+      const val = Number(localStorage.getItem(`savano-cine-next-ep-sec:${profileId}`) || 30)
+      return val === 15 || val === 60 || val === 90 ? val : 30
+    } catch {
+      return 30
+    }
+  })
   const [videoScale, setVideoScale] = useState<'contain' | 'cover' | 'fill'>(() => {
     try {
       const val = localStorage.getItem(`savano-cine-scale:${profileId}`)
@@ -119,6 +141,55 @@ export function ProfileSettingsModal({ open, profileId, profileName, onClose }: 
             className="h-4 w-4 accent-[var(--sc-accent)]"
           />
         </label>
+
+        <label className="flex items-center justify-between gap-4 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] p-3.5 cursor-pointer">
+          <div>
+            <strong className="block text-[var(--sc-text-primary)]">Force Stereo Downmix (2.0)</strong>
+            <span className="text-xs text-[var(--sc-text-secondary)]">Realça falas baixas em arquivos 5.1 em fones e notebooks</span>
+          </div>
+          <input
+            type="checkbox"
+            checked={forceStereo}
+            onChange={(e) => saveFlag('savano-cine-force-stereo', e.target.checked, setForceStereo)}
+            className="h-4 w-4 accent-[var(--sc-accent)]"
+          />
+        </label>
+
+        <label className="flex items-center justify-between gap-4 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] p-3.5 cursor-pointer">
+          <div>
+            <strong className="block text-[var(--sc-text-primary)]">Auto-play na melhor fonte online</strong>
+            <span className="text-xs text-[var(--sc-text-secondary)]">Inicia automaticamente o melhor stream compatível ao abrir um título online</span>
+          </div>
+          <input
+            type="checkbox"
+            checked={autoPlayBest}
+            onChange={(e) => saveFlag('savano-cine-autoplay-best', e.target.checked, setAutoPlayBest)}
+            className="h-4 w-4 accent-[var(--sc-accent)]"
+          />
+        </label>
+
+        <div className="rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] p-3.5">
+          <strong className="block text-[var(--sc-text-primary)]">Popup Próximo Episódio</strong>
+          <div className="mt-2 grid grid-cols-4 gap-2">
+            {([15, 30, 60, 90] as const).map((sec) => (
+              <Button
+                key={sec}
+                size="sm"
+                variant={nextEpTriggerSec === sec ? 'primary' : 'secondary'}
+                onClick={() => {
+                  setNextEpTriggerSec(sec)
+                  try {
+                    localStorage.setItem(`savano-cine-next-ep-sec:${profileId}`, String(sec))
+                  } catch {
+                    // ignore
+                  }
+                }}
+              >
+                {sec}s
+              </Button>
+            ))}
+          </div>
+        </div>
 
         <div className="rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] p-3.5">
           <strong className="block text-[var(--sc-text-primary)]">Escala padrão do vídeo</strong>
