@@ -19,6 +19,18 @@ function formatClock(seconds: number): string {
   return `${m}:${String(s).padStart(2, '0')}`
 }
 
+function formatBytesCompact(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 MB'
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`
+  return `${(bytes / 1024 ** 2).toFixed(1)} MB`
+}
+
+function formatSpeedCompact(bytesPerSec: number): string {
+  if (!Number.isFinite(bytesPerSec) || bytesPerSec <= 0) return '0 KB/s'
+  if (bytesPerSec >= 1024 * 1024) return `${(bytesPerSec / (1024 * 1024)).toFixed(1)} MB/s`
+  return `${Math.round(bytesPerSec / 1024)} KB/s`
+}
+
 type VideoPlayerProps = {
   media: PlayableMedia
   profileId: string
@@ -30,8 +42,18 @@ type VideoPlayerProps = {
 
 type StreamInfo = {
   duration?: number
+  needsTranscode?: boolean
   audio: Array<{ index: number; language: string; title: string }>
   subtitles: Array<{ index: number; language: string; title: string }>
+}
+
+type TorrentLiveStats = {
+  numPeers: number
+  downloadSpeed: number
+  progress: number
+  downloadedBytes: number
+  totalBytes: number
+  cachedOnDisk: boolean
 }
 
 function shiftTextTrackCues(tracks: TextTrackList, appliedDelta: number) {
@@ -132,8 +154,13 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
   }, [secondarySubtitleUrl])
   const [loadingAddonSubs, setLoadingAddonSubs] = useState(false)
   const [addonSubsNotice, setAddonSubsNotice] = useState('')
-  const [torrentStats, setTorrentStats] = useState<{ numPeers: number; downloadSpeed: number; progress: number } | null>(null)
-  const torrentStatsRef = useRef<{ numPeers: number; downloadSpeed: number; progress: number } | null>(null)
+  const [torrentStats, setTorrentStats] = useState<TorrentLiveStats | null>(null)
+  const torrentStatsRef = useRef<TorrentLiveStats | null>(null)
+  const torrentNeedsTranscodeRef = useRef(false)
+  const pendingServerSeekRef = useRef<number | null>(null)
+  const [scrubValue, setScrubValue] = useState<number | null>(null)
+  const scrubValueRef = useRef<number | null>(null)
+  const [sourcesLangFilter, setSourcesLangFilter] = useState<'all' | 'pt-br' | 'pt-sub' | 'en'>('all')
   const triedSourcesRef = useRef<Set<string>>(new Set())
   const httpTranscodedRef = useRef<Set<string>>(new Set())
   const [seekToast, setSeekToast] = useState<string>('')
@@ -314,39 +341,6 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [profileId])
 
-  useEffect(() => {
-    if (!('mediaSession' in navigator)) return
-    try {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: media.title,
-        artist: media.showTitle || 'Savano Cine',
-        artwork: media.poster ? [{ src: media.poster, sizes: '512x512', type: 'image/png' }] : [],
-      })
-      navigator.mediaSession.setActionHandler('play', () => void videoRef.current?.play())
-      navigator.mediaSession.setActionHandler('pause', () => videoRef.current?.pause())
-      navigator.mediaSession.setActionHandler('seekbackward', () => {
-        if (videoRef.current) videoRef.current.currentTime = Math.max(0, videoRef.current.currentTime - 10)
-      })
-      navigator.mediaSession.setActionHandler('seekforward', () => {
-        if (videoRef.current) videoRef.current.currentTime += 10
-      })
-      navigator.mediaSession.setActionHandler('nexttrack', media.nextEpisode && onPlayNext ? () => onPlayNext(media.nextEpisode!) : null)
-    } catch {
-      // ignore unsupported mediaSession actions
-    }
-    return () => {
-      try {
-        navigator.mediaSession.setActionHandler('play', null)
-        navigator.mediaSession.setActionHandler('pause', null)
-        navigator.mediaSession.setActionHandler('seekbackward', null)
-        navigator.mediaSession.setActionHandler('seekforward', null)
-        navigator.mediaSession.setActionHandler('nexttrack', null)
-      } catch {
-        // ignore
-      }
-    }
-  }, [media.nextEpisode, media.poster, media.showTitle, media.title, onPlayNext])
-
   const applyVolume = useCallback((nextVol: number, nextMuted: boolean) => {
     const video = videoRef.current
     if (!video) return
@@ -432,11 +426,15 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
       fetch(`/api/addons/torrent-status?infoHash=${encodeURIComponent(infoHash)}`)
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
-          if (active && data && typeof data.numPeers === 'number') {
-            const nextStats = {
-              numPeers: data.numPeers,
+          const peersVal = typeof data?.numPeers === 'number' ? data.numPeers : typeof data?.peers === 'number' ? data.peers : null
+          if (active && data && peersVal !== null) {
+            const nextStats: TorrentLiveStats = {
+              numPeers: peersVal,
               downloadSpeed: Number(data.downloadSpeed || 0),
               progress: Number(data.progress || 0),
+              downloadedBytes: Number(data.downloadedBytes || 0),
+              totalBytes: Number(data.totalBytes || 0),
+              cachedOnDisk: Boolean(data.cachedOnDisk),
             }
             torrentStatsRef.current = nextStats
             setTorrentStats(nextStats)
@@ -578,7 +576,12 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
     let hlsInstance: { destroy: () => void } | null = null
     void import('hls.js').then(({ default: Hls }) => {
       if (!active || !Hls.isSupported()) return
-      const hls = new Hls()
+      const hls = new Hls({
+        maxBufferLength: 180,
+        maxMaxBufferLength: 600,
+        maxBufferSize: 512 * 1024 * 1024,
+        backBufferLength: 120,
+      })
       hlsInstance = hls
       hls.loadSource(playbackUrl)
       hls.attachMedia(video)
@@ -588,19 +591,6 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
       hlsInstance?.destroy()
     }
   }, [playbackUrl])
-
-  useEffect(() => {
-    if (!media.url.startsWith('/api/addons/torrent-stream?')) return
-    const query = media.url.split('?')[1] || ''
-    const infoHash = new URLSearchParams(query).get('infoHash')
-    if (!infoHash) return
-    return () => {
-      void fetch(`/api/addons/torrent-stream/${encodeURIComponent(infoHash)}`, {
-        method: 'DELETE',
-        keepalive: true,
-      }).catch(() => undefined)
-    }
-  }, [media.url])
 
   useEffect(() => {
     const prevOverflow = document.body.style.overflow
@@ -642,6 +632,9 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
       .then((info: StreamInfo | null) => {
         if (!info) return
         setStreamInfo(info)
+        if (typeof info.needsTranscode === 'boolean') {
+          torrentNeedsTranscodeRef.current = info.needsTranscode
+        }
         if (info.duration && info.duration > 2 && totalDurationRef.current <= 2) {
           totalDurationRef.current = info.duration
           setDuration(info.duration)
@@ -662,6 +655,14 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
     },
     [media.url],
   )
+
+  const buildHttpTranscodeSeekUrl = useCallback((currentUrl: string, startSec: number) => {
+    const [base, query = ''] = currentUrl.split('?')
+    const sp = new URLSearchParams(query)
+    if (startSec > 1) sp.set('start', String(Math.floor(startSec)))
+    else sp.delete('start')
+    return `${base}?${sp.toString()}`
+  }, [])
 
   const buildTranscodeUrl = useCallback(
     (streamIdx: string, startSec: number) => {
@@ -736,46 +737,91 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
     setCurrentTime(clamped)
     const video = videoRef.current
     if (!video) return
+
+    const isTorrentStream = playbackUrl.includes('/api/addons/torrent-stream')
+    const isHttpTranscode = playbackUrl.includes('/api/addons/http-transcode')
+    const isLocalTranscode = playbackUrl.includes('/transcode') && Boolean(media.mediaId)
     const isServerStream =
-      playbackUrl.includes('/transcode') ||
-      playbackUrl.includes('/api/addons/http-transcode') ||
-      (playbackUrl.includes('/api/addons/torrent-stream') &&
-        (playbackUrl.includes('audioStream=') ||
+      isLocalTranscode ||
+      isHttpTranscode ||
+      (isTorrentStream &&
+        (torrentNeedsTranscodeRef.current ||
+          playbackUrl.includes('audioStream=') ||
           playbackUrl.includes('start=') ||
           playbackUrl.includes('&t=') ||
           playbackUrl.includes('?t=') ||
           Boolean(media.needsTranscode)))
-    const hasFullSeekableRange =
-      Number.isFinite(video.duration) &&
-      video.duration > 0 &&
-      video.seekable.length > 0 &&
-      video.seekable.end(video.seekable.length - 1) >= Math.min(clamped, video.duration - 2)
-    if (!isServerStream && hasFullSeekableRange) {
-      video.currentTime = clamped
+
+    if (isServerStream) {
+      const rel = clamped - transcodeOffsetRef.current
+      const isInBufferedWindow =
+        rel >= 0 &&
+        video.buffered.length > 0 &&
+        rel >= video.buffered.start(0) &&
+        rel <= video.buffered.end(video.buffered.length - 1)
+      if (isInBufferedWindow) {
+        video.currentTime = rel
+      } else {
+        const offset = Math.floor(clamped)
+        pendingServerSeekRef.current = offset
+        transcodeOffsetRef.current = offset
+        setTranscodeOffset(offset)
+        setIsLoadingMedia(true)
+        if (isTorrentStream) {
+          setPlaybackUrl(buildTorrentTranscodeUrl(audioStream, offset))
+        } else if (isHttpTranscode) {
+          setPlaybackUrl(buildHttpTranscodeSeekUrl(playbackUrl, offset))
+        } else {
+          setPlaybackUrl(buildTranscodeUrl(audioStream, offset))
+        }
+      }
       scheduleHideControls()
       return
     }
-    if (!isServerStream && !playbackUrl.includes('/api/addons/torrent-stream')) {
-      video.currentTime = clamped
-      scheduleHideControls()
-      return
-    }
-    const rel = clamped - transcodeOffsetRef.current
-    if (rel >= 0 && Number.isFinite(video.duration) && rel <= video.duration && hasFullSeekableRange) {
-      video.currentTime = rel
-    } else {
+
+    const isDirectRemoteHttp = !playbackUrl.includes('.m3u8') && !media.mediaId && !isTorrentStream
+    const lacksRangeSeek =
+      video.seekable.length === 0 || (video.seekable.end(video.seekable.length - 1) < 2 && clamped > 5)
+    if (isDirectRemoteHttp && lacksRangeSeek && capabilities?.ffmpeg !== false) {
+      let rawUrl = playbackUrl
+      let rawHeaders = ''
+      if (playbackUrl.startsWith('/api/addons/http-proxy?')) {
+        try {
+          const sp = new URLSearchParams(playbackUrl.split('?')[1] || '')
+          rawUrl = sp.get('url') || playbackUrl
+          rawHeaders = sp.get('headers') || ''
+        } catch {
+          // keep playbackUrl
+        }
+      }
       const offset = Math.floor(clamped)
+      const params = new URLSearchParams({ url: rawUrl })
+      if (rawHeaders) params.set('headers', rawHeaders)
+      if (offset > 1) params.set('start', String(offset))
+      pendingServerSeekRef.current = offset
       transcodeOffsetRef.current = offset
       setTranscodeOffset(offset)
       setIsLoadingMedia(true)
-      setPlaybackUrl(
-        playbackUrl.includes('/api/addons/torrent-stream')
-          ? buildTorrentTranscodeUrl(audioStream, offset)
-          : buildTranscodeUrl(audioStream, offset),
-      )
+      setPlaybackUrl(`/api/addons/http-transcode?${params.toString()}`)
+      scheduleHideControls()
+      return
     }
+
+    video.currentTime = clamped
     scheduleHideControls()
   }
+
+  const seekBy = (delta: number) => {
+    const effectivePos = transcodeOffsetRef.current + (videoRef.current?.currentTime ?? 0)
+    seekTo(effectivePos + delta)
+  }
+
+  const seekToRef = useRef(seekTo)
+  const seekByRef = useRef(seekBy)
+  useEffect(() => {
+    seekToRef.current = seekTo
+    seekByRef.current = seekBy
+  })
 
   const switchPlaybackSource = useCallback((nextUrl: string) => {
     const currentVideoPos = transcodeOffsetRef.current + (videoRef.current?.currentTime ?? 0)
@@ -834,11 +880,6 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
     )
   }
 
-  const seekBy = (delta: number) => {
-    const effectivePos = transcodeOffsetRef.current + (videoRef.current?.currentTime ?? 0)
-    seekTo(effectivePos + delta)
-  }
-
   const togglePlay = () => {
     const video = videoRef.current
     if (!video) return
@@ -876,6 +917,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
       navigator.mediaSession.metadata = new MediaMetadata({
         title: media.title,
         artist: media.showTitle || 'Savano Cine',
+        artwork: media.poster ? [{ src: media.poster, sizes: '512x512', type: 'image/png' }] : [],
       })
       navigator.mediaSession.setActionHandler('play', () => {
         void videoRef.current?.play().catch(() => undefined)
@@ -884,14 +926,10 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
         videoRef.current?.pause()
       })
       navigator.mediaSession.setActionHandler('seekbackward', () => {
-        if (videoRef.current) {
-          videoRef.current.currentTime = Math.max(0, videoRef.current.currentTime - 10)
-        }
+        seekByRef.current(-10)
       })
       navigator.mediaSession.setActionHandler('seekforward', () => {
-        if (videoRef.current) {
-          videoRef.current.currentTime += 10
-        }
+        seekByRef.current(10)
       })
       if (media.nextEpisode && onPlayNext) {
         navigator.mediaSession.setActionHandler('nexttrack', () => {
@@ -912,7 +950,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
         // ignore
       }
     }
-  }, [media.nextEpisode, media.showTitle, media.title, onPlayNext])
+  }, [media.nextEpisode, media.poster, media.showTitle, media.title, onPlayNext])
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return
@@ -965,8 +1003,8 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
         pendingSeekTimerRef.current = window.setTimeout(() => {
           const delta = pendingSeekDeltaRef.current
           pendingSeekDeltaRef.current = 0
-          if (delta !== 0 && videoRef.current) {
-            videoRef.current.currentTime = Math.max(0, videoRef.current.currentTime + delta)
+          if (delta !== 0) {
+            seekByRef.current(delta)
           }
           window.setTimeout(() => setSeekToast(''), 500)
         }, 220)
@@ -1103,9 +1141,9 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
           if (video.paused) void video.play().catch(() => undefined)
           else video.pause()
         } else if (cmd.action === 'seekBy' && typeof cmd.value === 'number') {
-          video.currentTime = Math.max(0, video.currentTime + cmd.value)
+          seekByRef.current(cmd.value)
         } else if (cmd.action === 'seekTo' && typeof cmd.value === 'number') {
-          video.currentTime = Math.max(0, cmd.value)
+          seekToRef.current(cmd.value)
         } else if (cmd.action === 'toggleMute') {
           const nextMuted = !muted
           setMuted(nextMuted)
@@ -1314,19 +1352,19 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
               stallRecoveryTimerRef.current = window.setTimeout(() => {
                 const video = videoRef.current
                 if (!video || video.paused || video.readyState >= 3) return
-                pendingPosition.current = lastKnownTimeRef.current
                 trackPlayerEvent('player_stall_recovery', {
                   targetId: media.title,
                   meta: { positionSec: Math.round(lastKnownTimeRef.current) },
                 })
                 setSeekToast('Reconectando stream...')
                 window.setTimeout(() => setSeekToast(''), 2000)
-                video.load()
+                seekToRef.current(lastKnownTimeRef.current)
               }, 25000)
             }
           }}
           onCanPlay={() => {
             setIsLoadingMedia(false)
+            pendingServerSeekRef.current = null
             if (stallRecoveryTimerRef.current) {
               window.clearTimeout(stallRecoveryTimerRef.current)
               stallRecoveryTimerRef.current = null
@@ -1353,6 +1391,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
           }}
           onPlaying={() => {
             setIsLoadingMedia(false)
+            pendingServerSeekRef.current = null
             if (stallRecoveryTimerRef.current) {
               window.clearTimeout(stallRecoveryTimerRef.current)
               stallRecoveryTimerRef.current = null
@@ -1451,6 +1490,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
           onTimeUpdate={() => {
             if (videoRef.current) {
               if (videoRef.current.seeking) return
+              if (pendingServerSeekRef.current !== null && videoRef.current.readyState < 2) return
               const eff = transcodeOffsetRef.current + videoRef.current.currentTime
               setCurrentTime(eff)
               if (eff > 1) lastKnownTimeRef.current = eff
@@ -1690,8 +1730,11 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
               </p>
               <h2 className="m-0 text-base font-bold text-white sm:text-lg">{media.title}</h2>
               {torrentStats && playbackUrl.includes('infoHash=') && (
-                <p className="mt-0.5 mb-0 text-[11px] font-medium text-emerald-300">
-                  Torrent · {torrentStats.numPeers} peer(s) · {Math.round(torrentStats.downloadSpeed / 1024)} KB/s · {Math.round(torrentStats.progress * 100)}%
+                <p className="mt-0.5 mb-0 text-[11px] font-medium text-emerald-300 sc-tabular">
+                  {torrentStats.cachedOnDisk ? 'Em cache no disco · ' : 'Cache · '}
+                  {torrentStats.numPeers} peer(s) · {formatSpeedCompact(torrentStats.downloadSpeed)} ·{' '}
+                  {Math.round(torrentStats.progress * 100)}%
+                  {torrentStats.downloadedBytes > 0 ? ` (${formatBytesCompact(torrentStats.downloadedBytes)})` : ''}
                 </p>
               )}
               {downloadToast && (
@@ -1974,6 +2017,13 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                 </div>
               )}
               <div className="relative flex-1 flex items-center">
+                {torrentStats && torrentStats.progress > 0 && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 left-0 h-1.5 -translate-y-1/2 rounded-full bg-emerald-400/35"
+                    style={{ width: `${Math.min(100, Math.round(torrentStats.progress * 100))}%` }}
+                  />
+                )}
                 {bufferedPct > 0 && (
                   <div
                     aria-hidden="true"
@@ -1986,14 +2036,50 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                   aria-label="Progresso do vídeo"
                   aria-valuemin={0}
                   aria-valuemax={effectiveDuration || 100}
-                  aria-valuenow={Math.floor(currentTime)}
-                  aria-valuetext={`${formatClock(currentTime)} de ${effectiveDuration > 0 ? formatClock(effectiveDuration) : 'ao vivo'}`}
+                  aria-valuenow={Math.floor(scrubValue ?? currentTime)}
+                  aria-valuetext={`${formatClock(scrubValue ?? currentTime)} de ${effectiveDuration > 0 ? formatClock(effectiveDuration) : 'ao vivo'}`}
                   min={0}
                   max={effectiveDuration || Math.max(currentTime + 60, 100)}
                   step={1}
-                  value={Math.min(currentTime, effectiveDuration || Math.max(currentTime + 60, 100))}
+                  value={Math.min(scrubValue ?? currentTime, effectiveDuration || Math.max(currentTime + 60, 100))}
                   onChange={(event) => {
-                    seekTo(Number(event.target.value))
+                    const next = Number(event.target.value)
+                    scrubValueRef.current = next
+                    setScrubValue(next)
+                  }}
+                  onPointerUp={() => {
+                    const val = scrubValueRef.current
+                    if (val !== null) {
+                      scrubValueRef.current = null
+                      setScrubValue(null)
+                      seekTo(val)
+                    }
+                  }}
+                  onMouseUp={() => {
+                    const val = scrubValueRef.current
+                    if (val !== null) {
+                      scrubValueRef.current = null
+                      setScrubValue(null)
+                      seekTo(val)
+                    }
+                  }}
+                  onTouchEnd={() => {
+                    const val = scrubValueRef.current
+                    if (val !== null) {
+                      scrubValueRef.current = null
+                      setScrubValue(null)
+                      seekTo(val)
+                    }
+                  }}
+                  onKeyUp={(e) => {
+                    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') {
+                      const val = scrubValueRef.current
+                      if (val !== null) {
+                        scrubValueRef.current = null
+                        setScrubValue(null)
+                        seekTo(val)
+                      }
+                    }
                   }}
                   className="relative z-10 h-1.5 w-full accent-[var(--sc-accent)]"
                 />
@@ -2249,7 +2335,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
         {/* Quick In-Player Source Switcher */}
         {sourcesMenuOpen && media.alternativeSources && media.alternativeSources.length > 1 && (
           <div className="pointer-events-auto absolute right-6 bottom-20 z-30 w-96 max-w-[calc(100vw-2rem)] rounded-[var(--sc-radius-lg)] border border-white/15 bg-[#11131b]/95 p-4 shadow-2xl backdrop-blur-xl">
-            <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="mb-2 flex items-center justify-between gap-2">
               <div>
                 <h4 className="m-0 text-sm font-bold text-white">Trocar Fonte</h4>
                 <p className="m-0 text-[11px] text-white/60">Mantém a posição atual ({formatClock(currentTime)})</p>
@@ -2262,8 +2348,33 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                 <X className="h-4 w-4" />
               </button>
             </div>
+            <div className="mb-2.5 flex flex-wrap gap-1">
+              {(
+                [
+                  { id: 'all', label: 'Todas' },
+                  { id: 'pt-br', label: 'PT-BR' },
+                  { id: 'pt-sub', label: 'Legendado' },
+                  { id: 'en', label: 'Inglês' },
+                ] as const
+              ).map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setSourcesLangFilter(pill.id)}
+                  className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold cursor-pointer ${
+                    sourcesLangFilter === pill.id
+                      ? 'border-[var(--sc-accent)] bg-[var(--sc-accent)]/20 text-[var(--sc-accent)]'
+                      : 'border-white/15 bg-white/5 text-white/70 hover:text-white'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
             <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
-              {media.alternativeSources.map((src) => {
+              {media.alternativeSources
+                .filter((src) => sourcesLangFilter === 'all' || src.langCategory === sourcesLangFilter)
+                .map((src) => {
                 const isActive = playbackUrl === src.url
                 return (
                   <button
@@ -2537,6 +2648,22 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
               <span className="text-white/60">Buffer</span>
               <span>{bufferedPct}%</span>
             </div>
+            {torrentStats && playbackUrl.includes('infoHash=') && (
+              <>
+                <div className="flex justify-between">
+                  <span className="text-white/60">Cache em disco</span>
+                  <span>
+                    {Math.round(torrentStats.progress * 100)}% ({formatBytesCompact(torrentStats.downloadedBytes)})
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-white/60">Velocidade / Peers</span>
+                  <span>
+                    {formatSpeedCompact(torrentStats.downloadSpeed)} · {torrentStats.numPeers}p
+                  </span>
+                </div>
+              </>
+            )}
             <div className="flex justify-between">
               <span className="text-white/60">Velocidade</span>
               <span>{playbackRate}x</span>
