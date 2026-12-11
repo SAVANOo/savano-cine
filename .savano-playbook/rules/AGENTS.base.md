@@ -8,7 +8,7 @@ Este arquivo é o ponto de entrada das regras replicadas em `.savano-playbook/ru
 - **Rule 0.2 — Propagação via Sync:** Repositórios consumidores não devem manter versões divergentes das regras globais. Alterações em `rules/`, `playbooks/`, `skills/` ou `sync-targets.json` na branch `main` do `savano-playbook` disparam PRs automáticos para todos os alvos via `.github/workflows/sync-playbook.yml`.
 - **Rule 0.3 — Formato Conciso e Numerado:** Toda nova regra deve ser adicionada em um bloco de contexto (`Rule X.0`) com identificador específico (`Rule X.Y`), redação direta, objetiva e verificável.
 - **Rule 0.4 — Onboarding de Novos Repositórios:** Todo novo repositório do ecossistema Savano deve ser cadastrado em `sync-targets.json`. O primeiro sync cria `.savano-playbook/`, `.claude/skills/savano-*`, `.agents/` e o `AGENTS.md` inicial (caso não exista), devendo o time criar `docs/backlog-exploratorio.md` e `docs/kanban.md` antes de iniciar o primeiro módulo (`Rule 3.1`–`Rule 3.2`).
-- **Rule 0.5 — Automação Determinística & Economia de Tokens:** Preferir hooks determinísticos (`.agents/hooks.json`), skills sob demanda (`.agents/skills/` e `.claude/skills/`) e scripts de validação em vez de repetir instruções extensas no contexto.
+- **Rule 0.5 — Automação Determinística & Economia de Tokens:** Preferir hooks determinísticos (`.agents/hooks.json`: `pre-tool-guard`, `post-edit-lint`, `session-sync-check`), Git hooks (`.githooks/`), skills sob demanda e scripts de validação (`scripts/check-rules.mjs`, `oxlint`) em vez de repetir instruções extensas ou gastar tokens revisando manualmente regras mecânicas (branch `main`, prefixo de commit, segredos, SHA pinning em workflows, Zod `.strict()` e anti-AI-slop).
 
 ## Índice dos Blocos de Regras
 
