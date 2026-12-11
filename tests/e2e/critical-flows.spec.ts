@@ -134,13 +134,14 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
     await expect(page.getByRole('dialog', { name: 'Quem está assistindo?' })).toBeVisible({ timeout: 10000 })
   })
 
-  test('Navbar Filmes e Séries filtram o catálogo ao clicar', async ({ page }) => {
+  test('Acervo Local filtra Filmes e Séries via sub-abas', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByText('Recomendados para você')).toBeVisible({ timeout: 15000 })
-    await page.getByRole('navigation').getByRole('button', { name: 'Filmes', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Filmes', exact: true })).toBeVisible()
-    await page.getByRole('navigation').getByRole('button', { name: 'Séries', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Séries', exact: true })).toBeVisible()
+    await page.getByRole('navigation').getByRole('button', { name: 'Acervo Local', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Acervo Local', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Filmes', exact: true }).click()
+    await page.getByRole('button', { name: 'Séries', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Calendário de Séries', exact: true })).toBeVisible()
   })
 
   test('Alternador de temas aplica Escuro, Claro e Momolada exclusivo do perfil Convidado', async ({ page, context }) => {
@@ -249,7 +250,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
 
       await page.goto('/')
       await page.getByRole('navigation').getByRole('button', { name: 'Continuar assistindo', exact: true }).click()
-      await expect(page.getByText('Continuar assistindo (Online · Addons)')).toBeVisible({ timeout: 10000 })
+      await expect(page.getByRole('heading', { name: 'Continuar assistindo', exact: true })).toBeVisible({ timeout: 10000 })
       await expect(page.getByText('Teste Online E2E — T1:E2').first()).toBeVisible()
     } finally {
       await page.request.delete(`/api/addons/progress?profileId=${encodeURIComponent(adminProfileId)}&mediaKey=${encodeURIComponent(uniqueKey)}`)
@@ -329,10 +330,11 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
     expect(surpriseOverflow).toBe(false)
   })
 
-  test('Calendário de Séries e Preferências do Perfil abrem e funcionam', async ({ page }) => {
+  test('Calendário de Séries (via Acervo Online/Local) e Preferências do Perfil abrem e funcionam', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByText('Recomendados para você')).toBeVisible({ timeout: 15000 })
-    await page.getByRole('navigation').getByRole('button', { name: 'Calendário', exact: true }).click()
+    await page.getByRole('navigation').getByRole('button', { name: 'Acervo Online', exact: true }).click()
+    await page.getByRole('button', { name: /Calendário de Séries/i }).click()
     await expect(page.getByRole('heading', { name: /Calendário de Séries/i })).toBeVisible()
     await expect(page.getByRole('link', { name: /Assinar \/ Baixar/i })).toBeVisible()
 

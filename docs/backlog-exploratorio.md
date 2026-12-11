@@ -131,3 +131,10 @@ Permitir que o usuário utilize o app Android apenas configurando addons e/ou ap
 | --- | --- | --- | --- |
 | **Degrau 1 — Autônomo Leve** | Frontend `dist/` embutido nos assets do APK + `SavanoCoreService` local em `127.0.0.1:4174` + SQLite on-device + Proxy HTTP sem CORS para addons HTTP/HLS + Pasta local do celular via Android SAF (`ACTION_OPEN_DOCUMENT_TREE`) + Player nativo `Media3/ExoPlayer` (decodificação hardware de `MKV`/`HEVC`/`AC3`/`EAC3`/legendas sem transcode FFmpeg) + Debrid opcional | ~1,5 a 2 semanas | ~20 MB |
 | **Degrau 2 — Motor Torrent P2P On-Device** | Motor BitTorrent nativo em Go (`anacrolix/torrent` compilado para `arm64`) embarcado no `SavanoCoreService`, expondo `/api/addons/torrent-stream`, `/torrent-prepare` e `/torrent-status` com cache circular configurável (`2–4 GB`) | +1,5 a 2 semanas | ~50 MB |
+
+
+---
+
+## 7. Motor de Recomendação Personalizada Multi-Sinal + MMR (2026-12-11)
+- **Vetor de Gosto do Perfil (`scripts/recommendations-engine.mjs`):** combina `ratings` (`>= 7` positivo, `<= 4` negativo), `watch_progress` com decaimento temporal exponencial (30 dias), `watchlist` e indicações recebidas na Comunidade (`+8`), calculando similaridade cosseno em gêneros (peso 3), década (peso 1) e tokens de sinopse (peso 0.5).
+- **Diversidade MMR (`λ = 0.62`):** evita fileiras repetitivas da mesma franquia/gênero e equilibra Acervo Local (com selo `HardDrive` de disponibilidade local) e catálogos Online do Cinemeta/Addons PT-BR em uma única fila fixa logo após *Em alta*.

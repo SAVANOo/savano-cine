@@ -86,6 +86,14 @@ const TOPIC_SYNONYMS = {
   alien: { enQuery: 'alien', terms: ['alien', 'alienigena', 'extraterrestre', 'ovni', 'ufo'] },
 }
 
+const TOPIC_THEME_QUERIES = {
+  'natal:horror': ['christmas horror', 'Krampus', 'Black Christmas', 'Violent Night', 'Silent Night Deadly Night'],
+  'natal:romance': ['christmas romance', 'holiday romance', 'Last Christmas', 'The Holiday'],
+  'natal:action': ['Violent Night', 'Die Hard', 'christmas action'],
+  'natal:comedy': ['christmas comedy', 'Elf', 'Home Alone'],
+  'natal:plot-twist': ['christmas thriller', 'christmas mystery'],
+}
+
 const KIDS_BLOCKED_GENRES = new Set(['horror', 'crime'])
 
 function normalize(value) {
@@ -205,6 +213,13 @@ function computeQueryScore({ titleNorm, descNorm, rawWords, expandedTerms, fromQ
   return score
 }
 
+function isFamilyWithoutDarkGenre(genres) {
+  const normGenres = (genres || []).map(normalize)
+  const hasFamily = normGenres.includes('family') || normGenres.includes('animation')
+  const hasDark = normGenres.includes('horror') || normGenres.includes('thriller') || normGenres.includes('mystery')
+  return hasFamily && !hasDark
+}
+
 /**
  * Scores, filters, and deterministically shuffles local + online candidates
  * using word-boundary topic matching, IMDb quality signals, and profile genre affinity.
@@ -231,6 +246,8 @@ export function buildSurprisePool({
   const affinitySet = new Set(profileAffinityGenres.map((g) => normalize(g)))
   const { rawWords, expandedTerms } = expandDiscoveryQuery(query, expandedQueryTerms)
   const hasQuery = rawWords.length > 0
+  const strictAntiFamilyHorror =
+    themes.includes('horror') && !themes.includes('comedy') && !themes.includes('romance')
 
   const scored = []
   const seenKeys = new Set()
@@ -242,6 +259,7 @@ export function buildSurprisePool({
       if (kind === 'series' && item.kind !== 'Série') continue
       if (!matchesEra(item.year, era)) continue
       if (isKids && isKidsBlocked(item.genres)) continue
+      if (strictAntiFamilyHorror && isFamilyWithoutDarkGenre(item.genres)) continue
       if (excludeWatched && ((item.progress ?? 0) >= 90 || watchedKeys.has(`local:${item.id}`))) continue
 
       const itemGenres = (item.genres || []).map(normalize)
@@ -288,7 +306,8 @@ export function buildSurprisePool({
         genres: item.genres || [],
         rating: item.rating?.score ?? null,
         addonName: 'Acervo Local',
-        matchScore: queryScore + themeScore + qualityScore,
+        matchesIntersection: Boolean(queryScore > 0 && themeScore > 0),
+        matchScore: queryScore + themeScore + qualityScore + (queryScore > 0 && themeScore > 0 ? 10 : 0),
         tie: seededHash(key, seed),
       })
     }
@@ -301,6 +320,7 @@ export function buildSurprisePool({
       if (kind === 'series' && itemType === 'movie') continue
       if (!matchesEra(item.releaseInfo, era)) continue
       if (isKids && isKidsBlocked(item.genres)) continue
+      if (strictAntiFamilyHorror && isFamilyWithoutDarkGenre(item.genres)) continue
 
       const key = `online:${itemType}:${item.id}`
       if (excludeWatched && watchedKeys.has(key)) continue
@@ -315,7 +335,7 @@ export function buildSurprisePool({
         descNorm,
         rawWords,
         expandedTerms,
-        fromQuerySearch: Boolean(item._fromQuerySearch),
+        fromQuerySearch: Boolean(item._fromQuerySearch || item._fromCombinedSearch),
       })
 
       let themeScore = 0
@@ -325,6 +345,7 @@ export function buildSurprisePool({
       for (const kw of themeKeywords) {
         if (hasWordMatch(titleNorm, kw) || hasWordMatch(descNorm, kw)) themeScore += 3
       }
+      if (item._fromCombinedSearch) themeScore += 6
 
       if (hasQuery && queryScore === 0) continue
       if (!hasQuery && targetGenres.size > 0 && themeScore === 0) continue
@@ -335,6 +356,8 @@ export function buildSurprisePool({
       if (imdbVal >= 7.0) qualityScore += 3
       else if (imdbVal >= 6.2) qualityScore += 1
       if (itemGenres.some((g) => affinitySet.has(g))) qualityScore += 2
+
+      const matchesIntersection = Boolean((queryScore > 0 && themeScore > 0) || item._fromCombinedSearch)
 
       seenKeys.add(key)
       scored.push({
@@ -349,20 +372,29 @@ export function buildSurprisePool({
         genres: item.genres || [],
         rating: imdbVal > 0 ? imdbVal : null,
         addonName: item.addonName || 'Online',
-        matchScore: queryScore + themeScore + qualityScore,
+        matchesIntersection,
+        matchScore: queryScore + themeScore + qualityScore + (matchesIntersection ? 10 : 0),
         tie: seededHash(key, seed),
       })
     }
   }
 
-  scored.sort((a, b) => {
+  let finalPool = scored
+  if (hasQuery && activeThemes.length > 0) {
+    const strictHits = scored.filter((c) => c.matchesIntersection)
+    if (strictHits.length >= 3) {
+      finalPool = strictHits
+    }
+  }
+
+  finalPool.sort((a, b) => {
     const tierA = Math.floor(a.matchScore / 6)
     const tierB = Math.floor(b.matchScore / 6)
     if (tierA !== tierB) return tierB - tierA
     return a.tie - b.tie
   })
 
-  return scored.slice(0, limit).map(({ tie: _tie, ...rest }) => rest)
+  return finalPool.slice(0, limit).map(({ tie: _tie, matchesIntersection: _mi, ...rest }) => rest)
 }
 
 function getProfileAffinityGenres(database, profileId, localItems) {
@@ -450,6 +482,22 @@ export async function fetchSurpriseRecommendations(
 
     if (cleanQuery.length >= 2) {
       const preferEn = queryInfo.primaryEnQuery || extraEnTerms[0] || ''
+      if (activeThemes.length > 0 && preferEn) {
+        const cleanTopicKey = normalize(cleanQuery)
+        const combinedList = []
+        for (const t of activeThemes.slice(0, 2)) {
+          const mapped = TOPIC_THEME_QUERIES[`${cleanTopicKey}:${t.id}`]
+          if (mapped) combinedList.push(...mapped)
+          else if (t.genres[0]) combinedList.push(`${preferEn} ${t.genres[0]}`)
+        }
+        for (const combinedTerm of [...new Set(combinedList)].slice(0, 4)) {
+          promises.push(
+            searchAddonFallback(combinedTerm, database, { preferEnQuery: combinedTerm, skipRawImdb: true })
+              .then((metas) => metas.map((m) => ({ ...m, addonName: m.addonName || 'Cinemeta', _fromCombinedSearch: true })))
+              .catch(() => []),
+          )
+        }
+      }
       promises.push(
         searchAddonFallback(cleanQuery, database, {
           preferEnQuery: preferEn,

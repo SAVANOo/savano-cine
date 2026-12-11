@@ -71,7 +71,7 @@ export function MediaCarousel({
             type="button"
             aria-label={`Rolar ${title} para a esquerda`}
             onClick={() => emblaApi?.scrollPrev()}
-            className="absolute top-1/2 left-1 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/75 text-white opacity-0 backdrop-blur-md transition group-hover/row:opacity-100 hover:bg-black sm:flex cursor-pointer"
+            className="absolute top-1/2 left-1 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-[var(--sc-radius-md)] border border-white/15 bg-black/80 text-white opacity-0 backdrop-blur-md transition group-hover/row:opacity-100 hover:border-[var(--sc-accent)] hover:bg-black sm:flex cursor-pointer"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
@@ -108,7 +108,7 @@ export function MediaCarousel({
             type="button"
             aria-label={`Rolar ${title} para a direita`}
             onClick={() => emblaApi?.scrollNext()}
-            className="absolute top-1/2 right-1 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/75 text-white opacity-0 backdrop-blur-md transition group-hover/row:opacity-100 hover:bg-black sm:flex cursor-pointer"
+            className="absolute top-1/2 right-1 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-[var(--sc-radius-md)] border border-white/15 bg-black/80 text-white opacity-0 backdrop-blur-md transition group-hover/row:opacity-100 hover:border-[var(--sc-accent)] hover:bg-black sm:flex cursor-pointer"
           >
             <ChevronRight className="h-5 w-5" />
           </button>

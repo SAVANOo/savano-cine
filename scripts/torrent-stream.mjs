@@ -17,6 +17,9 @@ const DEFAULT_TRACKERS = [
   'udp://tracker.torrent.eu.org:451/announce',
   'udp://exodus.desync.com:6969/announce',
   'udp://open.demonii.com:1337/announce',
+  'udp://tracker.bittor.pw:1337/announce',
+  'udp://tracker.dler.org:6969/announce',
+  'udp://tracker.cyberia.is:6969/announce',
   'udp://tracker.moeking.me:6969/announce',
   'udp://explodie.org:6969/announce',
   'udp://tracker.tiny-vps.com:6969/announce',
@@ -34,7 +37,7 @@ const DEFAULT_TRACKERS = [
 
 let clientPromise = null
 const activeTorrents = new Map()
-let torrentLimits = { maxConns: 100, downloadLimitKbps: 0, uploadLimitKbps: 0, cacheMaxGb: 15 }
+let torrentLimits = { maxConns: 150, downloadLimitKbps: 0, uploadLimitKbps: 0, cacheMaxGb: 15 }
 
 let internalRawServerPromise = null
 const internalRawToken = randomBytes(16).toString('hex')
@@ -195,7 +198,7 @@ export function getTorrentLimits() {
 
 export async function setTorrentLimits({ maxConns, downloadLimitKbps, uploadLimitKbps, cacheMaxGb }) {
   if (Number.isFinite(Number(maxConns)) && Number(maxConns) >= 5) {
-    torrentLimits.maxConns = Math.min(200, Math.floor(Number(maxConns)))
+    torrentLimits.maxConns = Math.min(300, Math.floor(Number(maxConns)))
   }
   if (Number.isFinite(Number(downloadLimitKbps)) && Number(downloadLimitKbps) >= 0) {
     torrentLimits.downloadLimitKbps = Math.floor(Number(downloadLimitKbps))
@@ -258,7 +261,19 @@ async function getClient() {
   if (!clientPromise) {
     clientPromise = import('webtorrent').then(({ default: WebTorrent }) => {
       ensureCacheRoot()
-      const client = new WebTorrent({ maxConns: torrentLimits.maxConns })
+      let client
+      try {
+        client = new WebTorrent({
+          maxConns: torrentLimits.maxConns,
+          dht: true,
+          lsd: true,
+          utp: true,
+          natUpnp: true,
+          natPmp: true,
+        })
+      } catch {
+        client = new WebTorrent({ maxConns: torrentLimits.maxConns })
+      }
       client.on('error', () => {
         // prevent unhandled client error crashes
       })
@@ -403,7 +418,14 @@ function touchTorrent(key) {
   entry.idleTimer.unref?.()
 }
 
-async function ensureTorrent(infoHash) {
+function mergeTrackers(extraTrackers = []) {
+  const validExtra = (Array.isArray(extraTrackers) ? extraTrackers : [])
+    .map((tr) => String(tr || '').trim())
+    .filter((tr) => /^(udp|http|https|wss):\/\//i.test(tr))
+  return [...new Set([...validExtra, ...DEFAULT_TRACKERS])]
+}
+
+async function ensureTorrent(infoHash, extraTrackers = []) {
   const key = infoHash.trim().toLowerCase()
   if (!isValidInfoHash(key)) {
     throw new Error('infoHash inválido.')
@@ -420,7 +442,8 @@ async function ensureTorrent(infoHash) {
   const downloadPath = path.join(TORRENT_CACHE_ROOT, key)
   mkdirSync(downloadPath, { recursive: true })
 
-  const magnet = `magnet:?xt=urn:btih:${key}&${DEFAULT_TRACKERS.map((tr) => `tr=${encodeURIComponent(tr)}`).join('&')}`
+  const trackers = mergeTrackers(extraTrackers)
+  const magnet = `magnet:?xt=urn:btih:${key}&${trackers.map((tr) => `tr=${encodeURIComponent(tr)}`).join('&')}`
 
   const entry = {
     torrent: null,
@@ -454,6 +477,15 @@ async function ensureTorrent(infoHash) {
       resolve(readyTorrent)
     })
     entry.torrent = torrent
+    setTimeout(() => {
+      try {
+        if (!torrent.destroyed && (torrent.numPeers || 0) < 6) {
+          torrent.discovery?.tracker?.update?.()
+        }
+      } catch {
+        // ignore re-announce errors
+      }
+    }, 5000).unref?.()
     torrent.on('error', (err) => {
       clearTimeout(timeout)
       reject(err)
@@ -557,8 +589,8 @@ async function resolveSeekableInput(torrent, entry, file, fileIndex) {
   }
 }
 
-export async function prepareTorrentStream(infoHash, fileIdx = null) {
-  const torrent = await ensureTorrent(infoHash)
+export async function prepareTorrentStream(infoHash, fileIdx = null, extraTrackers = []) {
+  const torrent = await ensureTorrent(infoHash, extraTrackers)
   const { file } = pickTorrentFile(torrent, fileIdx)
   if (!file) return { ok: false, peers: torrent.numPeers || 0, numPeers: torrent.numPeers || 0, downloaded: 0 }
   selectExclusiveTorrentFile(torrent, file)
@@ -736,9 +768,9 @@ export async function stopTorrentStream(infoHash, { deleteFiles = false } = {}) 
 export async function serveTorrentStream(
   request,
   response,
-  { infoHash, fileIdx = null, raw = false, audioStream = null, startSec = 0 },
+  { infoHash, fileIdx = null, raw = false, audioStream = null, startSec = 0, trackers = [] },
 ) {
-  const torrent = await ensureTorrent(infoHash)
+  const torrent = await ensureTorrent(infoHash, trackers)
   const { file, index } = pickTorrentFile(torrent, fileIdx)
   if (!file) {
     response.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' })

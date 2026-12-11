@@ -1,4 +1,4 @@
-import { Film, Globe, Puzzle, Search, Tv } from 'lucide-react'
+import { Calendar, Film, Globe, Puzzle, Search, Tv } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { LibraryItem } from '../../domain/catalog'
 import type { PlayableMedia } from '../../domain/uiHelpers'
@@ -29,6 +29,7 @@ type OnlineCatalogViewProps = {
   onPlayLocal: (item: LibraryItem) => void
   onOpenItem?: (item: AddonMetaSummary) => void
   onOpenAddonsManager: () => void
+  onOpenCalendar?: () => void
 }
 
 type OnlineProgressEntry = {
@@ -49,6 +50,7 @@ export function OnlineCatalogView({
   onPlayLocal,
   onOpenItem,
   onOpenAddonsManager,
+  onOpenCalendar,
 }: OnlineCatalogViewProps) {
   const [addons, setAddons] = useState<InstalledAddon[]>([])
   const [categoryTab, setCategoryTab] = useState<'all' | 'movie' | 'series' | 'anime' | 'tv'>('movie')
@@ -225,6 +227,18 @@ export function OnlineCatalogView({
             {tab.label}
           </Button>
         ))}
+        {onOpenCalendar && (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={onOpenCalendar}
+            className="ml-auto"
+          >
+            <Calendar className="h-3.5 w-3.5 text-[var(--sc-accent)]" />
+            Calendário de Séries
+          </Button>
+        )}
       </div>
 
       {catalogAddons.length > 0 && (

@@ -798,6 +798,12 @@ export async function queryAddonStreams(database, { type, id, addonId }) {
                     : null,
                 infoHash: typeof stream.infoHash === 'string' ? stream.infoHash : null,
                 fileIdx: Number.isInteger(stream.fileIdx) ? stream.fileIdx : null,
+                trackers: Array.isArray(stream.sources)
+                  ? stream.sources
+                      .filter((s) => typeof s === 'string' && s.startsWith('tracker:'))
+                      .map((s) => s.slice(8))
+                      .slice(0, 12)
+                  : [],
                 seeders: health.seeders,
                 sizeLabel: health.sizeLabel,
               }

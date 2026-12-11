@@ -78,7 +78,7 @@ export function AddonCarouselRow({
             type="button"
             onClick={() => emblaApi?.scrollPrev()}
             aria-label={`Rolar ${title} para a esquerda`}
-            className="absolute top-1/2 left-1 z-20 hidden -translate-y-1/2 rounded-full border border-white/15 bg-black/75 p-2 text-white opacity-0 shadow-xl backdrop-blur-md transition group-hover/row:opacity-100 hover:border-[var(--sc-accent)] hover:bg-black sm:flex cursor-pointer"
+            className="absolute top-1/2 left-1 z-20 hidden -translate-y-1/2 rounded-[var(--sc-radius-md)] border border-white/15 bg-black/80 p-2 text-white opacity-0 shadow-xl backdrop-blur-md transition group-hover/row:opacity-100 hover:border-[var(--sc-accent)] hover:bg-black sm:flex cursor-pointer"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
@@ -155,7 +155,7 @@ export function AddonCarouselRow({
             type="button"
             onClick={() => emblaApi?.scrollNext()}
             aria-label={`Rolar ${title} para a direita`}
-            className="absolute top-1/2 right-1 z-20 hidden -translate-y-1/2 rounded-full border border-white/15 bg-black/75 p-2 text-white opacity-0 shadow-xl backdrop-blur-md transition group-hover/row:opacity-100 hover:border-[var(--sc-accent)] hover:bg-black sm:flex cursor-pointer"
+            className="absolute top-1/2 right-1 z-20 hidden -translate-y-1/2 rounded-[var(--sc-radius-md)] border border-white/15 bg-black/80 p-2 text-white opacity-0 shadow-xl backdrop-blur-md transition group-hover/row:opacity-100 hover:border-[var(--sc-accent)] hover:bg-black sm:flex cursor-pointer"
           >
             <ChevronRight className="h-5 w-5" />
           </button>

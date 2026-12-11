@@ -150,6 +150,13 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 
 ## Concluído
 
+- **Motor de Recomendação MMR, Home Unificada & Overhaul Arquitetural (`PR #27`)**:
+  - **Otimização Torrent (`scripts/torrent-stream.mjs`, `stremio-addons.mjs`, `api-server.mjs`):** `maxConns` elevado para `150` (teto `300`), `dht/lsd/utp/natUpnp/natPmp` ativados, lista de trackers atualizada, repasse de trackers dinâmicos (`stream.sources` → `/torrent-prepare` e `/torrent-stream`) e re-announce aos 5s quando `< 6` peers.
+  - **Motor de Recomendação Personalizada (`scripts/recommendations-engine.mjs`, `GET /api/recommendations`):** vetor de gosto multi-sinal (`ratings`, `watch_progress` com decaimento por recência, `watchlist` e indicações da Comunidade), prior bayesiano (`imdbRating`), re-ranking por diversidade **MMR (`λ = 0.62`)**, mix equilibrado Local + Online e selo `isLocalAvailable` (`HardDrive`).
+  - **Home Unificada & Topbar Enxuta (`App.tsx`, `UnifiedCarouselRow.tsx`, `Sidebar.tsx`, `HeroCarousel.tsx`, `OnlineCatalogView.tsx`, `MediaCard.tsx`):** remoção de `Filmes`, `Séries` e `Calendário` da Topbar (movidos para sub-abas em `Acervo Local` e `Acervo Online`), navegação com sublinhado âmbar arquitetural (zero bolhas `rounded-full`), setas do `HeroCarousel` movidas para o canto inferior direito, sessão única `Continue assistindo` (Local + Online) e `Recomendados para você` fixo logo após `Em alta`.
+  - **Descoberta & 1v1 (`discover-surprise.mjs`, `ArenaBracketStage.tsx`, `SurprisePickerView.tsx`):** cruzamento estrito `TOPIC_THEME_QUERIES` + filtro anti-família para `Terror & Suspense + Natal`, cards do 1v1 com pôster `2:3` inteiro sem cortes e chips retangulares arquiteturais.
+  - **Verificação:** `oxlint` (0 warnings/errors), `tsc -b && vite build`, `27/27` testes unitários, `22/22` E2E Playwright e inspeção visual em navegador real (`1440×900`).
+
 - **Polimento UX da Cabine & Busca Inteligente (`Me Surpreenda`)**:
   - **Topbar (`Sidebar.tsx`):** uso de rótulos concisos com `aria-label`/`title` completos na cápsula de navegação desktop para exibir todos os itens (incluindo `Addons` e `Admin`) sem cortes em `1440px+`.
   - **Player (`VideoPlayer.tsx`, `CinemaScrubber.tsx`, `CinemaDock.tsx`):** remoção de `overflow-hidden` na dock para exibir o preview da timeline acima da barra (com pílula fallback em streams online), slider de volume de dupla zona (`0–100%` branco + `100–300%` âmbar com marcador em `100%` e thumb sempre visível) e `Termina às HH:MM` acompanhando o scrub em tempo real.

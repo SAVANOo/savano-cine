@@ -24,6 +24,7 @@ import { handleTelemetryRoutes } from './routes/telemetry-routes.mjs'
 import { handleRealtimeRoutes } from './routes/realtime-routes.mjs'
 import { handleSocialRoutes } from './routes/social-routes.mjs'
 import { fetchSurpriseRecommendations, SURPRISE_THEMES } from './discover-surprise.mjs'
+import { fetchProfileRecommendations } from './recommendations-engine.mjs'
 import {
   deleteStremioAddon,
   ensureStremioAddonsTable,
@@ -873,6 +874,29 @@ function detectHwEncoder(ffmpegAvailable) {
     }
   }
 
+  if (requestUrl.pathname === '/api/recommendations' && request.method === 'GET') {
+    const profileId = requestUrl.searchParams.get('profileId') || ''
+    const seedRaw = Number(requestUrl.searchParams.get('seed'))
+    const seed = Number.isFinite(seedRaw) ? seedRaw : Math.floor(Date.now() / (24 * 3600 * 1000))
+    try {
+      const profileRow = profileId
+        ? database.prepare('SELECT is_kids AS isKids FROM profiles WHERE id = ?').get(profileId)
+        : null
+      const payload = await buildLibrary(profileId)
+      const data = await fetchProfileRecommendations(database, {
+        localItems: payload.items || [],
+        profileId,
+        isKids: Boolean(profileRow?.isKids),
+        seed,
+      })
+      return send(response, 200, data)
+    } catch (error) {
+      return send(response, 500, {
+        error: error instanceof Error ? error.message : 'Falha ao gerar recomendações.',
+      })
+    }
+  }
+
   if (requestUrl.pathname === '/api/discover/surprise' && request.method === 'GET') {
     const profileId = requestUrl.searchParams.get('profileId') || ''
     const themesParam = requestUrl.searchParams.get('themes') || ''
@@ -1214,6 +1238,10 @@ function detectHwEncoder(ffmpegAvailable) {
     const fileIdx = fileIdxRaw !== null && fileIdxRaw !== '' ? Number(fileIdxRaw) : null
     const audioStream = requestUrl.searchParams.get('audioStream') || null
     const startSec = Number(requestUrl.searchParams.get('start') || 0)
+    const trParam = requestUrl.searchParams.get('tr') || ''
+    const trackers = trParam
+      ? trParam.split(',').map((s) => s.trim()).filter(Boolean)
+      : []
     if (!isValidInfoHash(infoHash)) {
       return send(response, 400, { error: 'infoHash inválido.' })
     }
@@ -1223,6 +1251,7 @@ function detectHwEncoder(ffmpegAvailable) {
         fileIdx: Number.isInteger(fileIdx) ? fileIdx : null,
         audioStream,
         startSec,
+        trackers,
       })
       return
     } catch (error) {
@@ -1263,11 +1292,12 @@ function detectHwEncoder(ffmpegAvailable) {
     const body = await readJson(request).catch(() => null)
     const infoHash = String(body?.infoHash || '')
     const fileIdx = Number.isInteger(body?.fileIdx) ? body.fileIdx : null
+    const trackers = Array.isArray(body?.trackers) ? body.trackers : []
     if (!isValidInfoHash(infoHash)) {
       return send(response, 400, { error: 'infoHash inválido.' })
     }
     try {
-      const prepared = await prepareTorrentStream(infoHash, fileIdx)
+      const prepared = await prepareTorrentStream(infoHash, fileIdx, trackers)
       return send(response, 200, prepared)
     } catch (error) {
       return send(response, 502, {

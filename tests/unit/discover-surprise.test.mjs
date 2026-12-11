@@ -156,3 +156,24 @@ test('buildSurprisePool ranks higher imdbRating and profileAffinityGenres within
   })
   assert.equal(res[0].title, 'Comédia Aclamada Sci-Fi')
 })
+
+test('buildSurprisePool filters out family Christmas movies when Terror & Suspense is selected with Natal', () => {
+  const pool = [
+    { id: 'tt-grinch', type: 'movie', name: 'Como o Grinch Roubou o Natal', originalName: 'How the Grinch Stole Christmas', genres: ['Comedy', 'Family', 'Fantasy'], poster: '/grinch.jpg', _fromQuerySearch: true },
+    { id: 'tt-krampus', type: 'movie', name: 'Krampus', originalName: 'Krampus', genres: ['Horror', 'Comedy', 'Fantasy'], description: 'Christmas demon terrorizes a family.', poster: '/krampus.jpg', _fromCombinedSearch: true },
+    { id: 'tt-chs', type: 'movie', name: 'A Christmas Horror Story', genres: ['Horror'], poster: '/chs.jpg', _fromCombinedSearch: true },
+    { id: 'tt-plain', type: 'movie', name: 'Um Natal em Família', originalName: 'A Family Christmas', genres: ['Drama'], poster: '/fam.jpg', _fromQuerySearch: true },
+  ]
+  const res = buildSurprisePool({
+    localItems: [],
+    onlineItems: pool,
+    themes: ['horror'],
+    query: 'Natal',
+    scope: 'online',
+    seed: 1,
+  })
+  const titles = res.map((r) => r.title)
+  assert.ok(titles.includes('Krampus'))
+  assert.ok(titles.includes('A Christmas Horror Story'))
+  assert.ok(!titles.includes('Como o Grinch Roubou o Natal'))
+})
