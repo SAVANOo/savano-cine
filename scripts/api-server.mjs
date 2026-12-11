@@ -1390,7 +1390,58 @@ function detectHwEncoder(ffmpegAvailable) {
   }
 
   if (requestUrl.pathname === '/api/addons/downloads' && request.method === 'GET') {
-    return send(response, 200, Array.from(LOCAL_ADDON_DOWNLOADS.values()))
+    const items = Array.from(LOCAL_ADDON_DOWNLOADS.values()).map(({ filePath, ...rest }) => ({
+      ...rest,
+      playable: Boolean(filePath && existsSync(filePath)),
+    }))
+    return send(response, 200, items)
+  }
+
+  const downloadStreamMatch = requestUrl.pathname.match(/^\/api\/addons\/downloads\/([^/]+)\/stream$/)
+  if (downloadStreamMatch && (request.method === 'GET' || request.method === 'HEAD')) {
+    const downloadId = decodeURIComponent(downloadStreamMatch[1])
+    const entry = LOCAL_ADDON_DOWNLOADS.get(downloadId)
+    if (!entry?.filePath || !entry?.targetDir) {
+      return send(response, 404, { error: 'Download offline não encontrado.' })
+    }
+    const resolvedTarget = path.resolve(entry.targetDir)
+    const resolvedFile = path.resolve(entry.filePath)
+    if (!resolvedFile.startsWith(resolvedTarget) || !existsSync(resolvedFile)) {
+      return send(response, 404, { error: 'Arquivo offline indisponível.' })
+    }
+    const stat = statSync(resolvedFile)
+    const total = stat.size
+    const ext = path.extname(resolvedFile).toLowerCase()
+    const mime = ext === '.webm' ? 'video/webm' : ext === '.mkv' ? 'video/x-matroska' : 'video/mp4'
+    const range = request.headers.range
+    if (range) {
+      const m = /^bytes=(\d+)-(\d*)$/.exec(String(range))
+      if (!m) {
+        response.writeHead(416, { 'Content-Range': `bytes */${total}` })
+        return response.end()
+      }
+      const start = Number(m[1])
+      const end = m[2] ? Math.min(Number(m[2]), total - 1) : total - 1
+      if (start >= total || start > end) {
+        response.writeHead(416, { 'Content-Range': `bytes */${total}` })
+        return response.end()
+      }
+      response.writeHead(206, {
+        'Content-Range': `bytes ${start}-${end}/${total}`,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': end - start + 1,
+        'Content-Type': mime,
+      })
+      if (request.method === 'HEAD') return response.end()
+      return createReadStream(resolvedFile, { start, end }).pipe(response)
+    }
+    response.writeHead(200, {
+      'Accept-Ranges': 'bytes',
+      'Content-Length': total,
+      'Content-Type': mime,
+    })
+    if (request.method === 'HEAD') return response.end()
+    return createReadStream(resolvedFile).pipe(response)
   }
 
   if (requestUrl.pathname === '/api/addons/downloads' && request.method === 'DELETE') {
@@ -1415,6 +1466,8 @@ function detectHwEncoder(ffmpegAvailable) {
     const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim() : 'Download'
     const url = typeof body.url === 'string' ? body.url.trim() : ''
     const infoHash = typeof body.infoHash === 'string' ? body.infoHash.trim() : ''
+    const rawPoster = typeof body.poster === 'string' ? body.poster.trim() : ''
+    const poster = /^https?:\/\//i.test(rawPoster) || rawPoster.startsWith('/') ? rawPoster : null
     if (!url && !isValidInfoHash(infoHash)) {
       return send(response, 400, { error: 'Informe uma URL HTTP ou infoHash válido.' })
     }
@@ -1433,10 +1486,13 @@ function detectHwEncoder(ffmpegAvailable) {
     const record = {
       id: downloadId,
       title,
+      poster,
       targetDir,
       mode: infoHash ? 'torrent' : 'http',
       status: 'starting',
       progress: 0,
+      sizeBytes: 0,
+      filePath: null,
       message: 'Iniciando download...',
     }
     LOCAL_ADDON_DOWNLOADS.set(downloadId, record)
@@ -1471,6 +1527,15 @@ function detectHwEncoder(ffmpegAvailable) {
               record.message = `${record.progress}% · ${torrent.numPeers} peer(s)`
             })
             torrent.on('done', () => {
+              const videoFiles = (torrent.files || []).filter((f) => /\.(mp4|m4v|webm|mkv|avi|mov)$/i.test(f.name))
+              const mainFile = [...(videoFiles.length > 0 ? videoFiles : torrent.files || [])].sort((a, b) => b.length - a.length)[0]
+              if (mainFile?.path) {
+                const candidatePath = path.resolve(targetDir, mainFile.path)
+                if (candidatePath.startsWith(path.resolve(targetDir)) && existsSync(candidatePath)) {
+                  record.filePath = candidatePath
+                  record.sizeBytes = statSync(candidatePath).size
+                }
+              }
               record.status = 'completed'
               record.progress = 100
               record.message = `Concluído em ${targetDir}`
@@ -1511,6 +1576,8 @@ function detectHwEncoder(ffmpegAvailable) {
         const ext = path.extname(parsedUrl.pathname) || '.mp4'
         const destFile = path.join(targetDir, `${safeFolder}${ext}`)
         await pipeline(Readable.fromWeb(res.body), createWriteStream(destFile))
+        record.filePath = destFile
+        record.sizeBytes = existsSync(destFile) ? statSync(destFile).size : 0
         record.status = 'completed'
         record.progress = 100
         record.message = `Salvo em ${destFile}`
@@ -1932,8 +1999,30 @@ function detectHwEncoder(ffmpegAvailable) {
       database.prepare('DELETE FROM watchlist WHERE profile_id = ? AND target_type = ? AND target_id = ?').run(profileId, targetType, targetId)
       return send(response, 200, { inWatchlist: false })
     }
-    database.prepare('INSERT INTO watchlist (profile_id, target_type, target_id) VALUES (?, ?, ?)').run(profileId, targetType, targetId)
+    let epCount = 0
+    if (targetType === 'show') {
+      const row = database.prepare('SELECT COUNT(*) AS cnt FROM media_items WHERE show_id = ? AND archived = 0').get(targetId)
+      epCount = Number(row?.cnt || 0)
+    }
+    database.prepare('INSERT INTO watchlist (profile_id, target_type, target_id, last_seen_episode_count) VALUES (?, ?, ?, ?)').run(profileId, targetType, targetId, epCount)
     return send(response, 200, { inWatchlist: true })
+  }
+
+  if (requestUrl.pathname === '/api/watchlist/seen-episodes' && request.method === 'POST') {
+    let body
+    try {
+      body = await readJson(request)
+    } catch {
+      return send(response, 400, { error: 'JSON inválido.' })
+    }
+    const profileId = String(body.profileId || resolveActiveProfileId(request) || 'profile-admin')
+    const targetId = String(body.targetId || '').trim()
+    const epCount = Math.max(0, Math.floor(Number(body.episodeCount || 0)))
+    if (!targetId) return send(response, 400, { error: 'targetId obrigatório.' })
+    database
+      .prepare('UPDATE watchlist SET last_seen_episode_count = ? WHERE profile_id = ? AND target_type = ? AND target_id = ?')
+      .run(epCount, profileId, 'show', targetId)
+    return send(response, 200, { updated: true })
   }
 
   if (requestUrl.pathname === '/api/artwork/candidates' && request.method === 'GET') {
@@ -2462,6 +2551,7 @@ async function analyzeMediaStreams(mediaId, response) {
       reason: 'ffprobe-not-found',
       audio: [],
       subtitles: [],
+      chapters: [],
     })
   }
 
@@ -2469,7 +2559,8 @@ async function analyzeMediaStreams(mediaId, response) {
     const executable = process.env.CINE_FFPROBE_PATH?.trim() || 'ffprobe.exe'
     const { stdout } = await execFileAsync(executable, [
       '-v', 'error',
-      '-show_entries', 'format=duration:stream=index,codec_type,codec_name:stream_tags=language,title',
+      '-show_chapters',
+      '-show_entries', 'format=duration:stream=index,codec_type,codec_name,channels:stream_tags=language,title:chapter=start_time,end_time:chapter_tags=title',
       '-of', 'json',
       filePath,
     ], {
@@ -2482,15 +2573,24 @@ async function analyzeMediaStreams(mediaId, response) {
     const mapTrack = (stream, index) => ({
       index: Number.isInteger(stream.index) ? stream.index : index,
       codec: typeof stream.codec_name === 'string' ? stream.codec_name : undefined,
+      channels: Number.isInteger(stream.channels) ? stream.channels : undefined,
       language: typeof stream.tags?.language === 'string' ? stream.tags.language : undefined,
       title: typeof stream.tags?.title === 'string' ? stream.tags.title : undefined,
     })
+    const chapters = (Array.isArray(parsed.chapters) ? parsed.chapters : [])
+      .map((ch, idx) => ({
+        title: String(ch.tags?.title || `Capítulo ${idx + 1}`),
+        startSec: Number(ch.start_time || 0),
+        endSec: Number(ch.end_time || 0),
+      }))
+      .filter((c) => Number.isFinite(c.startSec) && Number.isFinite(c.endSec) && c.endSec > c.startSec)
     const totalDuration = parsed.format?.duration ? Number(parsed.format.duration) : 0
     return send(response, 200, {
       available: true,
       duration: Number.isFinite(totalDuration) ? totalDuration : 0,
       audio: streams.filter((stream) => stream.codec_type === 'audio').map(mapTrack),
       subtitles: streams.filter((stream) => stream.codec_type === 'subtitle').map(mapTrack),
+      chapters,
     })
   } catch {
     return send(response, 200, {
@@ -2498,6 +2598,7 @@ async function analyzeMediaStreams(mediaId, response) {
       reason: 'ffprobe-failed',
       audio: [],
       subtitles: [],
+      chapters: [],
     })
   }
 }
@@ -2514,8 +2615,9 @@ async function buildLibrary(profileId) {
     list.push({ language: row.language, label: row.label, available: row.available, provider: row.provider })
     subtitlesByMediaId.set(row.mediaId, list)
   }
-  const watchlistRows = database.prepare('SELECT target_type, target_id FROM watchlist WHERE profile_id = ?').all(profileId)
+  const watchlistRows = database.prepare('SELECT target_type, target_id, last_seen_episode_count AS lastSeenEpisodeCount FROM watchlist WHERE profile_id = ?').all(profileId)
   const watchlistSet = new Set(watchlistRows.map((r) => `${r.target_type}:${r.target_id}`))
+  const watchlistSeenMap = new Map(watchlistRows.map((r) => [`${r.target_type}:${r.target_id}`, Number(r.lastSeenEpisodeCount || 0)]))
   const rawMovies = database.prepare(`
     SELECT m.id, m.title, m.year, m.overview, m.genres_json, m.extension, m.tags_json, m.relative_path AS relativePath,
       s.name AS sourceName, s.status AS sourceStatus,
@@ -2776,6 +2878,12 @@ async function buildLibrary(profileId) {
         },
       } : {}),
       inWatchlist: watchlistSet.has(`show:${show.id}`),
+      ...(() => {
+        const inWl = watchlistSet.has(`show:${show.id}`)
+        const lastSeen = watchlistSeenMap.get(`show:${show.id}`) || 0
+        const newCount = inWl && lastSeen > 0 && episodeCount > lastSeen ? episodeCount - lastSeen : 0
+        return newCount > 0 ? { hasNewEpisode: true, newEpisodeCount: newCount } : {}
+      })(),
     })
   }
 
@@ -3557,10 +3665,16 @@ function ensureWatchlistTable() {
       profile_id TEXT NOT NULL,
       target_type TEXT NOT NULL,
       target_id TEXT NOT NULL,
+      last_seen_episode_count INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (profile_id, target_type, target_id)
     )
   `)
+  try {
+    database.exec('ALTER TABLE watchlist ADD COLUMN last_seen_episode_count INTEGER NOT NULL DEFAULT 0')
+  } catch {
+    // column already exists
+  }
 }
 
 function ignorePromotionalAds() {
