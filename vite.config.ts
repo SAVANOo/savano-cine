@@ -17,6 +17,8 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('node_modules/hls.js')) return 'hls'
           if (id.includes('node_modules/lucide-react')) return 'icons'
+          if (id.includes('node_modules/motion') || id.includes('node_modules/framer-motion')) return 'motion'
+          if (id.includes('node_modules/embla-carousel')) return 'carousel'
           return undefined
         },
       },
