@@ -96,13 +96,16 @@
 }
 
 :root[data-theme="momolada"] aside,
+:root[data-theme="momolada"] header,
 :root[data-theme="momolada"] main,
 :root[data-theme="light"] aside,
+:root[data-theme="light"] header,
 :root[data-theme="light"] main {
   color: var(--sc-text-primary);
 }
 
 :root[data-theme="momolada"] aside .text-white,
+:root[data-theme="momolada"] header .text-white,
 :root[data-theme="momolada"] main > header .text-white,
 :root[data-theme="momolada"] main section:not([data-dark-surface="true"]) h1,
 :root[data-theme="momolada"] main section:not([data-dark-surface="true"]) h2,
@@ -110,6 +113,7 @@
 :root[data-theme="momolada"] [role="dialog"]:not(.bg-black\/95) h2,
 :root[data-theme="momolada"] [role="dialog"]:not(.bg-black\/95) h3,
 :root[data-theme="light"] aside .text-white,
+:root[data-theme="light"] header .text-white,
 :root[data-theme="light"] main > header .text-white,
 :root[data-theme="light"] main section:not([data-dark-surface="true"]) h1,
 :root[data-theme="light"] main section:not([data-dark-surface="true"]) h2,

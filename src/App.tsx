@@ -4,6 +4,7 @@ import type { AddonMetaSummary } from './domain/addonTypes'
 import { AddonCarouselRow } from './components/home/AddonCarouselRow'
 import { HeroCarousel } from './components/home/HeroCarousel'
 import { MediaCarousel } from './components/home/MediaCarousel'
+import { CommandPalette } from './components/layout/CommandPalette'
 import { Sidebar } from './components/layout/Sidebar'
 import { MediaCard } from './components/media/MediaCard'
 import type {
@@ -152,6 +153,18 @@ export function App() {
   })
   const [activeKind, setActiveKind] = useState<'Todos' | 'Local' | 'Online' | 'Filme' | 'Série' | 'Continuar' | 'Descobrir' | 'Social' | 'Calendário'>(() => getInitialKindFromUrl())
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCommandPaletteOpen((v) => !v)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
   const [activeGenre, setActiveGenre] = useState('Todos')
   const [sortOrder, setSortOrder] = useState<'default' | 'az' | 'year-desc'>('default')
   const [unwatchedOnly, setUnwatchedOnly] = useState(false)
@@ -1065,10 +1078,11 @@ export function App() {
 
   return (
     <div
-      className={`flex min-h-screen flex-col bg-[var(--sc-bg-canvas)] text-[var(--sc-text-primary)] transition-opacity duration-200 lg:flex-row ${
+      className={`flex min-h-screen flex-col bg-[var(--sc-bg-canvas)] text-[var(--sc-text-primary)] transition-opacity duration-200 ${
         profileFading ? 'opacity-25' : 'opacity-100'
       }`}
     >
+      <div aria-hidden="true" className="sc-film-grain" />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-[var(--sc-accent)] focus:px-3 focus:py-2 focus:text-xs focus:font-bold focus:text-white"
@@ -1095,6 +1109,7 @@ export function App() {
           setProfileEditorOpen(true)
         }}
         onOpenPreferences={() => setSettingsOpen(true)}
+        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         onGoHome={() => {
           setActiveAddonItem(null)
           setActiveKind('Todos')
@@ -1133,7 +1148,7 @@ export function App() {
         onChangeTheme={setTheme}
       />
 
-      <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 px-4 py-5 outline-none sm:px-8 sm:py-7">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1640px] min-w-0 flex-1 px-4 py-5 outline-none sm:px-6 sm:py-6">
         {/* Top Search & Genre Filter Bar */}
         {!(adminOpen && isActiveAdmin) && activeKind !== 'Online' && activeKind !== 'Descobrir' && activeKind !== 'Social' && (
           <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -2027,6 +2042,43 @@ export function App() {
         profileId={activeProfile.id}
         profileName={activeProfile.name}
         onClose={() => setSettingsOpen(false)}
+      />
+      <CommandPalette
+        open={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        catalog={catalog}
+        isAdmin={isActiveAdmin}
+        theme={effectiveTheme}
+        onSelectKind={(nextKind) => {
+          setAdminOpen(false)
+          setActiveAddonItem(null)
+          setActiveKind(nextKind)
+          goHome()
+        }}
+        onOpenDetails={(item) => {
+          setAdminOpen(false)
+          setActiveAddonItem(null)
+          setSelectedShow(item)
+        }}
+        onPlayItem={playLibraryItem}
+        onOpenAdmin={() => {
+          if (!isActiveAdmin) return
+          setActiveAddonItem(null)
+          setSelectedShow(null)
+          setAdminTab('review')
+          setAdminOpen(true)
+        }}
+        onOpenPreferences={() => setSettingsOpen(true)}
+        onToggleTheme={() => setTheme(effectiveTheme === 'dark' ? 'light' : 'dark')}
+        onToggleTvMode={() => {
+          const current = localStorage.getItem('savano-cine-tv-mode') === '1'
+          const next = !current
+          localStorage.setItem('savano-cine-tv-mode', next ? '1' : '0')
+          if (next) document.documentElement.setAttribute('data-tv', 'true')
+          else document.documentElement.removeAttribute('data-tv')
+        }}
+        onRefreshCatalog={() => void fetch('/api/catalog/refresh', { method: 'POST' })}
+        onStartTour={() => setTourOpen(true)}
       />
       {profileFading && <SavanoLoader fullscreen label="Trocando perfil..." />}
       <OnboardingTour

@@ -1,12 +1,16 @@
 import { Check, Info, Play, Plus, Star, X } from 'lucide-react'
+import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from 'motion/react'
 import { useEffect, useState } from 'react'
 import type { LibraryItem } from '../../domain/catalog'
+import { SPRING_TACTILE } from '../../domain/motionPresets'
 import { resolvePlayableMedia, translateGenre } from '../../domain/uiHelpers'
 import { Badge } from '../ui/Badge'
 
 type MediaCardProps = {
   item: LibraryItem
   variant?: 'poster' | 'landscape'
+  dimmed?: boolean
+  onHoverChange?: (hovered: boolean) => void
   onPlay: (item: LibraryItem) => void
   onOpenDetails: (item: LibraryItem) => void
   onToggleWatchlist?: (item: LibraryItem) => void
@@ -14,11 +18,20 @@ type MediaCardProps = {
 }
 
 /**
- * Streaming media card:
+ * Streaming media card with subtle 3D specular tilt and spring lift:
  * - Clicking the cover/play area starts playback directly.
  * - Clicking the info button (or title/meta footer) opens the detail view.
  */
-export function MediaCard({ item, variant = 'poster', onPlay, onOpenDetails, onToggleWatchlist, onRemoveFromContinue }: MediaCardProps) {
+export function MediaCard({
+  item,
+  variant = 'poster',
+  dimmed = false,
+  onHoverChange,
+  onPlay,
+  onOpenDetails,
+  onToggleWatchlist,
+  onRemoveFromContinue,
+}: MediaCardProps) {
   const playable = Boolean(resolvePlayableMedia(item))
   const hasSubtitles =
     Boolean(item.subtitleUrl) ||
@@ -31,6 +44,16 @@ export function MediaCard({ item, variant = 'poster', onPlay, onOpenDetails, onT
   const stars = item.rating?.score ? Math.max(1, Math.min(5, Math.round(item.rating.score / 2))) : 0
   const progress = Math.max(0, Math.min(100, item.progress ?? 0))
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
+  const [glarePos, setGlarePos] = useState<{ x: number; y: number; visible: boolean }>({
+    x: 50,
+    y: 50,
+    visible: false,
+  })
+
+  const mx = useMotionValue(0)
+  const my = useMotionValue(0)
+  const rotateX = useSpring(useTransform(my, [-0.5, 0.5], [5, -5]), SPRING_TACTILE)
+  const rotateY = useSpring(useTransform(mx, [-0.5, 0.5], [-5, 5]), SPRING_TACTILE)
 
   useEffect(() => {
     if (!contextMenu) return
@@ -54,8 +77,39 @@ export function MediaCard({ item, variant = 'poster', onPlay, onOpenDetails, onT
     }
   }
 
+  const isCoarsePointer =
+    typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
+
   return (
-    <article
+    <motion.article
+      style={
+        isCoarsePointer
+          ? undefined
+          : { rotateX, rotateY, transformPerspective: 900 }
+      }
+      animate={{ opacity: dimmed ? 0.72 : 1 }}
+      whileHover={isCoarsePointer ? undefined : { y: -4 }}
+      transition={SPRING_TACTILE}
+      onMouseEnter={() => onHoverChange?.(true)}
+      onMouseMove={(e) => {
+        if (isCoarsePointer) return
+        const rect = e.currentTarget.getBoundingClientRect()
+        const nx = (e.clientX - rect.left) / rect.width - 0.5
+        const ny = (e.clientY - rect.top) / rect.height - 0.5
+        mx.set(nx)
+        my.set(ny)
+        setGlarePos({
+          x: Math.round((nx + 0.5) * 100),
+          y: Math.round((ny + 0.5) * 100),
+          visible: true,
+        })
+      }}
+      onMouseLeave={() => {
+        onHoverChange?.(false)
+        mx.set(0)
+        my.set(0)
+        setGlarePos((prev) => ({ ...prev, visible: false }))
+      }}
       onContextMenu={(event) => {
         event.preventDefault()
         setContextMenu({
@@ -63,7 +117,7 @@ export function MediaCard({ item, variant = 'poster', onPlay, onOpenDetails, onT
           y: Math.min(event.clientY, window.innerHeight - 170),
         })
       }}
-      className="group relative flex h-full w-full flex-col overflow-hidden rounded-[var(--sc-radius-lg)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] transition-all duration-200 hover:border-[var(--sc-border-strong)] hover:shadow-[var(--sc-shadow-card)]"
+      className="group relative flex h-full w-full flex-col overflow-hidden rounded-[var(--sc-radius-lg)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] transition-colors duration-200 hover:border-[var(--sc-border-strong)] hover:shadow-[var(--sc-shadow-card)]"
     >
       {/* Cover / Direct Play Zone */}
       <button
@@ -86,6 +140,17 @@ export function MediaCard({ item, variant = 'poster', onPlay, onOpenDetails, onT
             <span className="line-clamp-3 text-sm font-bold text-white/95">{item.title}</span>
             {item.year && <span className="sc-tabular mt-1 text-xs text-white/65">{item.year}</span>}
           </div>
+        )}
+
+        {/* Specular Light Reflection */}
+        {glarePos.visible && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 transition-opacity duration-200"
+            style={{
+              background: `radial-gradient(220px circle at ${glarePos.x}% ${glarePos.y}%, rgba(255,255,255,0.16), transparent 68%)`,
+            }}
+          />
         )}
 
         {/* Top badges */}
@@ -194,69 +259,75 @@ export function MediaCard({ item, variant = 'poster', onPlay, onOpenDetails, onT
         </div>
       </div>
 
-      {contextMenu && (
-        <div
-          role="menu"
-          style={{ left: contextMenu.x, top: contextMenu.y }}
-          onClick={(e) => e.stopPropagation()}
-          className="fixed z-50 w-48 space-y-1 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-strong)] bg-[var(--sc-bg-elevated)] p-1.5 text-xs text-[var(--sc-text-primary)] shadow-[var(--sc-shadow-modal)]"
-        >
-          {playable && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setContextMenu(null)
-                onPlay(item)
-              }}
-              className="flex w-full items-center gap-2 rounded-[var(--sc-radius-sm)] px-2.5 py-2 text-left hover:bg-[var(--sc-bg-surface)] cursor-pointer"
-            >
-              <Play className="h-3.5 w-3.5 text-[var(--sc-accent)]" />
-              Assistir agora
-            </button>
-          )}
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setContextMenu(null)
-              onOpenDetails(item)
-            }}
-            className="flex w-full items-center gap-2 rounded-[var(--sc-radius-sm)] px-2.5 py-2 text-left hover:bg-[var(--sc-bg-surface)] cursor-pointer"
+      <AnimatePresence>
+        {contextMenu && (
+          <motion.div
+            role="menu"
+            initial={{ opacity: 0, scale: 0.94 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.94 }}
+            transition={SPRING_TACTILE}
+            style={{ left: contextMenu.x, top: contextMenu.y }}
+            onClick={(e) => e.stopPropagation()}
+            className="fixed z-50 w-48 space-y-1 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-strong)] bg-[var(--sc-bg-elevated)] p-1.5 text-xs text-[var(--sc-text-primary)] shadow-[var(--sc-shadow-modal)]"
           >
-            <Info className="h-3.5 w-3.5" />
-            Mais informações
-          </button>
-          {onToggleWatchlist && (
+            {playable && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setContextMenu(null)
+                  onPlay(item)
+                }}
+                className="flex w-full items-center gap-2 rounded-[var(--sc-radius-sm)] px-2.5 py-2 text-left hover:bg-[var(--sc-bg-surface)] cursor-pointer"
+              >
+                <Play className="h-3.5 w-3.5 text-[var(--sc-accent)]" />
+                Assistir agora
+              </button>
+            )}
             <button
               type="button"
               role="menuitem"
               onClick={() => {
                 setContextMenu(null)
-                onToggleWatchlist(item)
+                onOpenDetails(item)
               }}
               className="flex w-full items-center gap-2 rounded-[var(--sc-radius-sm)] px-2.5 py-2 text-left hover:bg-[var(--sc-bg-surface)] cursor-pointer"
             >
-              {item.inWatchlist ? <Check className="h-3.5 w-3.5 text-[var(--sc-accent)]" /> : <Plus className="h-3.5 w-3.5" />}
-              {item.inWatchlist ? 'Remover da lista' : 'Minha lista'}
+              <Info className="h-3.5 w-3.5" />
+              Mais informações
             </button>
-          )}
-          {onRemoveFromContinue && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setContextMenu(null)
-                onRemoveFromContinue(item)
-              }}
-              className="flex w-full items-center gap-2 rounded-[var(--sc-radius-sm)] px-2.5 py-2 text-left text-red-400 hover:bg-red-500/10 cursor-pointer"
-            >
-              <X className="h-3.5 w-3.5" />
-              Remover de Continue
-            </button>
-          )}
-        </div>
-      )}
-    </article>
+            {onToggleWatchlist && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setContextMenu(null)
+                  onToggleWatchlist(item)
+                }}
+                className="flex w-full items-center gap-2 rounded-[var(--sc-radius-sm)] px-2.5 py-2 text-left hover:bg-[var(--sc-bg-surface)] cursor-pointer"
+              >
+                {item.inWatchlist ? <Check className="h-3.5 w-3.5 text-[var(--sc-accent)]" /> : <Plus className="h-3.5 w-3.5" />}
+                {item.inWatchlist ? 'Remover da lista' : 'Minha lista'}
+              </button>
+            )}
+            {onRemoveFromContinue && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setContextMenu(null)
+                  onRemoveFromContinue(item)
+                }}
+                className="flex w-full items-center gap-2 rounded-[var(--sc-radius-sm)] px-2.5 py-2 text-left text-red-400 hover:bg-red-500/10 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+                Remover de Continue
+              </button>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.article>
   )
 }

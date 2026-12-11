@@ -1,7 +1,10 @@
 import { ArrowLeft, Archive, Check, Download, HeartHandshake, Image, Pencil, Play, Plus, Puzzle, RotateCcw, Subtitles } from 'lucide-react'
+import { motion, useScroll, useTransform } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useAmbientColor } from '../../domain/ambientColor'
 import type { Episode, LibraryItem, Profile, Season } from '../../domain/catalog'
+import { SPRING_TACTILE } from '../../domain/motionPresets'
 import { findNextEpisode, getRelatedItems, resolvePlayableMedia, translateGenre } from '../../domain/uiHelpers'
 import type { PlayableMedia } from '../../domain/uiHelpers'
 import type { AddonMetaSummary } from '../../domain/addonTypes'
@@ -227,6 +230,14 @@ export function ShowDetailView({
     }
   }
 
+  const ambientColor = useAmbientColor(backdrop)
+  const heroContainerRef = useRef<HTMLElement | null>(null)
+  const { scrollYProgress } = useScroll({
+    target: heroContainerRef,
+    offset: ['start start', 'end start'],
+  })
+  const backdropY = useTransform(scrollYProgress, [0, 1], ['0%', '18%'])
+
   return (
     <div className="flex flex-col gap-8">
       <div>
@@ -236,21 +247,31 @@ export function ShowDetailView({
         </Button>
       </div>
 
-      {/* HBO Max / Netflix Hero */}
-      <section
-        data-dark-surface="true"
-        className="relative overflow-hidden rounded-[var(--sc-radius-xl)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] shadow-[var(--sc-shadow-card)]"
-      >
-        <div className="relative min-h-[340px] sm:min-h-[420px]">
-          {backdrop ? (
-            <img
-              src={backdrop}
-              alt={show.title}
-              className="absolute inset-0 h-full w-full object-cover object-center"
-            />
-          ) : (
-            <div className="absolute inset-0 bg-gradient-to-br from-neutral-800 via-neutral-900 to-black" />
-          )}
+      {/* Cinema Hero with Ambilight & Scroll Parallax */}
+      <div className="relative">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-x-4 -bottom-8 top-4 -z-10 rounded-[var(--sc-radius-xl)] opacity-45 blur-3xl transition-colors duration-700"
+          style={{
+            background: `radial-gradient(ellipse at 50% 60%, ${ambientColor}, transparent 72%)`,
+          }}
+        />
+        <section
+          ref={heroContainerRef}
+          data-dark-surface="true"
+          className="relative overflow-hidden rounded-[var(--sc-radius-xl)] border border-[var(--sc-border-subtle)] bg-[#090a0d] shadow-[var(--sc-shadow-card)]"
+        >
+          <div className="relative min-h-[340px] sm:min-h-[420px]">
+            {backdrop ? (
+              <motion.img
+                src={backdrop}
+                alt={show.title}
+                style={{ y: backdropY }}
+                className="absolute inset-0 h-[118%] w-full object-cover object-center"
+              />
+            ) : (
+              <div className="absolute inset-0 bg-gradient-to-br from-neutral-800 via-neutral-900 to-black" />
+            )}
           <div className="absolute inset-0 bg-gradient-to-r from-[#08090d] via-[#08090d]/85 to-transparent" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#08090d] via-transparent to-black/30" />
 
@@ -374,7 +395,8 @@ export function ShowDetailView({
             </p>
           </div>
         </div>
-      </section>
+        </section>
+      </div>
 
       {editing && (
         <form
@@ -427,30 +449,44 @@ export function ShowDetailView({
         </form>
       )}
 
-      {/* HBO Max Style Tabs: Você também pode gostar | Detalhes & Episódios */}
+      {/* Cinema Tabs: Você também pode gostar | Detalhes & Episódios */}
       <div className="flex flex-col gap-6">
         <div className="flex items-center gap-6 border-b border-[var(--sc-border-subtle)]">
           <button
             type="button"
             onClick={() => setActiveTab('related')}
-            className={`border-0 border-b-2 bg-transparent pb-3 text-sm font-semibold transition cursor-pointer ${
+            className={`relative border-0 bg-transparent pb-3 text-sm font-semibold transition cursor-pointer ${
               activeTab === 'related'
-                ? 'border-[var(--sc-accent)] text-[var(--sc-text-primary)]'
-                : 'border-transparent text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)]'
+                ? 'text-[var(--sc-text-primary)]'
+                : 'text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)]'
             }`}
           >
             Você também pode gostar
+            {activeTab === 'related' && (
+              <motion.span
+                layoutId="show-detail-tab"
+                transition={SPRING_TACTILE}
+                className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[var(--sc-accent)]"
+              />
+            )}
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('details')}
-            className={`border-0 border-b-2 bg-transparent pb-3 text-sm font-semibold transition cursor-pointer ${
+            className={`relative border-0 bg-transparent pb-3 text-sm font-semibold transition cursor-pointer ${
               activeTab === 'details'
-                ? 'border-[var(--sc-accent)] text-[var(--sc-text-primary)]'
-                : 'border-transparent text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)]'
+                ? 'text-[var(--sc-text-primary)]'
+                : 'text-[var(--sc-text-muted)] hover:text-[var(--sc-text-primary)]'
             }`}
           >
             {seasons.length > 0 ? 'Episódios e Detalhes' : 'Detalhes e Avaliação'}
+            {activeTab === 'details' && (
+              <motion.span
+                layoutId="show-detail-tab"
+                transition={SPRING_TACTILE}
+                className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[var(--sc-accent)]"
+              />
+            )}
           </button>
         </div>
 
@@ -474,19 +510,33 @@ export function ShowDetailView({
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      {seasons.map((season) => (
-                        <Button
-                          key={season.number}
-                          variant={season.number === activeSeason.number ? 'primary' : 'secondary'}
-                          size="sm"
-                          onClick={() => {
-                            setSelectedSeasonNumber(season.number)
-                            episodeListRef.current?.scrollTo({ top: 0 })
-                          }}
-                        >
-                          Temporada {season.number}
-                        </Button>
-                      ))}
+                      {seasons.map((season) => {
+                        const selectedSeason = season.number === activeSeason.number
+                        return (
+                          <button
+                            key={season.number}
+                            type="button"
+                            onClick={() => {
+                              setSelectedSeasonNumber(season.number)
+                              episodeListRef.current?.scrollTo({ top: 0 })
+                            }}
+                            className={`relative rounded-[var(--sc-radius-md)] border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                              selectedSeason
+                                ? 'border-[var(--sc-accent)] text-[var(--sc-accent-ink)]'
+                                : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
+                            }`}
+                          >
+                            {selectedSeason && (
+                              <motion.span
+                                layoutId="season-pill"
+                                transition={SPRING_TACTILE}
+                                className="absolute inset-0 rounded-[calc(var(--sc-radius-md)-1px)] bg-[var(--sc-accent)]"
+                              />
+                            )}
+                            <span className="relative z-10">Temporada {season.number}</span>
+                          </button>
+                        )
+                      })}
                     </div>
                     <Button
                       variant="ghost"

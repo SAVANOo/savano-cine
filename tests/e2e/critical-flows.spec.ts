@@ -27,17 +27,18 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
   test('Home exibe Hero com Mais informações e carrosséis', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('button', { name: /Savano Cine/i })).toBeVisible()
-    await expect(page.getByText(/Novo volume/i)).toBeVisible({ timeout: 15000 })
-    await expect(page.getByRole('button', { name: /Mais informações/i }).first()).toBeVisible({ timeout: 10000 })
+    await expect(page.getByRole('button', { name: /Mais informações/i }).first()).toBeVisible({ timeout: 15000 })
     await expect(page.getByText('Recomendados para você')).toBeVisible()
     await expect(page.getByRole('button', { name: /Mais informações sobre/i }).first()).toBeVisible()
+    await page.getByRole('button', { name: 'Menu de Cabine' }).click()
+    await expect(page.getByText(/Novo volume/i)).toBeVisible()
   })
 
   test('Card: clicar em Mais informações abre detalhes e clicar na capa abre o player', async ({
     page,
   }) => {
     await page.goto('/')
-    await expect(page.getByText(/Novo volume/i)).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText('Recomendados para você')).toBeVisible({ timeout: 15000 })
 
     const infoButton = page.getByRole('button', { name: /Mais informações sobre/i }).first()
     await infoButton.click()
@@ -67,6 +68,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
 
   test('Editor de perfil abre grupos de avatares estilo Netflix', async ({ page }) => {
     await page.goto('/')
+    await page.getByRole('button', { name: 'Menu de Cabine' }).click()
     await page.getByRole('button', { name: /Trocar perfil/i }).click()
     await page.getByRole('button', { name: /Criar perfil/i }).click()
     const dialog = page.getByRole('dialog')
@@ -83,7 +85,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
 
   test('Busca por South Park mostra a série e filtros de ordenação/não assistidos funcionam', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByText(/Novo volume/i)).toBeVisible({ timeout: 15000 })
+    await expect(page.getByText('Recomendados para você')).toBeVisible({ timeout: 15000 })
     const search = page.locator('#sc-search-input')
     await search.fill('South Park')
     await expect(page.locator('article h3', { hasText: /^South Park$/i }).first()).toBeVisible({ timeout: 10000 })
@@ -96,7 +98,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
 
   test('Player exibe controle de velocidade e slider de volume até 300%', async ({ page }) => {
     await page.goto('/series/show-south-park')
-    await expect(page.getByText(/Novo volume/i).first()).toBeVisible({ timeout: 10000 })
+    await expect(page.getByRole('button', { name: /Assistir|Retomar/i }).first()).toBeVisible({ timeout: 15000 })
     await page.getByRole('button', { name: /Assistir|Retomar/i }).first().click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
@@ -133,7 +135,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
 
   test('Navbar Filmes e Séries filtram o catálogo ao clicar', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByText(/Novo volume/i)).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText('Recomendados para você')).toBeVisible({ timeout: 15000 })
     await page.getByRole('navigation').getByRole('button', { name: 'Filmes', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Filmes', exact: true })).toBeVisible()
     await page.getByRole('navigation').getByRole('button', { name: 'Séries', exact: true }).click()
@@ -142,6 +144,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
 
   test('Alternador de temas aplica Escuro, Claro e Momolada exclusivo do perfil Convidado', async ({ page, context }) => {
     await page.goto('/')
+    await page.getByRole('button', { name: 'Menu de Cabine' }).click()
     await expect(page.getByRole('button', { name: 'Momolada', exact: true })).toBeHidden()
     await page.getByRole('button', { name: 'Claro', exact: true }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
@@ -156,6 +159,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
       },
     ])
     await page.goto('/')
+    await page.getByRole('button', { name: 'Menu de Cabine' }).click()
     await page.getByRole('button', { name: 'Momolada', exact: true }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'momolada')
   })
@@ -253,7 +257,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
 
   test('Me Surpreenda abre pela navbar, seleciona múltiplos temas e gira a Roleta', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByText(/Novo volume/i)).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText('Recomendados para você')).toBeVisible({ timeout: 15000 })
     await page.getByRole('navigation').getByRole('button', { name: 'Me Surpreenda', exact: true }).click()
     await expect(page.getByRole('heading', { name: /Me Surpreenda/i })).toBeVisible()
     await page.getByRole('button', { name: /Comédia & Leveza/i }).click()
@@ -266,7 +270,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
     const uniqueTitle = `Filme E2E ${Date.now()}`
     try {
       await page.goto('/')
-      await expect(page.getByText(/Novo volume/i)).toBeVisible({ timeout: 10000 })
+      await expect(page.getByText('Recomendados para você')).toBeVisible({ timeout: 15000 })
       await page.getByRole('navigation').getByRole('button', { name: 'Comunidade', exact: true }).click()
       await expect(page.getByRole('heading', { name: /Comunidade & Diário/i })).toBeVisible()
       await page.getByPlaceholder(/Nome do filme ou série/i).fill(uniqueTitle)
@@ -283,9 +287,10 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
     }
   })
 
-  test('Tutorial interativo abre pela barra lateral e avança passos', async ({ page }) => {
+  test('Tutorial interativo abre pelo Menu de Cabine e avança passos', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByText(/Novo volume/i)).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText('Recomendados para você')).toBeVisible({ timeout: 15000 })
+    await page.getByRole('button', { name: 'Menu de Cabine' }).click()
     await page.getByRole('button', { name: 'Tutorial', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: /Tutorial do Savano Cine/i })
     await expect(dialog).toBeVisible()
@@ -323,15 +328,45 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
 
   test('Calendário de Séries e Preferências do Perfil abrem e funcionam', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByText(/Novo volume/i)).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText('Recomendados para você')).toBeVisible({ timeout: 15000 })
     await page.getByRole('navigation').getByRole('button', { name: 'Calendário', exact: true }).click()
     await expect(page.getByRole('heading', { name: /Calendário de Séries/i })).toBeVisible()
     await expect(page.getByRole('link', { name: /Assinar \/ Baixar/i })).toBeVisible()
 
+    await page.getByRole('button', { name: 'Menu de Cabine' }).click()
     await page.getByRole('button', { name: /Preferências do perfil/i }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
     await expect(page.getByText(/Pausar ao minimizar/i)).toBeVisible()
     await page.getByRole('button', { name: 'Concluir' }).click()
     await expect(page.getByRole('dialog')).toBeHidden()
+  })
+
+  test('Paleta de Comando (Ctrl+K) abre, filtra e navega para Me Surpreenda', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByText('Recomendados para você')).toBeVisible({ timeout: 15000 })
+    await page.keyboard.press('Control+k')
+    const dialog = page.getByRole('dialog', { name: 'Paleta de comandos' })
+    await expect(dialog).toBeVisible()
+    await dialog.getByPlaceholder(/Buscar filmes/i).fill('Me Surpreenda')
+    await dialog.getByText(/Me Surpreenda \(Estúdio 3D\)/i).click()
+    await expect(page.getByRole('heading', { name: /Me Surpreenda/i })).toBeVisible()
+  })
+
+  test('Me Surpreenda alterna entre Swipe (Sinopse), Batalha 1v1 e Sessão Secreta', async ({ page }) => {
+    await page.goto('/?view=descobrir')
+    await expect(page.getByRole('heading', { name: /Me Surpreenda/i })).toBeVisible({ timeout: 15000 })
+
+    await page.getByRole('button', { name: 'Swipe', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Sinopse', exact: true })).toBeVisible({ timeout: 8000 })
+    await page.getByRole('button', { name: 'Curti', exact: true }).click()
+    await expect(page.getByText(/Matches da Sessão/i)).toBeVisible()
+
+    await page.getByRole('button', { name: 'Batalha 1v1', exact: true }).click()
+    await expect(page.getByText(/Arena 1v1/i)).toBeVisible()
+
+    await page.getByRole('button', { name: 'Sessão Secreta', exact: true }).click()
+    await expect(page.getByText(/Envelope #1/i)).toBeVisible()
+    await page.getByText(/Envelope #1/i).click()
+    await expect(page.getByText(/Lacre Rompido/i)).toBeVisible({ timeout: 5000 })
   })
 })
