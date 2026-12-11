@@ -962,8 +962,8 @@ function detectHwEncoder(ffmpegAvailable) {
 
   if (requestUrl.pathname === '/api/android/version' && request.method === 'GET') {
     return send(response, 200, {
-      versionCode: 20100,
-      versionName: '2.1.0',
+      versionCode: 20200,
+      versionName: '2.2.0',
       apkUrl: '/api/android/apk',
     })
   }
@@ -971,6 +971,7 @@ function detectHwEncoder(ffmpegAvailable) {
   if ((requestUrl.pathname === '/SavanoCine.apk' || requestUrl.pathname === '/api/android/apk') && (request.method === 'GET' || request.method === 'HEAD')) {
     const apkCandidates = [
       path.resolve(root, '..', '..', 'SavanoCine.apk'),
+      path.resolve(root, '..', 'android', 'release', 'savano-cine-v2.2.0-arm64-v8a.apk'),
       path.resolve(root, '..', 'android', 'release', 'savano-cine-1.0.1-arm64-v8a.apk'),
       path.resolve(root, '..', 'android', 'release', 'savano-cine-1.0.0-arm64-v8a.apk'),
       path.resolve(root, '..', 'android', 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk'),
