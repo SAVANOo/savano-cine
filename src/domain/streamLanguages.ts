@@ -1,25 +1,74 @@
+export type AddonLanguageProfile = 'pt-br' | 'en' | 'es' | 'multi'
+export type StreamLanguageCategory = 'pt-br' | 'pt-sub' | 'en' | 'es' | 'other'
+export type PreferredSourceLanguage = 'pt-br' | 'pt-any' | 'en' | 'es' | 'all'
+
+const PT_EXPLICIT_RE =
+  /🇧🇷|PT-?BR|PTBR|BRA[SZ]IL|PORTUGU[EÊ]S|DUBLADO|COMANDO|BLUDV|BRAZUCA|MICO-?LE|FENIX|FASTCINE|KING\s*CINE|KYDRA|BETOR|NACIONAL/i
+const FOREIGN_DUB_HINT_RE =
+  /🇷🇺|\bRUS\b|RUTRACKER|RUTOR|SUB\s*\(RUS|CASTELLANO|\bLATINO\b|🇪🇸|\bITA\b|\bFRA\b|\bGER\b/i
+
 /** Extracts language and audio badges (with country flags) from a Stremio stream name/title. */
 export function extractStreamLanguages(text: string): string[] {
   const badges: string[] = []
   const upper = text.toUpperCase()
-  const flagMap: Array<[RegExp, string]> = [
-    [/🇧🇷|PT-BR|PTBR|BRAZIL|BRASIL/i, '🇧🇷 PT-BR'],
-    [/DUBLADO|\bDUB\b/i, '🇧🇷 Dublado'],
-    [/DUAL[\s_-]?AUDIO|\bDUAL\b/i, '🔊 Dual Áudio'],
-    [/LEGENDADO|\bLEG\b/i, '💬 Legendado'],
-    [/🇵🇹|PT-PT/i, '🇵🇹 PT-PT'],
-    [/🇺🇸|🇬🇧|\bENG\b|\bENGLISH\b/i, '🇺🇸 ENG'],
-    [/🇪🇸|\bSPA\b|\bESP\b|LATINO/i, '🇪🇸 ESP'],
-    [/🇷🇺|\bRUS\b|RUTRACKER/i, '🇷🇺 RUS'],
-    [/🇫🇷|\bFRE\b|\bFRA\b/i, '🇫🇷 FRA'],
-    [/🇯🇵|\bJPN\b|\bJAP\b/i, '🇯🇵 JPN'],
-    [/🇮🇹|\bITA\b/i, '🇮🇹 ITA'],
-    [/🇩🇪|\bGER\b|\bDEU\b/i, '🇩🇪 GER'],
+  const hasForeignDub = FOREIGN_DUB_HINT_RE.test(text)
+  const isDubladoPt = /DUBLADO/i.test(text) || (/\bDUB\b/i.test(text) && !hasForeignDub)
+
+  const flagMap: Array<[boolean, string]> = [
+    [/🇧🇷|PT-BR|PTBR|BRAZIL|BRASIL/i.test(upper), '🇧🇷 PT-BR'],
+    [isDubladoPt, '🇧🇷 Dublado'],
+    [/DUAL[\s_-]?AUDIO|\bDUAL\b/i.test(upper), '🔊 Dual Áudio'],
+    [/LEGENDADO|\bLEG\b/i.test(upper), '💬 Legendado'],
+    [/🇵🇹|PT-PT/i.test(upper), '🇵🇹 PT-PT'],
+    [/🇺🇸|🇬🇧|\bENG\b|\bENGLISH\b/i.test(upper), '🇺🇸 ENG'],
+    [/🇪🇸|\bSPA\b|\bESP\b|LATINO|CASTELLANO/i.test(upper), '🇪🇸 ESP'],
+    [/🇷🇺|\bRUS\b|RUTRACKER|RUTOR/i.test(upper), '🇷🇺 RUS'],
+    [/🇫🇷|\bFRE\b|\bFRA\b/i.test(upper), '🇫🇷 FRA'],
+    [/🇯🇵|\bJPN\b|\bJAP\b/i.test(upper), '🇯🇵 JPN'],
+    [/🇮🇹|\bITA\b/i.test(upper), '🇮🇹 ITA'],
+    [/🇩🇪|\bGER\b|\bDEU\b/i.test(upper), '🇩🇪 GER'],
   ]
-  for (const [pattern, label] of flagMap) {
-    if (pattern.test(upper) && !badges.includes(label)) {
+  for (const [matched, label] of flagMap) {
+    if (matched && !badges.includes(label)) {
       badges.push(label)
     }
   }
   return badges.slice(0, 3)
+}
+
+/** Classifies a stream into a single primary language bucket for deterministic filtering & sorting. */
+export function classifyStreamLanguage(input: {
+  addonName?: string
+  addonLanguage?: AddonLanguageProfile | string
+  name?: string
+  title?: string
+}): StreamLanguageCategory {
+  const text = `${input.addonName || ''} ${input.name || ''} ${input.title || ''}`
+  const isLegOnly = /\b(?:LEGENDADO|LEG)\b/i.test(text) && !/DUBLADO|DUAL|\bDUB\b/i.test(text)
+  const hasForeignDub = FOREIGN_DUB_HINT_RE.test(text)
+  const hasPtAudio =
+    /DUBLADO|🇧🇷/i.test(text) ||
+    (/\bDUB\b/i.test(text) && !hasForeignDub) ||
+    (PT_EXPLICIT_RE.test(text) && !isLegOnly && !hasForeignDub)
+
+  if (hasPtAudio && !isLegOnly) return 'pt-br'
+  if (isLegOnly) return 'pt-sub'
+  if (input.addonLanguage === 'pt-br' && !hasForeignDub) return 'pt-br'
+  if (input.addonLanguage === 'es' || /🇪🇸|CASTELLANO|\bLATINO\b|\bESP\b|\bSPA\b/i.test(text)) return 'es'
+  if (/🇷🇺|\bRUS\b|RUTRACKER|RUTOR|🇮🇹|\bITA\b|🇫🇷|\bFRA\b|🇩🇪|\bGER\b/i.test(text)) return 'other'
+  if (/🇺🇸|🇬🇧|\bENG\b|\bENGLISH\b/i.test(text) || input.addonLanguage === 'en') return 'en'
+  if (input.addonLanguage === 'multi' || /\b(?:YTS|EZTV|1337X|RARBG|TORRENTGALAXY|TGX)\b/i.test(text)) return 'en'
+  return 'other'
+}
+
+export function matchesPreferredSourceLanguage(
+  category: StreamLanguageCategory,
+  preferred: PreferredSourceLanguage,
+): boolean {
+  if (preferred === 'all') return true
+  if (preferred === 'pt-br') return category === 'pt-br'
+  if (preferred === 'pt-any') return category === 'pt-br' || category === 'pt-sub'
+  if (preferred === 'en') return category === 'en'
+  if (preferred === 'es') return category === 'es'
+  return true
 }

@@ -1,4 +1,5 @@
 import type { LibraryItem, Season } from './catalog'
+import type { StreamLanguageCategory } from './streamLanguages'
 
 const GENRE_TRANSLATIONS: Record<string, string> = {
   action: 'Ação',
@@ -132,6 +133,7 @@ export type AlternativeSource = {
   seeders?: number | null
   sizeLabel?: string | null
   addonName?: string
+  langCategory?: StreamLanguageCategory
 }
 
 export type PlayableMedia = {

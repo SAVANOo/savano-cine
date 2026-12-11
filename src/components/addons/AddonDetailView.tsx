@@ -1,7 +1,13 @@
 import { ArrowLeft, Download, ExternalLink, Film, HardDrive, HeartHandshake, Play, Subtitles, Tv } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { LibraryItem, Profile } from '../../domain/catalog'
-import { extractStreamLanguages } from '../../domain/streamLanguages'
+import {
+  classifyStreamLanguage,
+  extractStreamLanguages,
+  matchesPreferredSourceLanguage,
+  type AddonLanguageProfile,
+  type PreferredSourceLanguage,
+} from '../../domain/streamLanguages'
 import { parseRuntimeToSeconds, translateGenre, type AlternativeSource, type PlayableMedia } from '../../domain/uiHelpers'
 import { SocialRecommendModal } from '../social/SocialRecommendModal'
 import { Badge } from '../ui/Badge'
@@ -23,6 +29,7 @@ function normalizeMatchTitle(value: string): string {
 type AddonStreamItem = {
   addonId: string
   addonName: string
+  addonLanguage?: AddonLanguageProfile
   name: string
   title: string
   url: string | null
@@ -75,25 +82,44 @@ function buildStreamPlaybackUrl(s: AddonStreamItem): string | null {
   return null
 }
 
-function scoreAddonStream(s: AddonStreamItem, reputationMap: Record<string, number>): number {
+function scoreAddonStream(
+  s: AddonStreamItem,
+  reputationMap: Record<string, number>,
+  preferredLang: PreferredSourceLanguage = 'pt-any',
+): number {
   const repBonus = (reputationMap[s.addonId] || 0) * 25
+  const langCat = classifyStreamLanguage({
+    addonName: s.addonName,
+    addonLanguage: s.addonLanguage,
+    name: s.name,
+    title: s.title,
+  })
+  let langBonus = 0
+  if (preferredLang === 'pt-br' || preferredLang === 'pt-any') {
+    if (langCat === 'pt-br') langBonus = 400
+    else if (langCat === 'pt-sub') langBonus = preferredLang === 'pt-any' ? 250 : 60
+  } else if (preferredLang === 'en') {
+    if (langCat === 'en') langBonus = 350
+  } else if (preferredLang === 'es') {
+    if (langCat === 'es') langBonus = 350
+  }
   if (s.isDirectHttp && s.url) {
-    return (s.notWebReady ? 350 : 500) + repBonus
+    return (s.notWebReady ? 350 : 500) + repBonus + langBonus
   }
   if (s.infoHash) {
     const seeds = s.seeders ?? 0
     const sizeGb = parseSizeGb(s.sizeLabel)
     const heavyPenalty = sizeGb !== null && sizeGb > 15 ? -150 : 0
     if (seeds >= 10 && (sizeGb === null || sizeGb <= 4)) {
-      return 450 + Math.min(seeds, 200) + repBonus
+      return 450 + Math.min(seeds, 200) + repBonus + langBonus
     }
     if (seeds >= 10) {
-      return 300 + Math.min(seeds, 200) + heavyPenalty + repBonus
+      return 300 + Math.min(seeds, 200) + heavyPenalty + repBonus + langBonus
     }
     if (seeds > 0) {
-      return 100 + seeds + heavyPenalty + repBonus
+      return 100 + seeds + heavyPenalty + repBonus + langBonus
     }
-    return -50 + heavyPenalty + repBonus
+    return -50 + heavyPenalty + repBonus + langBonus
   }
   if (s.externalUrl || s.ytId) return -200
   return -1000
@@ -142,7 +168,26 @@ export function AddonDetailView({
   const [subtitlesModalOpen, setSubtitlesModalOpen] = useState(false)
   const [socialModalOpen, setSocialModalOpen] = useState(false)
   const [streamGroupBy, setStreamGroupBy] = useState<'language' | 'addon'>('language')
-  const [streamFilter, setStreamFilter] = useState<'all' | 'pt' | 'hd'>('all')
+  const [preferredLang, setPreferredLang] = useState<PreferredSourceLanguage>(() => {
+    try {
+      const saved = localStorage.getItem(`savano-cine-source-lang:${profileId}`)
+      if (saved === 'pt-br' || saved === 'pt-any' || saved === 'en' || saved === 'es' || saved === 'all') {
+        return saved
+      }
+    } catch {
+      // ignore
+    }
+    return 'pt-any'
+  })
+  const [hdOnly, setHdOnly] = useState(false)
+  const updatePreferredLang = (next: PreferredSourceLanguage) => {
+    setPreferredLang(next)
+    try {
+      localStorage.setItem(`savano-cine-source-lang:${profileId}`, next)
+    } catch {
+      // ignore
+    }
+  }
   const [nextOnlineEpisode, setNextOnlineEpisode] = useState<PlayableMedia | undefined>(undefined)
   const [resumeTarget, setResumeTarget] = useState<{ season: number; episode: number; positionSec: number } | null>(null)
   const [episodeProgressMap, setEpisodeProgressMap] = useState<Record<string, number>>({})
@@ -249,7 +294,9 @@ export function AddonDetailView({
         }
       })()
       const viable = loadedStreams.filter((s) => Boolean((s.isDirectHttp && s.url) || s.infoHash))
-      const sorted = [...viable].sort((a, b) => scoreAddonStream(b, repMap) - scoreAddonStream(a, repMap))
+      const sorted = [...viable].sort(
+        (a, b) => scoreAddonStream(b, repMap, preferredLang) - scoreAddonStream(a, repMap, preferredLang),
+      )
       const best = sorted.find((s) => Boolean(buildStreamPlaybackUrl(s)))
       const bestUrl = best ? buildStreamPlaybackUrl(best) : null
       if (!best || !bestUrl) {
@@ -269,6 +316,12 @@ export function AddonDetailView({
             seeders: s.seeders ?? null,
             sizeLabel: s.sizeLabel ?? null,
             addonName: s.addonName,
+            langCategory: classifyStreamLanguage({
+              addonName: s.addonName,
+              addonLanguage: s.addonLanguage,
+              name: s.name,
+              title: s.title,
+            }),
           } as AlternativeSource
         })
         .filter((x): x is AlternativeSource => Boolean(x))
@@ -770,37 +823,63 @@ export function AddonDetailView({
             <h2 className="m-0 truncate text-base font-bold text-[var(--sc-text-primary)]">
               Fontes de Reprodução {streamTargetLabel ? `· ${streamTargetLabel}` : ''}
             </h2>
-            {streams.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                {(
-                  [
-                    { id: 'all', label: 'Todas' },
-                    { id: 'pt', label: 'PT / Dublado' },
-                    { id: 'hd', label: '4K / 1080p' },
-                  ] as const
-                ).map((f) => (
+            {streams.length > 0 && (() => {
+              const cats = streams.map((s) =>
+                classifyStreamLanguage({
+                  addonName: s.addonName,
+                  addonLanguage: s.addonLanguage,
+                  name: s.name,
+                  title: s.title,
+                }),
+              )
+              const countPtBr = cats.filter((c) => c === 'pt-br').length
+              const countPtAny = cats.filter((c) => c === 'pt-br' || c === 'pt-sub').length
+              const countEn = cats.filter((c) => c === 'en').length
+              const countEs = cats.filter((c) => c === 'es').length
+              const langOptions: Array<{ id: PreferredSourceLanguage; label: string; count: number }> = [
+                { id: 'pt-br', label: 'PT-BR Dublado', count: countPtBr },
+                { id: 'pt-any', label: 'PT-BR + Leg', count: countPtAny },
+                { id: 'en', label: 'Inglês', count: countEn },
+                { id: 'es', label: 'Espanhol', count: countEs },
+                { id: 'all', label: 'Todas', count: streams.length },
+              ]
+              return (
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  {langOptions.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updatePreferredLang(opt.id)}
+                      className={`rounded-full border px-2.5 py-0.5 font-semibold transition cursor-pointer ${
+                        preferredLang === opt.id
+                          ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
+                          : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
+                      }`}
+                    >
+                      {opt.label} ({opt.count})
+                    </button>
+                  ))}
                   <button
-                    key={f.id}
                     type="button"
-                    onClick={() => setStreamFilter(f.id)}
+                    onClick={() => setHdOnly((prev) => !prev)}
                     className={`rounded-full border px-2.5 py-0.5 font-semibold transition cursor-pointer ${
-                      streamFilter === f.id
+                      hdOnly
                         ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
                         : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
                     }`}
                   >
-                    {f.label}
+                    4K / 1080p
                   </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setStreamGroupBy((prev) => (prev === 'language' ? 'addon' : 'language'))}
-                  className="rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-2.5 py-0.5 font-semibold text-[var(--sc-text-secondary)] hover:border-[var(--sc-accent)] hover:text-[var(--sc-text-primary)] cursor-pointer"
-                >
-                  Agrupar: {streamGroupBy === 'language' ? 'Idioma' : 'Addon'}
-                </button>
-              </div>
-            )}
+                  <button
+                    type="button"
+                    onClick={() => setStreamGroupBy((prev) => (prev === 'language' ? 'addon' : 'language'))}
+                    className="rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-2.5 py-0.5 font-semibold text-[var(--sc-text-secondary)] hover:border-[var(--sc-accent)] hover:text-[var(--sc-text-primary)] cursor-pointer"
+                  >
+                    Agrupar: {streamGroupBy === 'language' ? 'Idioma' : 'Addon'}
+                  </button>
+                </div>
+              )
+            })()}
           </div>
           {error ? <p className="text-xs text-red-400">{error}</p> : null}
           {!streamTargetLabel ? (
@@ -824,7 +903,7 @@ export function AddonDetailView({
               }
             })()
 
-            const scoreStream = (s: AddonStreamItem): number => scoreAddonStream(s, reputationMap)
+            const scoreStream = (s: AddonStreamItem): number => scoreAddonStream(s, reputationMap, preferredLang)
 
             // Hide dead entries that have no playable URL, infoHash, YouTube ID, or externalUrl.
             const viableStreams = streams.filter(
@@ -845,6 +924,12 @@ export function AddonDetailView({
                   seeders: s.seeders ?? null,
                   sizeLabel: s.sizeLabel ?? null,
                   addonName: s.addonName,
+                  langCategory: classifyStreamLanguage({
+                    addonName: s.addonName,
+                    addonLanguage: s.addonLanguage,
+                    name: s.name,
+                    title: s.title,
+                  }),
                 } as AlternativeSource
               })
               .filter((x): x is AlternativeSource => Boolean(x))
@@ -877,33 +962,38 @@ export function AddonDetailView({
               })
             }
 
-            const filteredStreams = sortedStreams.filter((s) => {
-              const text = `${s.addonName} ${s.name} ${s.title}`.toLowerCase()
-              if (streamFilter === 'pt') {
-                return /pt-br|ptbr|dublado|\bdub\b|dual|brasil|brazil|mico-le|fenix|brazuca|🇧🇷|🇵🇹/.test(text)
-              }
-              if (streamFilter === 'hd') {
-                return /2160p|4k|1080p|uhd|bluray/.test(text)
-              }
+            const langFiltered = sortedStreams.filter((s) => {
+              const cat = classifyStreamLanguage({
+                addonName: s.addonName,
+                addonLanguage: s.addonLanguage,
+                name: s.name,
+                title: s.title,
+              })
+              if (!matchesPreferredSourceLanguage(cat, preferredLang)) return false
+              if (hdOnly && !/2160p|4k|1080p|uhd|bluray/i.test(`${s.name} ${s.title}`)) return false
               return true
             })
+            const usedFallbackAll = langFiltered.length === 0 && sortedStreams.length > 0
+            const filteredStreams = usedFallbackAll ? sortedStreams : langFiltered
 
             const visibleFilteredStreams = filteredStreams.slice(0, visibleStreamLimit)
             const remainingStreamCount = Math.max(0, filteredStreams.length - visibleFilteredStreams.length)
 
             const grouped = new Map<string, AddonStreamItem[]>()
             for (const s of visibleFilteredStreams) {
-              const badges = extractStreamLanguages(`${s.name} ${s.title}`)
               let groupKey = s.addonName
               if (streamGroupBy === 'language') {
-                const text = `${s.addonName} ${s.name} ${s.title}`.toLowerCase()
-                if (badges.some((b) => b.includes('Dublado') || b.includes('PT-BR') || b.includes('Dual')) || /mico-le|fenix|brazuca/.test(text)) {
-                  groupKey = 'Dublado / Português'
-                } else if (badges.some((b) => b.includes('ENG'))) {
-                  groupKey = 'Original / Inglês'
-                } else {
-                  groupKey = 'Outras Fontes / Multi'
-                }
+                const cat = classifyStreamLanguage({
+                  addonName: s.addonName,
+                  addonLanguage: s.addonLanguage,
+                  name: s.name,
+                  title: s.title,
+                })
+                if (cat === 'pt-br') groupKey = 'Dublado / Português'
+                else if (cat === 'pt-sub') groupKey = 'Legendado PT-BR'
+                else if (cat === 'en') groupKey = 'Original / Inglês'
+                else if (cat === 'es') groupKey = 'Espanhol'
+                else groupKey = 'Outras Fontes / Multi'
               }
               if (!grouped.has(groupKey)) grouped.set(groupKey, [])
               grouped.get(groupKey)!.push(s)
@@ -927,6 +1017,11 @@ export function AddonDetailView({
 
             return (
               <div className="space-y-3">
+                {usedFallbackAll && (
+                  <p className="m-0 rounded-[var(--sc-radius-md)] border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                    Nenhuma fonte no idioma selecionado para este título — exibindo todas as {sortedStreams.length} fontes disponíveis.
+                  </p>
+                )}
                 {bestPlayableStream ? (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--sc-radius-md)] border border-[var(--sc-accent)]/40 bg-[var(--sc-accent-soft)]/40 px-3 py-2">
                     <div className="min-w-0">

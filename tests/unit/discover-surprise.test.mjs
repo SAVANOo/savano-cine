@@ -96,3 +96,17 @@ test('buildSurprisePool filters by era (recent, 2000s, classic)', () => {
   assert.ok(twoThousands.some((item) => item.title === 'Interestelar'))
   assert.ok(twoThousands.some((item) => item.title === 'Superbad'))
 })
+
+test('buildSurprisePool matches Portuguese queries against translated name and originalName', () => {
+  const pool = [
+    { id: 'tt1375666', type: 'movie', name: 'A Origem', originalName: 'Inception', genres: ['Sci-Fi'], poster: '/o.jpg' },
+    { id: 'tt4633694', type: 'movie', name: 'Homem-Aranha: No Aranhaverso', originalName: 'Spider-Man: Into the Spider-Verse', genres: ['Animation'], poster: '/s.jpg' },
+  ]
+  const resPt = buildSurprisePool({ localItems: [], onlineItems: pool, query: 'origem', scope: 'online', seed: 1 })
+  assert.equal(resPt.length, 1)
+  assert.equal(resPt[0].title, 'A Origem')
+
+  const resOrig = buildSurprisePool({ localItems: [], onlineItems: pool, query: 'spider verse', scope: 'online', seed: 1 })
+  assert.equal(resOrig.length, 1)
+  assert.equal(resOrig[0].title, 'Homem-Aranha: No Aranhaverso')
+})
