@@ -10,10 +10,7 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 
 | Prioridade | Cartão | Próxima verificação |
 | --- | --- | --- |
-| P0 | **Ciclo 4 — Fundação Motion, Ambilight & Áudio Tátil (`motionPresets`, `ambientColor`, `soundFx`)** | `npm run build` e `npm run lint` verdes com chunks `motion`/`carousel` configurados |
-| P0 | **Ciclo 4 — "Me Surpreenda" Estúdio 3D (Projetor 35mm, Baralho Magnético, Arena Bracket, Sessão Secreta)** | 4 modos interativos validados no navegador e via E2E Playwright |
-| P0 | **Ciclo 4 — Player Assinatura "Cabine Savano" (`CinemaScrubber`, `CinemaDock`, Miniplayer Magnético)** | Timeline elástica, volume 300% e miniplayer com snap nos 4 cantos validados |
-| P0 | **Ciclo 4 — Shell Imersivo (Topbar Flutuante, Menu de Cabine, `Ctrl+K`, Hero Ambilight & Cards 3D)** | 3 temas + `375x812` + `20+` testes E2E Playwright passando |
+| — | Nenhum cartão em andamento | Ciclo 4 concluído e validado (`oxlint` 0 warnings/errors, `vite build`, `20/20` unit, `22/22` E2E incluindo `375x812` e 3 temas) |
 
 ## Próximo ciclo
 
@@ -152,6 +149,13 @@ com atualização do insight atual, riscos encontrados e próximo plano.
     - Ao fechar cada bloco relevante, validar `lint`, `build`, `test:unit`, `test:e2e:isolated`, incrementar `versionName`/`versionCode`, testar APK em aparelho/emulador (`Rule 1.7`) e publicar na Savano Store.
 
 ## Concluído
+
+- **Ciclo 4 — Identidade Cinematográfica "Cabine 35mm Savano" & Motion Craft**:
+  - **Fundação Física, Ambilight & Áudio (`motionPresets.ts`, `ambientColor.ts`, `soundFx.ts`, `main.tsx`, `index.css`, `vite.config.ts`):** instalação de `motion`, `embla-carousel-react`, `@number-flow/react`, `cmdk` e `canvas-confetti` com chunks dedicados (`motion`, `carousel`), `<MotionConfig reducedMotion="user">`, extração de cor dominante via Canvas 16×16 para *Ambilight* seguro, sintetizador Web Audio API 0 KB (`playReelTick`, `playReelLock`, `playCardSwipe`, `playCardFlip`, `playArenaClash`, `playFanfare`) e granulação 35mm sutil (`.sc-film-grain`).
+  - **"Me Surpreenda" Estúdio 3D (`SurprisePickerView.tsx`, `Reel3DStage.tsx`, `MagneticDeckStage.tsx`, `ArenaBracketStage.tsx`, `SecretEnvelopeStage.tsx`):** atmosfera reativa ao tema/cursor, toggle de som da cabine, Projetor 35mm cilíndrico com *Charge & Release* + *ticks* mecânicos + Bilhete Dourado 3D, Baralho Magnético 3D com flip 180° para sinopse e envio para Arena, Arena Eliminatória com bracket vivo e novo modo **Sessão Secreta** com lacre quebrável e revelação sob holofote.
+  - **Player Assinatura "Cabine Savano" (`VideoPlayer.tsx`, `CinemaScrubber.tsx`, `CinemaDock.tsx`, `PauseIntermissionOverlay.tsx`):** timeline elástica (`3px → 10px`) com preview inclinado pela velocidade do cursor e `NumberFlow` no horário de término, dock flutuante com equalizador de volume 0–300%, tela de intervalo editorial ao pausar e miniplayer arrastável com snap magnético nos 4 cantos.
+  - **Shell Imersivo, Hero Ambilight & Cards 3D (`Sidebar.tsx`, `CommandPalette.tsx`, `App.tsx`, `HeroCarousel.tsx`, `MediaCarousel.tsx`, `AddonCarouselRow.tsx`, `MediaCard.tsx`, `ProfileGate.tsx`, `ShowDetailView.tsx`, `tokens.css`):** substituição da sidebar fixa por Topbar Flutuante com indicador líquido (`layoutId`), Menu de Cabine, Paleta de Comando `Ctrl+K`, Hero *edge-to-edge* com Ken Burns + Ambilight, carrosséis Embla com spotlight na fileira, cards com tilt 3D especular, Portal de Perfis com halo ambiental reativo e Detalhes com parallax ao rolar.
+  - **Verificação:** `oxlint` (0 warnings/errors), `tsc -b && vite build`, `20/20` testes unitários e `22/22` testes E2E Playwright (`tests/e2e/critical-flows.spec.ts` incluindo `Ctrl+K`, os 4 modos do Me Surpreenda, 3 temas e viewport `375x812`).
 
 - **Ciclo 3 — Cache Multi-GB, Seek Instantâneo, Busca PT-BR & Curadoria de Addons**:
   - **Cache Multi-GB & Fast Seek (`scripts/torrent-stream.mjs`, `scripts/api-server.mjs`, `scripts/routes/admin-routes.mjs`):** cache persistente em `data/torrent-cache/` (padrão 15 GB com eviction LRU e `GET/DELETE /api/admin/torrent-cache`), priorização de `moov`/`Cues` nos últimos 2 MB, servidor loopback HTTP Range para fast input seeking (`-ss` antes de `-i`), correção de `numPeers` em `getTorrentStatus` e suporte a `?start=` com `-c:v copy` em `/api/addons/http-transcode`.

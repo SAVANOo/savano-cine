@@ -43,10 +43,11 @@ export function MediaCarousel({
 
   useEffect(() => {
     if (!emblaApi) return
-    syncScrollState()
+    const raf = requestAnimationFrame(syncScrollState)
     emblaApi.on('select', syncScrollState)
     emblaApi.on('reInit', syncScrollState)
     return () => {
+      cancelAnimationFrame(raf)
       emblaApi.off('select', syncScrollState)
       emblaApi.off('reInit', syncScrollState)
     }
