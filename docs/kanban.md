@@ -10,7 +10,7 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 
 | Prioridade | Cartão | Próxima verificação |
 | --- | --- | --- |
-| — | Nenhum cartão em andamento | Ciclo 4 concluído e validado (`oxlint` 0 warnings/errors, `vite build`, `20/20` unit, `22/22` E2E incluindo `375x812` e 3 temas) |
+| — | Nenhum cartão em andamento | Ciclo 4.5 concluído e validado (`oxlint` 0 warnings/errors, `vite build`, `30/30` unit, `22/22` E2E, inspeção visual desktop + mobile 375px) |
 
 ## Próximo ciclo
 
@@ -149,6 +149,12 @@ com atualização do insight atual, riscos encontrados e próximo plano.
     - Ao fechar cada bloco relevante, validar `lint`, `build`, `test:unit`, `test:e2e:isolated`, incrementar `versionName`/`versionCode`, testar APK em aparelho/emulador (`Rule 1.7`) e publicar na Savano Store.
 
 ## Concluído
+
+- **Ciclo 4.5 — Player Pro, Downloads Offline, EPG & Preferências**:
+  - **Player Pro (`scripts/api-server.mjs`, `CinemaScrubber.tsx`, `PlayerTrackMenu.tsx`, `VideoPlayer.tsx`):** extração de capítulos via `ffprobe -show_chapters` com marcadores na timeline e atalhos `[` / `]`; exibição de canais/codec (`5.1 · AC3`, `2.0 · AAC`) nas faixas de áudio; `Force Stereo (2.0)` e `Delay` (`-50 / 0 / +50ms`) via Web Audio (`DelayNode -> GainNode -> DynamicsCompressorNode`); filtro de idioma de legendas (`Todos | PT / EN`), `Negrito`, `Altura` (`Baixa/Média/Alta`) e tooltip com nome completo do release.
+  - **Downloads Offline Pro & Selo "Novo Episódio" (`scripts/api-server.mjs`, `DownloadsPanel.tsx`, `MediaCard.tsx`, `App.tsx`):** `GET/HEAD /api/addons/downloads/:id/stream` com Range `206`, painel reconstruído com pôster `2:3`, tamanho formatado (`sc-tabular`) e botão **"Assistir offline"**; coluna `last_seen_episode_count` na `watchlist`, `POST /api/watchlist/seen-episodes` e selo `"Novo ep."` nos cards de séries acompanhadas.
+  - **Addons Pro, EPG & Preferências (`streamLanguages.ts`, `epgHelper.ts`, `AddonDetailView.tsx`, `OnlineCatalogView.tsx`, `ProfileSettingsModal.tsx`):** ordenação de streams (`Recomendada`, `Mais seeds`, `Menor tamanho`, `Maior tamanho`), repasse de trackers ao `/api/addons/torrent-stream`, auto-play na melhor fonte por perfil, guia EPG *"No ar agora / A seguir"* em catálogos `tv` e preferências centralizadas (`Force Stereo Downmix`, `Auto-play na melhor fonte`, `Popup Próximo Episódio` `15s/30s/60s/90s`).
+  - **Verificação:** `oxlint` (0 warnings/errors), `tsc -b && vite build`, `30/30` testes unitários (incluindo `tests/unit/player-epg-streams.test.mjs`), `22/22` E2E Playwright e inspeção visual em navegador real (`1440×900` e `375×812`).
 
 - **Motor de Recomendação MMR, Home Unificada & Overhaul Arquitetural (`PR #27`)**:
   - **Otimização Torrent (`scripts/torrent-stream.mjs`, `stremio-addons.mjs`, `api-server.mjs`):** `maxConns` elevado para `150` (teto `300`), `dht/lsd/utp/natUpnp/natPmp` ativados, lista de trackers atualizada, repasse de trackers dinâmicos (`stream.sources` → `/torrent-prepare` e `/torrent-stream`) e re-announce aos 5s quando `< 6` peers.

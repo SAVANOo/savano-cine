@@ -1,6 +1,7 @@
 import { Calendar, Film, Globe, Puzzle, Search, Tv } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { LibraryItem } from '../../domain/catalog'
+import { extractEpgNowNext } from '../../domain/epgHelper'
 import type { PlayableMedia } from '../../domain/uiHelpers'
 import { Button } from '../ui/Button'
 import { SavanoLoader } from '../ui/SavanoLoader'
@@ -188,7 +189,16 @@ export function OnlineCatalogView({
         </Button>
       </form>
 
-      <DownloadsPanel />
+      <DownloadsPanel
+        onPlayOffline={(media) =>
+          onPlayStream({
+            mediaId: '',
+            title: media.title,
+            url: media.url,
+            poster: media.poster,
+          })
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-1.5">
         {(
@@ -390,6 +400,14 @@ export function OnlineCatalogView({
                 <p className="truncate text-[11px] text-[var(--sc-text-muted)]">
                   {item.releaseInfo || (item.type === 'series' ? 'Série' : 'Filme')}
                 </p>
+                {item.type === 'tv' && (() => {
+                  const epg = extractEpgNowNext(item)
+                  return epg.now ? (
+                    <p className="mt-0.5 truncate text-[10px] font-semibold text-[var(--sc-accent)]">
+                      No ar: {epg.now.title}
+                    </p>
+                  ) : null
+                })()}
               </div>
             </button>
           ))}

@@ -107,6 +107,8 @@ export type LibraryItem = {
   mediaId?: string
   resume?: ResumeInfo
   inWatchlist?: boolean
+  hasNewEpisode?: boolean
+  newEpisodeCount?: number
   versions?: MediaVersion[]
 }
 

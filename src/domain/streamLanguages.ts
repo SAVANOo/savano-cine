@@ -72,3 +72,42 @@ export function matchesPreferredSourceLanguage(
   if (preferred === 'es') return category === 'es'
   return true
 }
+
+export type StreamSortMode = 'recommended' | 'seeds' | 'smallest' | 'largest'
+
+/** Parses human-readable file size labels (e.g. "1.5 GB", "850 MB", "2,4 GiB") into bytes. */
+export function parseSizeToBytes(sizeLabel?: string | null): number {
+  if (!sizeLabel) return 0
+  const match = String(sizeLabel).match(/([\d.,]+)\s*(tb|tib|gb|gib|mb|mib|kb|kib)/i)
+  if (!match) return 0
+  const val = Number.parseFloat(match[1].replace(',', '.'))
+  if (!Number.isFinite(val) || val <= 0) return 0
+  const unit = match[2].toLowerCase()
+  if (unit.startsWith('t')) return Math.round(val * 1024 ** 4)
+  if (unit.startsWith('g')) return Math.round(val * 1024 ** 3)
+  if (unit.startsWith('m')) return Math.round(val * 1024 ** 2)
+  if (unit.startsWith('k')) return Math.round(val * 1024)
+  return 0
+}
+
+export function sortAddonStreams<T extends { seeders?: number | null; sizeLabel?: string | null }>(
+  streams: T[],
+  mode: StreamSortMode,
+  scoreFn: (item: T) => number,
+): T[] {
+  const copy = [...streams]
+  if (mode === 'seeds') {
+    return copy.sort((a, b) => (b.seeders ?? -1) - (a.seeders ?? -1) || scoreFn(b) - scoreFn(a))
+  }
+  if (mode === 'smallest') {
+    return copy.sort((a, b) => {
+      const sa = parseSizeToBytes(a.sizeLabel) || Number.MAX_SAFE_INTEGER
+      const sb = parseSizeToBytes(b.sizeLabel) || Number.MAX_SAFE_INTEGER
+      return sa - sb || scoreFn(b) - scoreFn(a)
+    })
+  }
+  if (mode === 'largest') {
+    return copy.sort((a, b) => parseSizeToBytes(b.sizeLabel) - parseSizeToBytes(a.sizeLabel) || scoreFn(b) - scoreFn(a))
+  }
+  return copy.sort((a, b) => scoreFn(b) - scoreFn(a))
+}
