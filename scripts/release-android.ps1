@@ -1,6 +1,6 @@
 ﻿param(
-  [string]$VersionName = "1.0.0",
-  [int]$VersionCode = 10000,
+  [string]$VersionName = "2.1.0",
+  [int]$VersionCode = 20100,
   [string]$Abi = "arm64-v8a",
   [switch]$SkipBuild,
   [switch]$SmokeTest,
@@ -83,9 +83,9 @@ $Manifest = [ordered]@{
   targetSdk   = 35
   releasedAt  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
   changelog   = @(
-    "Release v$VersionName ($Abi): player com tempo de término, MediaSession, 2x temporário e drag-drop de legendas",
-    "Calendário com exportação .ics, marcar temporada inteira como assistida e preferências do perfil",
-    "Instalação PWA integrada na sidebar e base visual Noir Âmbar com tipografia Outfit + Instrument Sans"
+    "Release v$VersionName ($Abi): cache multi-GB persistente em disco e fast input seek no torrent e http-transcode",
+    "Busca e títulos em PT-BR (busca global, catálogos online e Me Surpreenda) com cache SQLite",
+    "Segregação de fontes por idioma com contadores reais e curadoria dos 8 addons elite"
   )
 }
 if ($SignerSha256) { $Manifest.signerSha256 = $SignerSha256 }

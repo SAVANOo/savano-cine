@@ -2,21 +2,21 @@
     "packageId":  "com.savanocine.app",
     "name":  "Savano Cine",
     "tagline":  "Streaming local e catálogo pessoal",
-    "versionName":  "2.0.1",
-    "versionCode":  20001,
+    "versionName":  "2.1.0",
+    "versionCode":  20100,
     "abi":  "arm64-v8a",
-    "apkFileName":  "savano-cine-v2.0.1-arm64-v8a.apk",
-    "apkUrl":  "https://github.com/SAVANOo/savano-cine/releases/download/v2.0.1/savano-cine-v2.0.1-arm64-v8a.apk",
-    "sizeBytes":  1651527,
-    "sha256":  "ed5746f2221d777d1842004b83ac3239e4d2922247f518b6375c1edfb8e3c68e",
+    "apkFileName":  "savano-cine-v2.1.0-arm64-v8a.apk",
+    "apkUrl":  "https://github.com/SAVANOo/savano-cine/releases/download/v2.1.0/savano-cine-v2.1.0-arm64-v8a.apk",
+    "sizeBytes":  1651531,
+    "sha256":  "c1947c25d65ef8e785ff0d6e8d3a118841c96f556ec10f8d0182a8916d0593b4",
     "iconUrl":  "https://raw.githubusercontent.com/SAVANOo/savano-cine/main/public/icon-512.png",
     "minSdk":  24,
     "targetSdk":  35,
-    "releasedAt":  "2026-12-10T23:06:19Z",
+    "releasedAt":  "2026-12-11T02:08:44Z",
     "changelog":  [
-                      "Release v2.0.1 (arm64-v8a): player com tempo de término, MediaSession, 2x temporário e drag-drop de legendas",
-                      "Calendário com exportação .ics, marcar temporada inteira como assistida e preferências do perfil",
-                      "Instalação PWA integrada na sidebar e base visual Noir Âmbar com tipografia Outfit + Instrument Sans"
+                      "Release v2.1.0 (arm64-v8a): cache multi-GB persistente em disco e fast input seek no torrent e http-transcode",
+                      "Busca e títulos em PT-BR (busca global, catálogos online e Me Surpreenda) com cache SQLite",
+                      "Segregação de fontes por idioma com contadores reais e curadoria dos 8 addons elite"
                   ],
     "signerSha256":  "c29d29511ed09c98f69c6a7d9fd668a3e42b9768160250242cd9eafafaeaebbb"
 }
