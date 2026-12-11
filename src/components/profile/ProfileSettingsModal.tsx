@@ -47,6 +47,14 @@ export function ProfileSettingsModal({ open, profileId, profileName, onClose }: 
       return 'contain'
     }
   })
+  const [sourceLang, setSourceLang] = useState<'pt-any' | 'pt-br' | 'en' | 'all'>(() => {
+    try {
+      const val = localStorage.getItem(`savano-cine-source-lang:${profileId}`)
+      return val === 'pt-br' || val === 'en' || val === 'all' ? val : 'pt-any'
+    } catch {
+      return 'pt-any'
+    }
+  })
 
   function saveFlag(key: string, value: boolean, setter: (v: boolean) => void) {
     setter(value)
@@ -130,6 +138,37 @@ export function ProfileSettingsModal({ open, profileId, profileName, onClose }: 
                   setVideoScale(opt.id)
                   try {
                     localStorage.setItem(`savano-cine-scale:${profileId}`, opt.id)
+                  } catch {
+                    // ignore
+                  }
+                }}
+              >
+                {opt.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] p-3.5">
+          <strong className="block text-[var(--sc-text-primary)]">Idioma preferido das fontes online</strong>
+          <span className="text-xs text-[var(--sc-text-secondary)]">Prioriza e segrega automaticamente streams deste idioma</span>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {(
+              [
+                { id: 'pt-any', label: 'Português (Dub + Leg)' },
+                { id: 'pt-br', label: 'Somente Dublado PT-BR' },
+                { id: 'en', label: 'Inglês / Original' },
+                { id: 'all', label: 'Todos os idiomas' },
+              ] as const
+            ).map((opt) => (
+              <Button
+                key={opt.id}
+                size="sm"
+                variant={sourceLang === opt.id ? 'primary' : 'secondary'}
+                onClick={() => {
+                  setSourceLang(opt.id)
+                  try {
+                    localStorage.setItem(`savano-cine-source-lang:${profileId}`, opt.id)
                   } catch {
                     // ignore
                   }

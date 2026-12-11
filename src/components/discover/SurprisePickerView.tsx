@@ -404,7 +404,7 @@ export function SurprisePickerView({
             Me Surpreenda
           </h1>
           <p className="mt-1 mb-0 text-sm text-[var(--sc-text-secondary)]">
-            Combine quantos temas quiser para montar um sorteio real entre seu acervo e os addons.
+            Combine quantos temas quiser ou pesquise em português para sortear entre seu acervo e os addons.
           </p>
         </div>
 
@@ -484,7 +484,7 @@ export function SurprisePickerView({
               type="search"
               value={promptText}
               onChange={(e) => setPromptText(e.target.value)}
-              placeholder="Descreva um assunto específico (ex.: viagem no tempo, zumbi, artes marciais)"
+              placeholder="Busque em português (ex.: Homem-Aranha, A Origem, viagem no tempo, zumbi)"
               className="h-11 w-full rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] pr-3 pl-10 text-sm text-[var(--sc-text-primary)] placeholder:text-[var(--sc-text-muted)] focus:border-[var(--sc-accent)] focus:outline-none"
             />
           </div>

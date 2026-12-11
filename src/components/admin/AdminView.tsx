@@ -81,9 +81,25 @@ export function AdminView({
   >([])
   const [tunnelBusy, setTunnelBusy] = useState(false)
   const [pinRequired, setPinRequired] = useState<boolean | null>(null)
-  const [maxConns, setMaxConns] = useState(55)
+  const [maxConns, setMaxConns] = useState(100)
   const [dlLimitKbps, setDlLimitKbps] = useState(0)
   const [ulLimitKbps, setUlLimitKbps] = useState(0)
+  const [cacheMaxGb, setCacheMaxGb] = useState(15)
+  const [cacheStats, setCacheStats] = useState<{ usedBytes: number; itemCount: number } | null>(null)
+
+  useEffect(() => {
+    fetch('/api/admin/torrent-settings')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return
+        if (typeof data.maxConns === 'number') setMaxConns(data.maxConns)
+        if (typeof data.downloadLimitKbps === 'number') setDlLimitKbps(data.downloadLimitKbps)
+        if (typeof data.uploadLimitKbps === 'number') setUlLimitKbps(data.uploadLimitKbps)
+        if (typeof data.cacheMaxGb === 'number') setCacheMaxGb(data.cacheMaxGb)
+        if (data.cache) setCacheStats({ usedBytes: Number(data.cache.usedBytes || 0), itemCount: Number(data.cache.itemCount || 0) })
+      })
+      .catch(() => undefined)
+  }, [])
 
   useEffect(() => {
     fetch('/api/network-info')
@@ -535,10 +551,17 @@ export function AdminView({
           <DownloadsPanel alwaysVisible onRefreshCatalog={onRefreshAll} />
 
           <div className="rounded-[var(--sc-radius-lg)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] p-5 space-y-3">
-            <h3 className="m-0 text-sm font-bold text-[var(--sc-text-primary)]">
-              Limites WebTorrent (Banda e Conexões)
-            </h3>
-            <div className="grid gap-3 sm:grid-cols-4 items-end text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="m-0 text-sm font-bold text-[var(--sc-text-primary)]">
+                Cache Multi-GB &amp; Limites WebTorrent
+              </h3>
+              {cacheStats && (
+                <span className="sc-tabular text-xs font-semibold text-[var(--sc-text-secondary)]">
+                  Em uso: {(cacheStats.usedBytes / 1024 ** 3).toFixed(2)} GB / {cacheMaxGb} GB · {cacheStats.itemCount} item(ns)
+                </span>
+              )}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-5 items-end text-xs">
               <label className="space-y-1">
                 <span className="font-semibold text-[var(--sc-text-secondary)]">Máx. conexões/peers</span>
                 <input
@@ -572,20 +595,57 @@ export function AdminView({
                   className="h-9 w-full rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-3 text-[var(--sc-text-primary)]"
                 />
               </label>
-              <Button
-                type="button"
-                size="sm"
-                onClick={async () => {
-                  const res = await fetch('/api/admin/torrent-settings', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ maxConns, downloadLimitKbps: dlLimitKbps, uploadLimitKbps: ulLimitKbps }),
-                  })
-                  if (res.ok) setFeedback('Limites WebTorrent atualizados!')
-                }}
-              >
-                Aplicar limites
-              </Button>
+              <label className="space-y-1">
+                <span className="font-semibold text-[var(--sc-text-secondary)]">Cache em disco (GB)</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={cacheMaxGb}
+                  onChange={(e) => setCacheMaxGb(Number(e.target.value))}
+                  className="h-9 w-full rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-3 text-[var(--sc-text-primary)]"
+                />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={async () => {
+                    const res = await fetch('/api/admin/torrent-settings', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        maxConns,
+                        downloadLimitKbps: dlLimitKbps,
+                        uploadLimitKbps: ulLimitKbps,
+                        cacheMaxGb,
+                      }),
+                    })
+                    const d = res.ok ? await res.json().catch(() => null) : null
+                    if (d) {
+                      if (d.cache) setCacheStats({ usedBytes: Number(d.cache.usedBytes || 0), itemCount: Number(d.cache.itemCount || 0) })
+                      setFeedback('Limites e cache WebTorrent atualizados!')
+                    }
+                  }}
+                >
+                  Aplicar
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={async () => {
+                    const res = await fetch('/api/admin/torrent-cache', { method: 'DELETE' })
+                    const d = res.ok ? await res.json().catch(() => null) : null
+                    if (d?.ok) {
+                      if (d.cache) setCacheStats({ usedBytes: Number(d.cache.usedBytes || 0), itemCount: Number(d.cache.itemCount || 0) })
+                      setFeedback(`Cache limpo (${d.clearedCount || 0} item(ns) removido(s)).`)
+                    }
+                  }}
+                >
+                  Limpar cache
+                </Button>
+              </div>
             </div>
           </div>
 

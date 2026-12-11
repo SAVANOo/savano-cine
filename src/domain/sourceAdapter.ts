@@ -18,6 +18,9 @@ export type StremioAddonDescriptor = {
   resources: string[]
   catalogs: StremioAddonCatalog[]
   enabled: boolean
+  languageTag?: 'auto' | 'pt-br' | 'en' | 'es' | 'multi'
+  resolvedLanguage?: 'pt-br' | 'en' | 'es' | 'multi'
+  configRequired?: boolean
   health?: {
     status: 'healthy' | 'slow' | 'degraded' | 'unknown'
     avgMs: number

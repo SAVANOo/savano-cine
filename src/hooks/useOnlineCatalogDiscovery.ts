@@ -4,6 +4,7 @@ export type OnlineMetaDiscoveryItem = {
   id: string
   type: string
   name: string
+  originalName?: string
   poster: string | null
   releaseInfo: string | null
   description?: string
@@ -14,6 +15,7 @@ type InstalledCatalogAddon = {
   id: string
   name: string
   enabled: boolean
+  resolvedLanguage?: string
   catalogs: Array<{ type: string; id: string; extra?: Array<{ name?: string }> }>
 }
 
@@ -38,7 +40,7 @@ function matchesSearchQuery(title: string, query: string): boolean {
 }
 
 const SEARCH_CACHE_TTL_MS = 15 * 60 * 1000
-const SEARCH_CACHE_STORAGE_KEY = 'savano-cine-search-cache-v1'
+const SEARCH_CACHE_STORAGE_KEY = 'savano-cine-search-cache-v2'
 const memorySearchCache = new Map<string, { at: number; results: OnlineMetaDiscoveryItem[] }>()
 
 function readCachedSearch(normKey: string): OnlineMetaDiscoveryItem[] | null {
@@ -126,7 +128,13 @@ export function useOnlineCatalogDiscovery(query: string, enabled = true) {
             }
             return
           }
-          const catalogAddons = enabledAddons.filter((a) => a.catalogs?.some((c) => c.type !== 'tv'))
+          const catalogAddons = enabledAddons
+            .filter((a) => a.catalogs?.some((c) => c.type !== 'tv'))
+            .sort((a, b) => {
+              const rank = (x: InstalledCatalogAddon) =>
+                x.id === 'com.fenixflix' ? 0 : x.resolvedLanguage === 'pt-br' ? 1 : 2
+              return rank(a) - rank(b)
+            })
           const lookups = catalogAddons.slice(0, 5).flatMap((addon) => {
             const nonTv = addon.catalogs.filter((c) => c.type !== 'tv')
             const searchable = nonTv.filter((c) => c.extra?.some((e) => e.name === 'search'))
@@ -138,7 +146,11 @@ export function useOnlineCatalogDiscovery(query: string, enabled = true) {
                 .then((r) => (r.ok ? r.json() : null))
                 .then((data) =>
                   (data?.metas || [])
-                    .filter((meta: { name?: string }) => matchesSearchQuery(String(meta?.name || ''), trimmed))
+                    .filter(
+                      (meta: { name?: string; originalName?: string }) =>
+                        matchesSearchQuery(String(meta?.name || ''), trimmed) ||
+                        matchesSearchQuery(String(meta?.originalName || ''), trimmed),
+                    )
                     .slice(0, 8)
                     .map((meta: Omit<OnlineMetaDiscoveryItem, 'addonName'>) => ({
                       ...meta,
@@ -208,9 +220,12 @@ export function useOnlineCatalogDiscovery(query: string, enabled = true) {
         const catalogAddons = (addons || []).filter((a) => a.enabled && a.catalogs?.length > 0)
         if (catalogAddons.length === 0) return
         const orderedAddons = [...catalogAddons].sort((a, b) => {
-          const aHasVideo = a.catalogs.some((c) => c.type === 'movie' || c.type === 'series') ? 0 : 1
-          const bHasVideo = b.catalogs.some((c) => c.type === 'movie' || c.type === 'series') ? 0 : 1
-          return aHasVideo - bHasVideo
+          const rank = (x: InstalledCatalogAddon) => {
+            if (x.id === 'com.fenixflix') return 0
+            if (x.resolvedLanguage === 'pt-br') return 1
+            return x.catalogs.some((c) => c.type === 'movie' || c.type === 'series') ? 2 : 3
+          }
+          return rank(a) - rank(b)
         })
         const lookups = orderedAddons.slice(0, 5).flatMap((addon) => {
           const picks = [

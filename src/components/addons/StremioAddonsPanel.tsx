@@ -15,6 +15,8 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
   const [addons, setAddons] = useState<StremioAddonDescriptor[]>([])
   const [manifestUrl, setManifestUrl] = useState('')
   const [installing, setInstalling] = useState(false)
+  const [installingPack, setInstallingPack] = useState(false)
+  const [langFilter, setLangFilter] = useState<'all' | 'pt-br' | 'multi' | 'en' | 'es'>('all')
   const [feedback, setFeedback] = useState('')
   const [debridProvider, setDebridProvider] = useState<'none' | 'realdebrid' | 'torbox' | 'alldebrid'>('none')
   const [debridToken, setDebridToken] = useState('')
@@ -109,6 +111,52 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
     }
   }
 
+  async function updateAddonLanguage(addon: StremioAddonDescriptor, languageTag: 'auto' | 'pt-br' | 'en' | 'es' | 'multi') {
+    try {
+      const response = await fetch(`/api/addons/${encodeURIComponent(addon.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ languageTag }),
+      })
+      if (response.ok) await loadAddons()
+    } catch {
+      // ignore
+    }
+  }
+
+  async function installPtBrPack() {
+    const pack = [
+      { label: 'FenixFlix', url: 'https://fenixflix.fenixhub.online/manifest.json' },
+      { label: 'King Cine', url: 'https://cf2d369ae40b-ivadz-piloto.baby-beamup.club/manifest.json' },
+      { label: 'Mico-Leão Dublado', url: 'https://27a5b2bfe3c0-stremio-brazilian-addon.baby-beamup.club/manifest.json' },
+      { label: 'OpenSubtitles v3', url: 'https://opensubtitles-v3.strem.io/manifest.json' },
+    ]
+    const pending = pack.filter(
+      (item) => !addons.some((a) => a.manifestUrl.trim().toLowerCase() === item.url.toLowerCase()),
+    )
+    if (pending.length === 0) {
+      setFeedback('Todas as fontes do Pacote PT-BR já estão instaladas!')
+      return
+    }
+    setInstallingPack(true)
+    let installedCount = 0
+    for (const item of pending) {
+      try {
+        const res = await fetch('/api/addons', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ manifestUrl: item.url }),
+        })
+        if (res.ok) installedCount += 1
+      } catch {
+        // continue next addon
+      }
+    }
+    setInstallingPack(false)
+    setFeedback(`Pacote PT-BR: ${installedCount} fonte(s) instalada(s).`)
+    await loadAddons()
+  }
+
   async function upgradeAddon(addon: StremioAddonDescriptor) {
     setFeedback(`Atualizando manifesto de ${addon.name}...`)
     try {
@@ -139,14 +187,25 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              disabled={installingPack}
+              onClick={() => void installPtBrPack()}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {installingPack ? 'Instalando Pacote PT-BR...' : 'Instalar Pacote PT-BR'}
+            </Button>
             {[
-              { label: 'Cinemeta (Catálogo)', url: 'https://v3-cinemeta.strem.io/manifest.json' },
-              { label: 'TMDB PT-BR (Catálogo)', url: 'https://94c8cb9f702d-tmdb-addon.baby-beamup.club/manifest.json' },
-              { label: 'Anime Kitsu (Animes)', url: 'https://anime-kitsu.strem.fun/manifest.json' },
-              { label: 'OpenSubtitles v3', url: 'https://opensubtitles-v3.strem.io/manifest.json' },
-              { label: 'Mico-Leão Dublado BR', url: 'https://27a5b2bfe3c0-stremio-brazilian-addon.baby-beamup.club/manifest.json' },
-              { label: 'Torrentio', url: 'https://torrentio.strem.fun/manifest.json' },
-              { label: 'TorrentsDB', url: 'https://torrentsdb.com/manifest.json' },
+              { label: 'FenixFlix (PT-BR HTTP)', url: 'https://fenixflix.fenixhub.online/manifest.json' },
+              { label: 'King Cine (PT-BR HTTP)', url: 'https://cf2d369ae40b-ivadz-piloto.baby-beamup.club/manifest.json' },
+              { label: 'Mico-Leão Dublado (PT-BR Torrent)', url: 'https://27a5b2bfe3c0-stremio-brazilian-addon.baby-beamup.club/manifest.json' },
+              { label: 'TorrentsDB (Global 4K/Séries)', url: 'https://torrentsdb.com/manifest.json' },
+              { label: 'OpenSubtitles v3 (Legendas PT-BR)', url: 'https://opensubtitles-v3.strem.io/manifest.json' },
+              { label: 'Streaming Catalogs', url: 'https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club/manifest.json' },
+              { label: 'Cinemeta', url: 'https://v3-cinemeta.strem.io/manifest.json' },
+              { label: 'Anime Kitsu', url: 'https://anime-kitsu.strem.fun/manifest.json' },
             ].map((preset) => {
               const isInstalled = addons.some(
                 (a) => a.manifestUrl.trim().toLowerCase() === preset.url.toLowerCase(),
@@ -198,13 +257,43 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
         ) : null}
       </div>
 
+      {addons.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-semibold text-[var(--sc-text-secondary)]">Idioma da fonte:</span>
+          {(
+            [
+              { id: 'all', label: `Todos (${addons.length})` },
+              { id: 'pt-br', label: `PT-BR (${addons.filter((a) => a.resolvedLanguage === 'pt-br').length})` },
+              { id: 'multi', label: `Multi (${addons.filter((a) => a.resolvedLanguage === 'multi').length})` },
+              { id: 'en', label: `Inglês (${addons.filter((a) => a.resolvedLanguage === 'en').length})` },
+              { id: 'es', label: `Espanhol (${addons.filter((a) => a.resolvedLanguage === 'es').length})` },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setLangFilter(f.id)}
+              className={`rounded-full border px-3 py-1 font-semibold transition cursor-pointer ${
+                langFilter === f.id
+                  ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
+                  : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {addons.length === 0 ? (
           <div className="col-span-full rounded-[var(--sc-radius-lg)] border border-dashed border-[var(--sc-border-subtle)] p-8 text-center text-sm text-[var(--sc-text-secondary)]">
             Nenhum addon Stremio instalado ainda. Cole um <code className="rounded bg-[var(--sc-bg-surface)] px-1.5 py-0.5 text-[var(--sc-text-primary)]">manifest.json</code> acima para começar.
           </div>
         ) : (
-          addons.map((addon) => (
+          addons
+            .filter((addon) => langFilter === 'all' || addon.resolvedLanguage === langFilter)
+            .map((addon) => (
             <div
               key={addon.id}
               className="flex flex-col justify-between rounded-[var(--sc-radius-lg)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] p-4 transition"
@@ -250,17 +339,38 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
                 {addon.description ? (
                   <p className="mt-2.5 line-clamp-2 text-xs text-[var(--sc-text-secondary)]">{addon.description}</p>
                 ) : null}
-                <div className="mt-3 flex flex-wrap gap-1.5">
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
                   {addon.resources.map((res) => (
                     <Badge key={res} tone="neutral">{res}</Badge>
                   ))}
+                  {addon.configRequired && (
+                    <a
+                      href={addon.baseUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300 hover:underline"
+                    >
+                      Requer configuração
+                    </a>
+                  )}
                 </div>
               </div>
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--sc-border-subtle)] pt-3">
-                <span className="text-[11px] text-[var(--sc-text-muted)]">
-                  {addon.catalogs.length > 0 ? `${addon.catalogs.length} catálogo(s)` : 'Addon de stream / legenda'}
-                </span>
+                <select
+                  aria-label={`Idioma de ${addon.name}`}
+                  value={addon.languageTag || 'auto'}
+                  onChange={(e) =>
+                    void updateAddonLanguage(addon, e.target.value as 'auto' | 'pt-br' | 'en' | 'es' | 'multi')
+                  }
+                  className="h-7 rounded-[var(--sc-radius-sm)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] px-2 text-[11px] font-medium text-[var(--sc-text-primary)]"
+                >
+                  <option value="auto">Auto ({addon.resolvedLanguage || 'multi'})</option>
+                  <option value="pt-br">PT-BR</option>
+                  <option value="multi">Multi</option>
+                  <option value="en">Inglês</option>
+                  <option value="es">Espanhol</option>
+                </select>
                 <div className="flex items-center gap-1.5">
                   <Button type="button" size="sm" variant="ghost" onClick={() => void upgradeAddon(addon)} title="Atualizar manifesto">
                     <RefreshCw className="h-3.5 w-3.5" />

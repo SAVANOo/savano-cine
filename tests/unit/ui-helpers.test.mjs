@@ -6,7 +6,7 @@ import {
   resolvePlayableMedia,
   translateGenre,
 } from '../../src/domain/uiHelpers.ts'
-import { extractStreamLanguages } from '../../src/domain/streamLanguages.ts'
+import { classifyStreamLanguage, extractStreamLanguages, matchesPreferredSourceLanguage } from '../../src/domain/streamLanguages.ts'
 import { findActiveCueText, parseWebVtt } from '../../src/domain/vttParser.ts'
 
 test('translateGenre translates English genres to Portuguese', () => {
@@ -66,6 +66,52 @@ test('extractStreamLanguages detects PT-BR, Dublado, Dual Audio and foreign flag
     extractStreamLanguages('Iron Man 2008 Rutracker ENG RUS'),
     ['🇺🇸 ENG', '🇷🇺 RUS'],
   )
+  const rusDub = extractStreamLanguages('The Matrix [1999 WEB-DL 2160p] Dub + Original (Eng) + Sub (Rus Eng)')
+  assert.equal(rusDub.includes('🇧🇷 Dublado'), false)
+  assert.equal(rusDub.includes('🇷🇺 RUS'), true)
+})
+
+test('classifyStreamLanguage and matchesPreferredSourceLanguage segregate languages accurately', () => {
+  assert.equal(
+    classifyStreamLanguage({
+      addonName: 'TorrentsDB',
+      addonLanguage: 'multi',
+      name: 'TorrentsDB 2160p',
+      title: 'The Matrix [1999] Dub + Original (Eng) + Sub (Rus Eng)',
+    }),
+    'other',
+  )
+  assert.equal(
+    classifyStreamLanguage({
+      addonName: 'FenixFlix',
+      addonLanguage: 'pt-br',
+      name: 'FenixFlix 4K',
+      title: 'Homem-Aranha 🇧🇷 Dublado',
+    }),
+    'pt-br',
+  )
+  assert.equal(
+    classifyStreamLanguage({
+      addonName: 'King Cine',
+      addonLanguage: 'pt-br',
+      name: 'King Cine 1080p',
+      title: 'Homem-Aranha Legendado',
+    }),
+    'pt-sub',
+  )
+  assert.equal(
+    classifyStreamLanguage({
+      addonName: 'Peerflix',
+      addonLanguage: 'es',
+      name: 'Peerflix 4K',
+      title: 'Matrix Castellano',
+    }),
+    'es',
+  )
+  assert.equal(matchesPreferredSourceLanguage('pt-br', 'pt-br'), true)
+  assert.equal(matchesPreferredSourceLanguage('pt-sub', 'pt-br'), false)
+  assert.equal(matchesPreferredSourceLanguage('pt-sub', 'pt-any'), true)
+  assert.equal(matchesPreferredSourceLanguage('other', 'pt-any'), false)
 })
 
 test('parseWebVtt and findActiveCueText parse cues and match timestamps for dual subtitles', () => {

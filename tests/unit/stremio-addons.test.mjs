@@ -4,16 +4,19 @@ import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import {
   deleteStremioAddon,
+  ensureStremioAddonsTable,
   fetchAddonCatalog,
   fetchAddonMeta,
   installStremioAddon,
   listStremioAddons,
+  localizeMetasTitlesToPtBr,
   normalizeManifestUrl,
   queryAddonStreams,
   queryAddonSubtitles,
   setStremioAddonEnabled,
+  updateStremioAddon,
 } from '../../scripts/stremio-addons.mjs'
-import { getTorrentStatus, isValidInfoHash } from '../../scripts/torrent-stream.mjs'
+import { getTorrentCacheStats, getTorrentLimits, getTorrentStatus, isValidInfoHash } from '../../scripts/torrent-stream.mjs'
 
 test('normalizeManifestUrl validates HTTP/HTTPS, extracts share links, and blocks private SSRF hosts', () => {
   assert.throws(() => normalizeManifestUrl('file:///etc/passwd'))
@@ -31,11 +34,16 @@ test('normalizeManifestUrl validates HTTP/HTTPS, extracts share links, and block
   assert.equal(shareUrl.manifestUrl, 'https://anime-kitsu.strem.fun/manifest.json')
 })
 
-test('isValidInfoHash and getTorrentStatus validate SHA-1/Base32 infoHashes', async () => {
+test('isValidInfoHash, getTorrentStatus, and cache stats validate infoHashes and defaults', async () => {
   assert.equal(isValidInfoHash('0123456789abcdef0123456789abcdef01234567'), true)
   assert.equal(isValidInfoHash('../bad-hash'), false)
   const status = await getTorrentStatus('0123456789abcdef0123456789abcdef01234567')
   assert.equal(status?.active, false)
+  assert.equal(status?.numPeers, 0)
+  const limits = getTorrentLimits()
+  assert.equal(limits.cacheMaxGb >= 1, true)
+  const cacheStats = getTorrentCacheStats()
+  assert.equal(typeof cacheStats.usedBytes, 'number')
 })
 
 test('Stremio addon lifecycle: install, catalog, meta, streams, subtitles, toggle and delete', async () => {
@@ -93,6 +101,11 @@ test('Stremio addon lifecycle: install, catalog, meta, streams, subtitles, toggl
               title: 'Stream direto HTTP',
               url: 'https://cdn.example.com/filme.mp4',
             },
+            {
+              name: 'LivePix',
+              title: 'Apoie o canal via LivePix',
+              externalUrl: 'https://livepix.gg/exemplo',
+            },
           ],
         }),
       )
@@ -136,6 +149,14 @@ test('Stremio addon lifecycle: install, catalog, meta, streams, subtitles, toggl
     const streams = await queryAddonStreams(db, { type: 'movie', id: 'tt0001' })
     assert.equal(streams.length, 1)
     assert.equal(streams[0].isDirectHttp, true)
+    assert.equal(streams[0].addonLanguage, 'multi')
+
+    const updatedLang = updateStremioAddon(db, 'org.savano.mock', { languageTag: 'pt-br' })
+    assert.equal(updatedLang.languageTag, 'pt-br')
+    assert.equal(updatedLang.resolvedLanguage, 'pt-br')
+
+    // TV-only addons must not be queried for movies
+    assert.equal((await queryAddonStreams(db, { type: 'tv', id: 'tt0001' })).length, 0)
 
     const subs = await queryAddonSubtitles(db, { type: 'movie', id: 'tt0001' })
     assert.equal(subs.length, 1)
@@ -151,4 +172,21 @@ test('Stremio addon lifecycle: install, catalog, meta, streams, subtitles, toggl
     db.close()
     await new Promise((resolve) => server.close(resolve))
   }
+})
+
+test('localizeMetasTitlesToPtBr resolves cached Portuguese titles from SQLite offline', async () => {
+  const db = new DatabaseSync(':memory:')
+  ensureStremioAddonsTable(db)
+  db.prepare(
+    'INSERT INTO stremio_title_cache (cache_key, pt_title, original_title, updated_at) VALUES (?, ?, ?, ?)',
+  ).run('movie:tt1375666', 'A Origem', 'Inception', Date.now())
+
+  const localized = await localizeMetasTitlesToPtBr(db, [
+    { id: 'tt1375666', type: 'movie', name: 'Inception' },
+    { id: 'tt0002', type: 'movie', name: 'Homem-Aranha: No Aranhaverso' },
+  ])
+  assert.equal(localized[0].name, 'A Origem')
+  assert.equal(localized[0].originalName, 'Inception')
+  assert.equal(localized[1].name, 'Homem-Aranha: No Aranhaverso')
+  db.close()
 })

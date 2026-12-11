@@ -89,3 +89,17 @@ Objetivo: Consolidar achados técnicos reais da base de código e referências d
 - **Code-Splitting Vite:** configurar `manualChunks` em `vite.config.ts` para separar `hls.js` (`586 kB`) e reduzir o bundle inicial.
 - **Mídia & Docs Atualizados:** regenerar screenshots oficiais (`docs/media/*.png` e `demo.webm`) refletindo a nova UI.
 - **App Android (`Rule 1.0` / `Rule 2.0`):** atalho de reconexão rápida com último servidor conhecido, suporte a deep-link de Controle Remoto direto no app e publicação de nova release APK com os layouts Noir Âmbar atualizados.
+
+## Ciclo 3 — Cache Multi-GB, Seek Instantâneo, Auditoria & Segregação de Fontes por Idioma (2026-12-10)
+
+### 1. Por que o streaming comercial carrega a timeline inteira vs. P2P/Transcode
+- **Streaming comercial (DASH/HLS segmentado):** o vídeo já está pré-segmentado em blocos independentes de ~2–6s com tabela de índices (CDN HTTP Range), permitindo pular para qualquer minuto sem baixar os blocos intermediários.
+- **Torrent + Transcode sem índice:** o FFmpeg recebia `pipe:0` sem seekability e aplicava `-ss` após `-i`, obrigando decodificação sequencial a partir do byte 0. Além disso, o cache do torrent era apagado no `DELETE` ao fechar o player.
+- **Solução implementada:**
+  - Cache persistente em disco em `data/torrent-cache/` (limite configurável de 1–100 GB, padrão 15 GB, com eviction LRU e limpeza manual no Admin).
+  - Priorização de início + últimos 2 MB (`moov` em MP4 e `Cues` em MKV) + servidor loopback HTTP Range (`127.0.0.1`) que serve diretamente do disco quando 100% em cache.
+  - Fast input seeking (`-ss` antes de `-i`) tanto no torrent quanto em `/api/addons/http-transcode` (`-c:v copy` quando H.264) e commit-on-release na timeline do `VideoPlayer.tsx`.
+
+### 2. Auditoria de Addons Stremio & Segregação de Idiomas
+- **Diagnóstico:** `User-Agent` ausente causava HTTP `403` no **FenixFlix**; addons `tv`-only geravam HTTP `500` em consultas de filmes; `\bDUB\b` classificava torrents russos (`Dub + Original + Sub (Rus Eng)`) como `'🇧🇷 Dublado'`.
+- **Expansão PT-BR verificada:** adicionados presets e suporte a **FenixFlix** (HTTP 206 4K/1080p PT-BR), **King Cine** (HTTP 206 1080p PT-BR), **Kydra Web** (HTTP 4K/1080p PT-BR), **FastCine** (HTTP PT-BR) e **VipTorrent**, além de segregação por idioma (`PT-BR Dublado`, `PT-BR + Leg`, `Inglês`, `Espanhol`, `Todas`) no `AddonDetailView`, `ProfileSettingsModal`, `StremioAddonsPanel` e `VideoPlayer`.

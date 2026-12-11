@@ -9,11 +9,25 @@ const ADDON_RESPONSE_CACHE = new Map()
 const ADDON_CACHE_TTL_MS = 5 * 60_000
 const ADDON_HEALTH = new Map()
 const CIRCUIT_COOLDOWN_MS = 60_000
+const RATE_LIMIT_COOLDOWN_MS = 20_000
+const VALID_LANGUAGE_TAGS = new Set(['auto', 'pt-br', 'en', 'es', 'multi'])
+const ADDON_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+const SPAM_STREAM_RE =
+  /\b(?:livepix|apoie o canal|doa[cç][aã]o|servidor discord|entre no servidor|acesso s[oó] para membros|requer autentica[cç][aã]o|n[aã]o autenticado)\b/i
 
-function recordAddonOutcome(addonId, ok, elapsedMs) {
+function recordAddonOutcome(addonId, ok, elapsedMs, { rateLimited = false } = {}) {
   const prev = ADDON_HEALTH.get(addonId) || { okCount: 0, failCount: 0, consecutiveFails: 0, avgMs: 0, cooldownUntil: 0 }
   const total = prev.okCount + prev.failCount
   const avgMs = total === 0 ? Math.round(elapsedMs) : Math.round((prev.avgMs * total + elapsedMs) / (total + 1))
+  if (rateLimited) {
+    ADDON_HEALTH.set(addonId, {
+      ...prev,
+      avgMs,
+      cooldownUntil: Date.now() + RATE_LIMIT_COOLDOWN_MS,
+    })
+    return
+  }
   const consecutiveFails = ok ? 0 : prev.consecutiveFails + 1
   const cooldownUntil = !ok && consecutiveFails >= 2 ? Date.now() + CIRCUIT_COOLDOWN_MS : ok ? 0 : prev.cooldownUntil
   ADDON_HEALTH.set(addonId, {
@@ -74,6 +88,8 @@ export function ensureStremioAddonsTable(database) {
       resources_json TEXT NOT NULL DEFAULT '[]',
       catalogs_json TEXT NOT NULL DEFAULT '[]',
       enabled INTEGER NOT NULL DEFAULT 1,
+      language_tag TEXT NOT NULL DEFAULT 'auto',
+      config_required INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
@@ -82,7 +98,41 @@ export function ensureStremioAddonsTable(database) {
       payload_json TEXT NOT NULL,
       updated_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS stremio_title_cache (
+      cache_key TEXT PRIMARY KEY,
+      pt_title TEXT NOT NULL,
+      original_title TEXT NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
   `)
+  try {
+    database.exec("ALTER TABLE stremio_addons ADD COLUMN language_tag TEXT NOT NULL DEFAULT 'auto'")
+  } catch {
+    // column already exists
+  }
+  try {
+    database.exec('ALTER TABLE stremio_addons ADD COLUMN config_required INTEGER NOT NULL DEFAULT 0')
+  } catch {
+    // column already exists
+  }
+}
+
+export function inferAddonLanguageProfile({ id = '', name = '', description = '', manifestUrl = '' }) {
+  const text = `${id} ${name} ${description} ${manifestUrl}`.toLowerCase()
+  if (
+    /brazuca|brazil|brasil|mico-?le|fenix|iracema|betor|zintv|redecana|radio-?br|legendasbr|king.?cine|kydra|fastcine|bestcine|br-anime|dublado|pt-?br|sessaofechada|cinetorrent|froststream/.test(
+      text,
+    )
+  ) {
+    return 'pt-br'
+  }
+  if (/peerflix|castellano|espanol|spanish|latino/.test(text)) {
+    return 'es'
+  }
+  if (/archive\.org|thepiratebay/.test(text)) {
+    return 'en'
+  }
+  return 'multi'
 }
 
 function isPrivateHost(hostname) {
@@ -153,6 +203,16 @@ function normalizeCatalogs(catalogs) {
 
 function serializeAddonRow(row) {
   if (!row) return null
+  const languageTag = VALID_LANGUAGE_TAGS.has(row.language_tag) ? row.language_tag : 'auto'
+  const resolvedLanguage =
+    languageTag !== 'auto'
+      ? languageTag
+      : inferAddonLanguageProfile({
+          id: row.id,
+          name: row.name,
+          description: row.description,
+          manifestUrl: row.manifest_url,
+        })
   return {
     id: row.id,
     manifestUrl: row.manifest_url,
@@ -165,6 +225,9 @@ function serializeAddonRow(row) {
     resources: JSON.parse(row.resources_json || '[]'),
     catalogs: JSON.parse(row.catalogs_json || '[]'),
     enabled: Boolean(row.enabled),
+    languageTag,
+    resolvedLanguage,
+    configRequired: Boolean(row.config_required),
     health: getAddonHealthSummary(row.id),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -183,7 +246,7 @@ export async function installStremioAddon(database, rawUrl) {
   let response
   try {
     response = await fetch(manifestUrl, {
-      headers: { Accept: 'application/json', 'User-Agent': 'SavanoCine/1.1' },
+      headers: { Accept: 'application/json', 'User-Agent': ADDON_USER_AGENT },
       signal: AbortSignal.timeout(9000),
     })
   } catch (err) {
@@ -211,13 +274,18 @@ export async function installStremioAddon(database, rawUrl) {
   const types = Array.isArray(manifest.types) ? manifest.types.filter((t) => typeof t === 'string') : []
   const resources = normalizeResources(manifest.resources)
   const catalogs = normalizeCatalogs(manifest.catalogs)
+  const configRequired =
+    manifest.behaviorHints?.configurationRequired ||
+    (resources.length === 0 && manifest.behaviorHints?.configurable)
+      ? 1
+      : 0
 
   database.prepare(`
     INSERT INTO stremio_addons (
       id, manifest_url, base_url, name, version, description, logo,
-      types_json, resources_json, catalogs_json, enabled, updated_at
+      types_json, resources_json, catalogs_json, enabled, config_required, updated_at
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, CURRENT_TIMESTAMP)
     ON CONFLICT(id) DO UPDATE SET
       manifest_url = excluded.manifest_url,
       base_url = excluded.base_url,
@@ -229,6 +297,7 @@ export async function installStremioAddon(database, rawUrl) {
       resources_json = excluded.resources_json,
       catalogs_json = excluded.catalogs_json,
       enabled = 1,
+      config_required = excluded.config_required,
       updated_at = CURRENT_TIMESTAMP
   `).run(
     addonId,
@@ -241,20 +310,33 @@ export async function installStremioAddon(database, rawUrl) {
     JSON.stringify(types),
     JSON.stringify(resources),
     JSON.stringify(catalogs),
+    configRequired,
   )
 
   return serializeAddonRow(database.prepare('SELECT * FROM stremio_addons WHERE id = ?').get(addonId))
 }
 
-export function setStremioAddonEnabled(database, id, enabled) {
+export function updateStremioAddon(database, id, { enabled, languageTag } = {}) {
   ensureStremioAddonsTable(database)
-  const result = database.prepare(`
-    UPDATE stremio_addons
-    SET enabled = ?, updated_at = CURRENT_TIMESTAMP
-    WHERE id = ?
-  `).run(enabled ? 1 : 0, id)
-  if (result.changes === 0) return null
+  const existing = database.prepare('SELECT * FROM stremio_addons WHERE id = ?').get(id)
+  if (!existing) return null
+  const nextEnabled = typeof enabled === 'boolean' ? (enabled ? 1 : 0) : existing.enabled
+  const nextLang =
+    typeof languageTag === 'string' && VALID_LANGUAGE_TAGS.has(languageTag)
+      ? languageTag
+      : existing.language_tag || 'auto'
+  database
+    .prepare(`
+      UPDATE stremio_addons
+      SET enabled = ?, language_tag = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `)
+    .run(nextEnabled, nextLang, id)
   return serializeAddonRow(database.prepare('SELECT * FROM stremio_addons WHERE id = ?').get(id))
+}
+
+export function setStremioAddonEnabled(database, id, enabled) {
+  return updateStremioAddon(database, id, { enabled: Boolean(enabled) })
 }
 
 export function deleteStremioAddon(database, id) {
@@ -284,7 +366,7 @@ export async function fetchAddonCatalog(database, addonId, { type, catalogId, se
   const cached = getCachedAddonResponse(`cat:${targetUrl}`)
   if (cached) return cached
   const response = await fetch(targetUrl, {
-    headers: { Accept: 'application/json' },
+    headers: { Accept: 'application/json', 'User-Agent': ADDON_USER_AGENT },
     signal: AbortSignal.timeout(8000),
   })
   if (!response.ok) {
@@ -319,21 +401,148 @@ export async function fetchAddonCatalog(database, addonId, { type, catalogId, se
       genres: Array.isArray(meta.genres) ? meta.genres.filter((g) => typeof g === 'string') : [],
     })),
   }
+  if (type !== 'tv' && addon.resolvedLanguage !== 'pt-br') {
+    result.metas = await localizeMetasTitlesToPtBr(database, result.metas)
+  }
   setCachedAddonResponse(`cat:${targetUrl}`, result)
   return result
 }
 
 const ptBrMetaCache = new Map()
+const ptBrTitleCache = new Map()
+const ptToEnQueryCache = new Map()
+const PT_TITLE_HINT_RE =
+  /[ãõçáéíóúâêô]|\b(?:homem-aranha|vingadores|esqueceram|poderoso chef|de volta para|guerra civil|senhor dos an|cidade de deus|sem t[íi]tulo)\b/i
+const TITLE_CACHE_TTL_MS = 30 * 24 * 60 * 60_000
 
-async function translateTextChunk(text) {
+async function translateTextChunk(text, { sl = 'auto', tl = 'pt', timeoutMs = 2500 } = {}) {
   const clean = String(text || '').trim()
   if (!clean) return ''
-  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=pt&dt=t&q=${encodeURIComponent(clean)}`
-  const res = await fetch(url, { signal: AbortSignal.timeout(2500) })
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(clean)}`
+  const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) })
   if (!res.ok) return clean
   const data = await res.json().catch(() => null)
   if (!Array.isArray(data?.[0])) return clean
   return data[0].map((part) => (Array.isArray(part) ? String(part[0] || '') : '')).join('') || clean
+}
+
+async function translatePtToEn(query) {
+  const clean = String(query || '').trim()
+  if (!clean) return ''
+  const key = clean.toLowerCase()
+  if (ptToEnQueryCache.has(key)) return ptToEnQueryCache.get(key)
+  try {
+    const translated = (await translateTextChunk(clean, { sl: 'pt', tl: 'en', timeoutMs: 2200 })).trim() || clean
+    ptToEnQueryCache.set(key, translated)
+    if (ptToEnQueryCache.size > 200) {
+      const first = ptToEnQueryCache.keys().next().value
+      if (first) ptToEnQueryCache.delete(first)
+    }
+    return translated
+  } catch {
+    return clean
+  }
+}
+
+function readCachedTitle(database, cacheKey) {
+  if (ptBrTitleCache.has(cacheKey)) return ptBrTitleCache.get(cacheKey)
+  if (!database) return null
+  try {
+    const row = database
+      .prepare('SELECT pt_title, updated_at FROM stremio_title_cache WHERE cache_key = ?')
+      .get(cacheKey)
+    if (row && Date.now() - Number(row.updated_at) < TITLE_CACHE_TTL_MS && row.pt_title) {
+      ptBrTitleCache.set(cacheKey, row.pt_title)
+      return row.pt_title
+    }
+  } catch {
+    // ignore read error / missing table
+  }
+  return null
+}
+
+function writeCachedTitle(database, cacheKey, ptTitle, originalTitle) {
+  ptBrTitleCache.set(cacheKey, ptTitle)
+  if (ptBrTitleCache.size > 1500) {
+    const first = ptBrTitleCache.keys().next().value
+    if (first) ptBrTitleCache.delete(first)
+  }
+  if (!database) return
+  try {
+    database
+      .prepare(`
+        INSERT INTO stremio_title_cache (cache_key, pt_title, original_title, updated_at)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(cache_key) DO UPDATE SET
+          pt_title = excluded.pt_title,
+          original_title = excluded.original_title,
+          updated_at = excluded.updated_at
+      `)
+      .run(cacheKey, ptTitle, originalTitle, Date.now())
+  } catch {
+    // ignore write errors (e.g., readOnly DB)
+  }
+}
+
+export async function localizeMetasTitlesToPtBr(database, metas, { skipIfAlreadyPt = false } = {}) {
+  if (skipIfAlreadyPt || !Array.isArray(metas) || metas.length === 0) return metas || []
+  const resolved = new Array(metas.length)
+  const pending = []
+
+  for (let i = 0; i < metas.length; i += 1) {
+    const meta = metas[i]
+    const rawName = String(meta?.name || '').trim()
+    if (!rawName || !meta?.id || PT_TITLE_HINT_RE.test(rawName)) {
+      resolved[i] = meta
+      continue
+    }
+    const cacheKey = `${meta.type || 'movie'}:${meta.id}`
+    const cached = readCachedTitle(database, cacheKey)
+    if (cached) {
+      resolved[i] = {
+        ...meta,
+        name: cached,
+        originalName: cached !== rawName ? rawName : meta.originalName,
+      }
+      continue
+    }
+    if (pending.length < 40) {
+      pending.push({ index: i, meta, cacheKey, rawName })
+    } else {
+      resolved[i] = meta
+    }
+  }
+
+  if (pending.length > 0) {
+    try {
+      const SEP = '\n[[[SC_T]]]\n'
+      const joined = pending.map((p) => p.rawName).join(SEP)
+      const translated = await translateTextChunk(joined, { sl: 'en', tl: 'pt', timeoutMs: 3200 })
+      let parts = translated.split(/\s*\[\[\[SC_T\]\]\]\s*/)
+      if (parts.length !== pending.length) {
+        const lineSplit = translated.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
+        if (lineSplit.length === pending.length) parts = lineSplit
+      }
+      if (parts.length === pending.length) {
+        for (let j = 0; j < pending.length; j += 1) {
+          const item = pending[j]
+          const ptTitle = String(parts[j] || '').trim() || item.rawName
+          writeCachedTitle(database, item.cacheKey, ptTitle, item.rawName)
+          resolved[item.index] = {
+            ...item.meta,
+            name: ptTitle,
+            originalName: ptTitle !== item.rawName ? item.rawName : item.meta.originalName,
+          }
+        }
+      } else {
+        for (const item of pending) resolved[item.index] = item.meta
+      }
+    } catch {
+      for (const item of pending) resolved[item.index] = item.meta
+    }
+  }
+
+  return resolved
 }
 
 async function localizeMetaToPtBr(metaObj, database = null) {
@@ -359,10 +568,13 @@ async function localizeMetaToPtBr(metaObj, database = null) {
   }
 
   try {
+    const cachedTitle = readCachedTitle(database, cacheKey)
+    const needsTitleTrans = Boolean(metaObj.name && !cachedTitle && !PT_TITLE_HINT_RE.test(metaObj.name))
     const videos = Array.isArray(metaObj.videos) ? metaObj.videos : []
     const epSample = videos.slice(0, 40)
     const SEP = '\n[[[SC_SEP]]]\n'
     const parts = [
+      needsTitleTrans ? metaObj.name : '',
       metaObj.description || '',
       ...epSample.map((v) => v.title || ''),
       ...epSample.map((v) => v.overview || ''),
@@ -376,18 +588,25 @@ async function localizeMetaToPtBr(metaObj, database = null) {
         translatedParts = split
       }
     } else if (metaObj.description) {
-      translatedParts[0] = await translateTextChunk(metaObj.description)
+      translatedParts[1] = await translateTextChunk(metaObj.description)
+    }
+
+    const finalTitle = cachedTitle || (needsTitleTrans ? translatedParts[0]?.trim() : '') || metaObj.name
+    if (needsTitleTrans && finalTitle && finalTitle !== metaObj.name) {
+      writeCachedTitle(database, cacheKey, finalTitle, metaObj.name)
     }
 
     const localized = {
       ...metaObj,
-      description: translatedParts[0] || metaObj.description,
+      name: finalTitle,
+      originalName: finalTitle !== metaObj.name ? metaObj.name : metaObj.originalName,
+      description: translatedParts[1] || metaObj.description,
       videos: videos.map((v, idx) => {
         if (idx >= epSample.length) return v
         return {
           ...v,
-          title: translatedParts[1 + idx]?.trim() || v.title,
-          overview: translatedParts[1 + epSample.length + idx]?.trim() || v.overview,
+          title: translatedParts[2 + idx]?.trim() || v.title,
+          overview: translatedParts[2 + epSample.length + idx]?.trim() || v.overview,
         }
       }),
     }
@@ -452,7 +671,7 @@ export async function fetchAddonMeta(database, addonId, { type, metaId }) {
   let meta = null
   try {
     const response = await fetch(targetUrl, {
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'application/json', 'User-Agent': ADDON_USER_AGENT },
       signal: AbortSignal.timeout(8000),
     })
     if (response.ok) {
@@ -516,7 +735,10 @@ export async function queryAddonStreams(database, { type, id, addonId }) {
   const allAddons = listStremioAddons(database).filter((addon) => addon.enabled)
   const targets = allAddons.filter((addon) => {
     if (addonId && addon.id !== addonId) return false
-    return addon.resources.includes('stream')
+    if (!addon.resources.includes('stream')) return false
+    if (addon.configRequired) return false
+    if (addon.types.length > 0 && !addon.types.includes(type)) return false
+    return true
   })
 
   const settled = await Promise.allSettled(
@@ -527,53 +749,64 @@ export async function queryAddonStreams(database, { type, id, addonId }) {
         const url = `${addon.baseUrl}/stream/${encodeURIComponent(type)}/${encodeURIComponent(id)}.json`
         try {
           const response = await fetch(url, {
-            headers: { Accept: 'application/json' },
-            signal: AbortSignal.timeout(4500),
+            headers: { Accept: 'application/json', 'User-Agent': ADDON_USER_AGENT },
+            signal: AbortSignal.timeout(8500),
           })
           if (!response.ok) {
-            recordAddonOutcome(addon.id, false, Date.now() - started)
+            recordAddonOutcome(addon.id, false, Date.now() - started, { rateLimited: response.status === 429 })
             return []
           }
           recordAddonOutcome(addon.id, true, Date.now() - started)
           const payload = await response.json().catch(() => ({}))
-      const streams = Array.isArray(payload?.streams) ? payload.streams : []
-      return streams.map((stream) => {
-        const titleStr = String(stream.title || stream.description || stream.name || 'Stream')
-        const health = parseStreamHealth(`${stream.name || ''} ${titleStr}`)
-        const rawProxyHeaders = stream.behaviorHints?.proxyHeaders?.request
-        const proxyHeaders =
-          rawProxyHeaders && typeof rawProxyHeaders === 'object'
-            ? Object.fromEntries(
-                Object.entries(rawProxyHeaders).filter(
-                  ([k, v]) => /^(referer|user-agent|origin|accept)$/i.test(k) && typeof v === 'string',
-                ),
-              )
-            : null
-        return {
-          addonId: addon.id,
-          addonName: addon.name,
-          name: String(stream.name || addon.name),
-          title: titleStr,
-          url: isSafeHttpUrl(stream.url) ? stream.url : null,
-          isDirectHttp: isSafeHttpUrl(stream.url),
-          externalUrl: isSafeHttpUrl(stream.externalUrl) ? stream.externalUrl : null,
-          proxyHeaders: proxyHeaders && Object.keys(proxyHeaders).length > 0 ? proxyHeaders : null,
-          notWebReady: Boolean(stream.behaviorHints?.notWebReady),
-          ytId:
-            typeof stream.ytId === 'string' && /^[a-zA-Z0-9_-]{6,20}$/.test(stream.ytId)
-              ? stream.ytId
-              : null,
-          infoHash: typeof stream.infoHash === 'string' ? stream.infoHash : null,
-          fileIdx: Number.isInteger(stream.fileIdx) ? stream.fileIdx : null,
-          seeders: health.seeders,
-          sizeLabel: health.sizeLabel,
-        }
-      })
+          const streams = Array.isArray(payload?.streams) ? payload.streams : []
+          return streams
+            .filter((stream) => {
+              const hasPlayable = isSafeHttpUrl(stream?.url) || typeof stream?.infoHash === 'string'
+              if (hasPlayable) return true
+              const text = `${stream?.name || ''} ${stream?.title || ''} ${stream?.description || ''}`
+              const ext = String(stream?.externalUrl || '')
+              if (SPAM_STREAM_RE.test(text)) return false
+              if (/discord\.gg|livepix/i.test(ext)) return false
+              return true
+            })
+            .map((stream) => {
+              const titleStr = String(stream.title || stream.description || stream.name || 'Stream')
+              const health = parseStreamHealth(`${stream.name || ''} ${titleStr}`)
+              const rawProxyHeaders = stream.behaviorHints?.proxyHeaders?.request
+              const proxyHeaders =
+                rawProxyHeaders && typeof rawProxyHeaders === 'object'
+                  ? Object.fromEntries(
+                      Object.entries(rawProxyHeaders).filter(
+                        ([k, v]) => /^(referer|user-agent|origin|accept)$/i.test(k) && typeof v === 'string',
+                      ),
+                    )
+                  : null
+              return {
+                addonId: addon.id,
+                addonName: addon.name,
+                addonLanguage: addon.resolvedLanguage,
+                name: String(stream.name || addon.name),
+                title: titleStr,
+                url: isSafeHttpUrl(stream.url) ? stream.url : null,
+                isDirectHttp: isSafeHttpUrl(stream.url),
+                externalUrl: isSafeHttpUrl(stream.externalUrl) ? stream.externalUrl : null,
+                proxyHeaders: proxyHeaders && Object.keys(proxyHeaders).length > 0 ? proxyHeaders : null,
+                notWebReady: Boolean(stream.behaviorHints?.notWebReady),
+                ytId:
+                  typeof stream.ytId === 'string' && /^[a-zA-Z0-9_-]{6,20}$/.test(stream.ytId)
+                    ? stream.ytId
+                    : null,
+                infoHash: typeof stream.infoHash === 'string' ? stream.infoHash : null,
+                fileIdx: Number.isInteger(stream.fileIdx) ? stream.fileIdx : null,
+                seeders: health.seeders,
+                sizeLabel: health.sizeLabel,
+              }
+            })
         } catch {
           recordAddonOutcome(addon.id, false, Date.now() - started)
           return []
         }
-    }),
+      }),
   )
 
   return settled
@@ -608,7 +841,7 @@ export async function queryAddonSubtitles(database, { type, id }) {
         const url = `${addon.baseUrl}/subtitles/${encodeURIComponent(type)}/${encodeURIComponent(id)}.json`
         try {
           const response = await fetch(url, {
-            headers: { Accept: 'application/json' },
+            headers: { Accept: 'application/json', 'User-Agent': ADDON_USER_AGENT },
             signal: AbortSignal.timeout(4500),
           })
           if (!response.ok) {
@@ -640,7 +873,7 @@ export async function queryAddonSubtitles(database, { type, id }) {
     .sort((a, b) => subtitleLanguageRank(a.lang) - subtitleLanguageRank(b.lang))
 }
 
-export async function searchAddonFallback(query) {
+export async function searchAddonFallback(query, database = null) {
   const q = String(query || '').trim()
   if (!q) return []
   const cacheKey = `search:${q.toLowerCase()}`
@@ -670,19 +903,52 @@ export async function searchAddonFallback(query) {
         }
       }),
     )
-    return results
-      .filter((r) => r.status === 'fulfilled' && r.value)
-      .map((r) => r.value)
+    const idMetas = results.filter((r) => r.status === 'fulfilled' && r.value).map((r) => r.value)
+    return await localizeMetasTitlesToPtBr(database, idMetas)
   }
 
-  const results = await Promise.allSettled(
+  const imdbPromise = fetch(`https://v3.sg.media-imdb.com/suggestion/x/${encodeURIComponent(q)}.json`, {
+    headers: { 'User-Agent': ADDON_USER_AGENT, Accept: 'application/json' },
+    signal: AbortSignal.timeout(3500),
+  })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      const items = Array.isArray(data?.d) ? data.d : []
+      return items
+        .filter(
+          (item) =>
+            /^tt\d+$/i.test(String(item?.id || '')) &&
+            /^(movie|feature|tvMovie|tvSeries|tvMiniSeries)$/i.test(String(item?.qid || '')),
+        )
+        .slice(0, 10)
+        .map((item) => {
+          const qid = String(item.qid || '').toLowerCase()
+          const isSeries = qid === 'tvseries' || qid === 'tvminiseries'
+          return {
+            id: String(item.id),
+            type: isSeries ? 'series' : 'movie',
+            name: String(item.l || 'Sem título'),
+            poster: typeof item.i?.imageUrl === 'string' ? item.i.imageUrl : null,
+            background: null,
+            description: typeof item.s === 'string' ? item.s : '',
+            releaseInfo: item.y ? String(item.y) : null,
+            genres: [],
+            addonName: 'IMDb PT-BR',
+          }
+        })
+    })
+    .catch(() => [])
+
+  const enQuery = await translatePtToEn(q)
+  const cinemetaTerms = [...new Set([q, enQuery].map((t) => t.trim()).filter(Boolean))]
+  const cinemetaPromises = cinemetaTerms.flatMap((term) =>
     ['movie', 'series'].map(async (type) => {
-      const url = `https://v3-cinemeta.strem.io/catalog/${type}/top/search=${encodeURIComponent(q)}.json`
+      const url = `https://v3-cinemeta.strem.io/catalog/${type}/top/search=${encodeURIComponent(term)}.json`
       const res = await fetch(url, { signal: AbortSignal.timeout(7000) })
       if (!res.ok) return []
       const data = await res.json().catch(() => ({}))
       const metas = Array.isArray(data?.metas) ? data.metas : []
-      return metas.slice(0, 12).map((meta) => ({
+      return metas.slice(0, 10).map((meta) => ({
         id: String(meta.id || ''),
         type: String(meta.type || type),
         name: String(meta.name || 'Sem título'),
@@ -691,16 +957,26 @@ export async function searchAddonFallback(query) {
         description: typeof meta.description === 'string' ? meta.description : '',
         releaseInfo: meta.releaseInfo ? String(meta.releaseInfo) : null,
         genres: Array.isArray(meta.genres) ? meta.genres.filter((g) => typeof g === 'string') : [],
+        addonName: 'Cinemeta',
       }))
     }),
   )
 
-  const finalMetas = results
-    .filter((r) => r.status === 'fulfilled')
-    .flatMap((r) => r.value)
+  const [imdbHits, ...cinemetaChunks] = await Promise.all([imdbPromise, ...cinemetaPromises])
+  const seen = new Set()
+  const merged = [...imdbHits, ...cinemetaChunks.flat()]
+    .filter((item) => {
+      if (!item.id) return false
+      const key = `${item.type}:${item.id}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
     .slice(0, 24)
-  setCachedAddonResponse(cacheKey, finalMetas)
-  return finalMetas
+
+  const localized = await localizeMetasTitlesToPtBr(database, merged)
+  setCachedAddonResponse(cacheKey, localized)
+  return localized
 }
 
 async function fetchRawFallbackMeta(type, metaId) {

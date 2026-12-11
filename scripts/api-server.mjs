@@ -35,7 +35,7 @@ import {
   queryAddonStreams,
   queryAddonSubtitles,
   searchAddonFallback,
-  setStremioAddonEnabled,
+  updateStremioAddon,
 } from './stremio-addons.mjs'
 import {
   getTorrentStatus,
@@ -48,6 +48,41 @@ import {
 import { cleanTitle } from './scan-media.mjs'
 
 const port = Number(process.env.CINE_API_PORT || 4174)
+const BROWSER_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+
+async function probeRemoteVideoCodec(targetUrl, headerLines) {
+  return await new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      try {
+        proc?.kill('SIGTERM')
+      } catch {
+        // ignore
+      }
+      resolve(null)
+    }, 2200)
+    timer.unref?.()
+    const args = ['-v', 'error']
+    if (headerLines.length > 0) {
+      args.push('-headers', `${headerLines.join('\r\n')}\r\n`)
+    }
+    args.push('-select_streams', 'v:0', '-show_entries', 'stream=codec_name', '-of', 'default=noprint_wrappers=1:nokey=1', '-i', targetUrl)
+    const proc = spawn('ffprobe', args, { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
+    let out = ''
+    proc.stdout.on('data', (c) => {
+      out += c.toString('utf8')
+    })
+    proc.on('error', () => {
+      clearTimeout(timer)
+      resolve(null)
+    })
+    proc.on('close', () => {
+      clearTimeout(timer)
+      const codec = out.trim().toLowerCase()
+      resolve(codec || null)
+    })
+  })
+}
 const host = process.env.CINE_HOST?.trim() || '0.0.0.0'
 const accessPin =
   process.env.CINE_ACCESS_PIN?.trim() === 'off'
@@ -880,7 +915,7 @@ function detectHwEncoder(ffmpegAvailable) {
     const q = requestUrl.searchParams.get('q') || ''
     if (!q.trim()) return send(response, 200, { metas: [] })
     try {
-      const metas = await searchAddonFallback(q)
+      const metas = await searchAddonFallback(q, database)
       return send(response, 200, { metas })
     } catch (error) {
       return send(response, 400, { error: error instanceof Error ? error.message : 'Falha na busca.' })
@@ -1042,6 +1077,9 @@ function detectHwEncoder(ffmpegAvailable) {
         // ignore invalid headers json
       }
     }
+    if (!reqHeaders['User-Agent'] && !reqHeaders['user-agent']) {
+      reqHeaders['User-Agent'] = BROWSER_UA
+    }
     if (request.headers.range) reqHeaders.Range = String(request.headers.range)
     const ac = new AbortController()
     request.on('close', () => ac.abort())
@@ -1106,11 +1144,13 @@ function detectHwEncoder(ffmpegAvailable) {
       return send(response, 400, { error: 'Host ou protocolo inválido para transcode.' })
     }
     const headerLines = []
+    let hasUa = false
     if (headersParam) {
       try {
         const extra = JSON.parse(headersParam)
         for (const [k, v] of Object.entries(extra || {})) {
           if (/^(referer|user-agent|origin|accept)$/i.test(k) && typeof v === 'string') {
+            if (/^user-agent$/i.test(k)) hasUa = true
             headerLines.push(`${k}: ${v.replace(/[\r\n]/g, '')}`)
           }
         }
@@ -1118,9 +1158,20 @@ function detectHwEncoder(ffmpegAvailable) {
         // ignore
       }
     }
-    const ffArgs = ['-hide_banner', '-loglevel', 'error']
+    if (!hasUa) {
+      headerLines.push(`User-Agent: ${BROWSER_UA}`)
+    }
+    const startSec = Number(requestUrl.searchParams.get('start') || 0)
+    const startOffset = Number.isFinite(startSec) && startSec > 1 ? Math.floor(startSec) : 0
+    const remoteCodec = await probeRemoteVideoCodec(parsed.toString(), headerLines)
+    const videoCodecArgs = remoteCodec === 'h264' ? ['-c:v', 'copy'] : ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23']
+    const ffArgs = ['-hide_banner', '-loglevel', 'error', '-nostdin']
     if (headerLines.length > 0) {
       ffArgs.push('-headers', `${headerLines.join('\r\n')}\r\n`)
+    }
+    ffArgs.push('-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5')
+    if (startOffset > 0) {
+      ffArgs.push('-ss', String(startOffset))
     }
     ffArgs.push(
       '-probesize',
@@ -1129,12 +1180,7 @@ function detectHwEncoder(ffmpegAvailable) {
       '1000000',
       '-i',
       parsed.toString(),
-      '-c:v',
-      'libx264',
-      '-preset',
-      'ultrafast',
-      '-crf',
-      '23',
+      ...videoCodecArgs,
       '-c:a',
       'aac',
       '-ac',
@@ -1145,7 +1191,11 @@ function detectHwEncoder(ffmpegAvailable) {
       'mp4',
       'pipe:1',
     )
-    response.writeHead(200, { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store' })
+    response.writeHead(200, {
+      'Content-Type': 'video/mp4',
+      'Cache-Control': 'no-store',
+      'X-Savano-Transcode': '1',
+    })
     const ff = spawn('ffmpeg', ffArgs, { windowsHide: true })
     ff.stdout.pipe(response)
     request.on('close', () => {
@@ -1546,7 +1596,10 @@ function detectHwEncoder(ffmpegAvailable) {
     } catch {
       return send(response, 400, { error: 'JSON inválido.' })
     }
-    const updated = setStremioAddonEnabled(database, addonId, Boolean(body.enabled))
+    const updated = updateStremioAddon(database, addonId, {
+      enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
+      languageTag: typeof body.languageTag === 'string' ? body.languageTag : undefined,
+    })
     if (!updated) return send(response, 404, { error: 'Addon não encontrado.' })
     return send(response, 200, updated)
   }

@@ -1,4 +1,4 @@
-import { fetchAddonCatalog, listStremioAddons, searchAddonFallback } from './stremio-addons.mjs'
+import { fetchAddonCatalog, listStremioAddons, localizeMetasTitlesToPtBr, searchAddonFallback } from './stremio-addons.mjs'
 
 export const SURPRISE_THEMES = [
   {
@@ -177,7 +177,7 @@ export function buildSurprisePool({
       if (seenKeys.has(key)) continue
 
       const itemGenres = (item.genres || []).map(normalize)
-      const blob = normalize(`${item.name} ${item.description || ''} ${(item.genres || []).join(' ')}`)
+      const blob = normalize(`${item.name} ${item.originalName || ''} ${item.description || ''} ${(item.genres || []).join(' ')}`)
       let matchScore = 0
 
       if (targetGenres.size > 0) {
@@ -244,15 +244,21 @@ export async function fetchSurpriseRecommendations(
     const searchTerms = []
     if (query.trim().length >= 2) searchTerms.push(query.trim())
     for (const theme of activeThemes.slice(0, 2)) {
-      searchTerms.push(theme.keywords[0])
+      searchTerms.push(theme.keywords[1] || theme.keywords[0])
     }
 
-    const addons = listStremioAddons(database).filter((a) => a.enabled)
+    const addons = listStremioAddons(database)
+      .filter((a) => a.enabled && Array.isArray(a.catalogs) && a.catalogs.some((c) => c.type !== 'tv'))
+      .sort((a, b) => {
+        const rank = (x) =>
+          x.id === 'com.fenixflix' ? 0 : x.resolvedLanguage === 'pt-br' ? 1 : x.id === 'pw.ers.netflix-catalog' ? 2 : x.id === 'com.linvo.cinemeta' ? 3 : 4
+        return rank(a) - rank(b)
+      })
     const skip = (Math.abs(seed) % 3) * 20
     const catalogPromises = []
 
-    for (const addon of addons.slice(0, 2)) {
-      const catalogs = Array.isArray(addon.manifest?.catalogs) ? addon.manifest.catalogs : []
+    for (const addon of addons.slice(0, 3)) {
+      const catalogs = (Array.isArray(addon.catalogs) ? addon.catalogs : []).filter((c) => c.type !== 'tv')
       for (const cat of catalogs.slice(0, 2)) {
         if (kind === 'movie' && cat.type !== 'movie') continue
         if (kind === 'series' && cat.type !== 'series') continue
@@ -265,7 +271,7 @@ export async function fetchSurpriseRecommendations(
     }
 
     const searchPromises = searchTerms.slice(0, 3).map((term) =>
-      searchAddonFallback(term)
+      searchAddonFallback(term, database)
         .then((metas) => metas.map((m) => ({ ...m, addonName: m.addonName || 'Cinemeta', _fromSearch: true })))
         .catch(() => []),
     )
@@ -274,6 +280,9 @@ export async function fetchSurpriseRecommendations(
     for (const chunk of chunks) {
       onlineItems.push(...chunk)
     }
+    const localizedOnline = await localizeMetasTitlesToPtBr(database, onlineItems)
+    onlineItems.length = 0
+    onlineItems.push(...localizedOnline)
   }
 
   return buildSurprisePool({
