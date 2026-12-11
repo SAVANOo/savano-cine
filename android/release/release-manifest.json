@@ -2,21 +2,21 @@
     "packageId":  "com.savanocine.app",
     "name":  "Savano Cine",
     "tagline":  "Streaming local e catálogo pessoal",
-    "versionName":  "2.2.0",
-    "versionCode":  20200,
+    "versionName":  "2.3.0",
+    "versionCode":  20300,
     "abi":  "arm64-v8a",
-    "apkFileName":  "savano-cine-v2.2.0-arm64-v8a.apk",
-    "apkUrl":  "https://github.com/SAVANOo/savano-cine/releases/download/v2.2.0/savano-cine-v2.2.0-arm64-v8a.apk",
+    "apkFileName":  "savano-cine-v2.3.0-arm64-v8a.apk",
+    "apkUrl":  "https://github.com/SAVANOo/savano-cine/releases/download/v2.3.0/savano-cine-v2.3.0-arm64-v8a.apk",
     "sizeBytes":  1651527,
-    "sha256":  "9942d5185a744bc49d550c042cd69c14e42d57ea39c965574c34c0f4e5324ce6",
+    "sha256":  "e6d3ae12d7dbbbd3e13b76d9d8c3f22c18051e7b5f89f6ffe7aac4663596affe",
     "iconUrl":  "https://raw.githubusercontent.com/SAVANOo/savano-cine/main/public/icon-512.png",
     "minSdk":  24,
     "targetSdk":  35,
-    "releasedAt":  "2026-12-11T03:57:38Z",
+    "releasedAt":  "2026-12-11T13:08:51Z",
     "changelog":  [
-                      "Release v2.2.0 (arm64-v8a): identidade visual Cabine 35mm Savano com fisica de molas, Ambilight e audio tatil",
-                      "Novo shell imersivo com topbar flutuante, paleta de comandos Ctrl+K, hero Ambilight e cards 3D especulares",
-                      "Player assinatura com timeline elastica, miniplayer magnetico e Me Surpreenda 3D em 4 modos cinematograficos"
+                      "Release v2.3.0 (arm64-v8a): motor de recomendacao MMR + Home unificada Local e Online com badge local",
+                      "Topbar enxuta arquitetural, Arena 1v1 2:3, Calendario integrado nas abas e Torrent P2P otimizado (150 conexoes)",
+                      "Player Pro com capitulos, Force Stereo 2.0, delay de audio, legendas configuraveis, Downloads offline com play direto, EPG e selo Novo Episodio"
                   ],
     "signerSha256":  "c29d29511ed09c98f69c6a7d9fd668a3e42b9768160250242cd9eafafaeaebbb"
 }
