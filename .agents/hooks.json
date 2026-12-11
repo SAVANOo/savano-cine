@@ -3,8 +3,36 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "node ./hooks/session-sync-check.mjs",
+        "command": "node ./.agents/hooks/session-sync-check.mjs",
         "timeout": 8
+      }
+    ]
+  },
+  "savano-pre-tool-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|write_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./.agents/hooks/pre-tool-guard.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "savano-post-edit-lint": {
+    "PostToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./.agents/hooks/post-edit-lint.mjs",
+            "timeout": 8
+          }
+        ]
       }
     ]
   }
