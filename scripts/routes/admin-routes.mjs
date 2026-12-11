@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { getTorrentLimits, setTorrentLimits } from '../torrent-stream.mjs'
+import { clearTorrentCache, getTorrentCacheStats, getTorrentLimits, setTorrentLimits } from '../torrent-stream.mjs'
 
 const RECENT_CONNECTIONS = new Map()
 let activeTunnelChild = null
@@ -275,7 +275,7 @@ export async function handleAdminRoutes({ request, response, requestUrl, root, p
 
   if (requestUrl.pathname === '/api/admin/torrent-settings') {
     if (request.method === 'GET') {
-      send(response, 200, getTorrentLimits())
+      send(response, 200, { ...getTorrentLimits(), cache: getTorrentCacheStats() })
       return true
     }
     if (request.method === 'POST') {
@@ -293,7 +293,19 @@ export async function handleAdminRoutes({ request, response, requestUrl, root, p
         })
       })
       const updated = await setTorrentLimits(body || {})
-      send(response, 200, updated)
+      send(response, 200, { ...updated, cache: getTorrentCacheStats() })
+      return true
+    }
+  }
+
+  if (requestUrl.pathname === '/api/admin/torrent-cache') {
+    if (request.method === 'GET') {
+      send(response, 200, getTorrentCacheStats())
+      return true
+    }
+    if (request.method === 'DELETE') {
+      const result = clearTorrentCache()
+      send(response, 200, { ok: true, ...result, cache: getTorrentCacheStats() })
       return true
     }
   }

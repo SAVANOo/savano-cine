@@ -1,13 +1,15 @@
 import { spawn } from 'node:child_process'
-import { mkdirSync, rmSync } from 'node:fs'
-import os from 'node:os'
+import { randomBytes } from 'node:crypto'
+import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import http from 'node:http'
 import path from 'node:path'
 
 const INFO_HASH_RE = /^(?:[a-f0-9]{40}|[a-z2-7]{32})$/i
 const VIDEO_EXT_RE = /\.(mp4|m4v|webm|mkv|avi|mov)$/i
 const TRANSCODE_EXT_RE = /\.(mkv|avi|mov|flv|wmv)$/i
-const TORRENT_TMP_ROOT = path.join(os.tmpdir(), 'savano-cine-torrents')
-const IDLE_CLEANUP_MS = 10 * 60 * 1000
+const TORRENT_CACHE_ROOT = path.resolve(process.cwd(), 'data', 'torrent-cache')
+const CACHE_INDEX_PATH = path.join(TORRENT_CACHE_ROOT, 'cache-index.json')
+const IDLE_CLEANUP_MS = 30 * 60 * 1000
 
 const DEFAULT_TRACKERS = [
   'udp://tracker.opentrackr.org:1337/announce',
@@ -32,13 +34,166 @@ const DEFAULT_TRACKERS = [
 
 let clientPromise = null
 const activeTorrents = new Map()
-let torrentLimits = { maxConns: 55, downloadLimitKbps: 0, uploadLimitKbps: 0 }
+let torrentLimits = { maxConns: 100, downloadLimitKbps: 0, uploadLimitKbps: 0, cacheMaxGb: 15 }
+
+let internalRawServerPromise = null
+const internalRawToken = randomBytes(16).toString('hex')
+let internalRawPort = 0
+
+function ensureCacheRoot() {
+  mkdirSync(TORRENT_CACHE_ROOT, { recursive: true })
+}
+
+function readCacheIndex() {
+  try {
+    if (!existsSync(CACHE_INDEX_PATH)) return {}
+    const parsed = JSON.parse(readFileSync(CACHE_INDEX_PATH, 'utf8'))
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeCacheIndex(index) {
+  try {
+    ensureCacheRoot()
+    writeFileSync(CACHE_INDEX_PATH, JSON.stringify(index, null, 2), 'utf8')
+  } catch {
+    // ignore index write errors
+  }
+}
+
+function touchCacheIndexEntry(key, patch = {}) {
+  const index = readCacheIndex()
+  const prev = index[key] && typeof index[key] === 'object' ? index[key] : {}
+  index[key] = {
+    name: prev.name || key,
+    totalBytes: prev.totalBytes || 0,
+    completed: Boolean(prev.completed),
+    ...patch,
+    lastAccessMs: Date.now(),
+  }
+  writeCacheIndex(index)
+}
+
+function getDirectorySizeBytes(dirPath) {
+  let total = 0
+  try {
+    const entries = readdirSync(dirPath, { withFileTypes: true })
+    for (const entry of entries) {
+      const fullPath = path.join(dirPath, entry.name)
+      try {
+        if (entry.isDirectory()) {
+          total += getDirectorySizeBytes(fullPath)
+        } else if (entry.isFile()) {
+          total += statSync(fullPath).size
+        }
+      } catch {
+        // ignore transient file error
+      }
+    }
+  } catch {
+    // ignore missing dir
+  }
+  return total
+}
+
+export function getTorrentCacheStats() {
+  ensureCacheRoot()
+  const index = readCacheIndex()
+  const items = []
+  let usedBytes = 0
+  try {
+    const entries = readdirSync(TORRENT_CACHE_ROOT, { withFileTypes: true })
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue
+      const key = entry.name.toLowerCase()
+      const dirPath = path.join(TORRENT_CACHE_ROOT, entry.name)
+      const sizeBytes = getDirectorySizeBytes(dirPath)
+      usedBytes += sizeBytes
+      let mtimeMs = 0
+      try {
+        mtimeMs = statSync(dirPath).mtimeMs
+      } catch {
+        mtimeMs = Date.now()
+      }
+      const meta = index[key] || {}
+      items.push({
+        infoHash: key,
+        name: meta.name || key,
+        sizeBytes,
+        totalBytes: Number(meta.totalBytes || 0),
+        completed: Boolean(meta.completed),
+        active: activeTorrents.has(key),
+        lastAccessMs: Number(meta.lastAccessMs || mtimeMs || 0),
+      })
+    }
+  } catch {
+    // ignore read dir error
+  }
+  items.sort((a, b) => b.lastAccessMs - a.lastAccessMs)
+  return {
+    cacheDir: TORRENT_CACHE_ROOT,
+    cacheMaxGb: torrentLimits.cacheMaxGb,
+    usedBytes,
+    itemCount: items.length,
+    items,
+  }
+}
+
+export function evictTorrentCacheIfNeeded(preserveKey = '') {
+  const maxBytes = Math.max(1, torrentLimits.cacheMaxGb) * 1024 * 1024 * 1024
+  const stats = getTorrentCacheStats()
+  if (stats.usedBytes <= maxBytes) return { evicted: 0, usedBytes: stats.usedBytes }
+
+  let currentBytes = stats.usedBytes
+  let evicted = 0
+  const index = readCacheIndex()
+  // Oldest first
+  const candidates = [...stats.items].sort((a, b) => a.lastAccessMs - b.lastAccessMs)
+  for (const item of candidates) {
+    if (currentBytes <= maxBytes) break
+    if (item.active || item.infoHash === preserveKey) continue
+    const dirPath = path.join(TORRENT_CACHE_ROOT, item.infoHash)
+    try {
+      rmSync(dirPath, { recursive: true, force: true })
+      delete index[item.infoHash]
+      currentBytes = Math.max(0, currentBytes - item.sizeBytes)
+      evicted += 1
+    } catch {
+      // ignore removal error
+    }
+  }
+  if (evicted > 0) writeCacheIndex(index)
+  return { evicted, usedBytes: currentBytes }
+}
+
+export function clearTorrentCache() {
+  const stats = getTorrentCacheStats()
+  const index = readCacheIndex()
+  let clearedCount = 0
+  let freedBytes = 0
+  for (const item of stats.items) {
+    if (item.active) continue
+    const dirPath = path.join(TORRENT_CACHE_ROOT, item.infoHash)
+    try {
+      rmSync(dirPath, { recursive: true, force: true })
+      delete index[item.infoHash]
+      clearedCount += 1
+      freedBytes += item.sizeBytes
+    } catch {
+      // ignore removal error
+    }
+  }
+  writeCacheIndex(index)
+  return { clearedCount, freedBytes }
+}
 
 export function getTorrentLimits() {
   return { ...torrentLimits }
 }
 
-export async function setTorrentLimits({ maxConns, downloadLimitKbps, uploadLimitKbps }) {
+export async function setTorrentLimits({ maxConns, downloadLimitKbps, uploadLimitKbps, cacheMaxGb }) {
   if (Number.isFinite(Number(maxConns)) && Number(maxConns) >= 5) {
     torrentLimits.maxConns = Math.min(200, Math.floor(Number(maxConns)))
   }
@@ -47,6 +202,9 @@ export async function setTorrentLimits({ maxConns, downloadLimitKbps, uploadLimi
   }
   if (Number.isFinite(Number(uploadLimitKbps)) && Number(uploadLimitKbps) >= 0) {
     torrentLimits.uploadLimitKbps = Math.floor(Number(uploadLimitKbps))
+  }
+  if (Number.isFinite(Number(cacheMaxGb)) && Number(cacheMaxGb) >= 1) {
+    torrentLimits.cacheMaxGb = Math.min(100, Math.floor(Number(cacheMaxGb)))
   }
   if (clientPromise) {
     try {
@@ -61,6 +219,7 @@ export async function setTorrentLimits({ maxConns, downloadLimitKbps, uploadLimi
       // ignore if client not ready
     }
   }
+  evictTorrentCacheIfNeeded()
   return getTorrentLimits()
 }
 
@@ -98,8 +257,8 @@ async function getClient() {
   }
   if (!clientPromise) {
     clientPromise = import('webtorrent').then(({ default: WebTorrent }) => {
-      mkdirSync(TORRENT_TMP_ROOT, { recursive: true })
-      const client = new WebTorrent()
+      ensureCacheRoot()
+      const client = new WebTorrent({ maxConns: torrentLimits.maxConns })
       client.on('error', () => {
         // prevent unhandled client error crashes
       })
@@ -109,12 +268,137 @@ async function getClient() {
   return clientPromise
 }
 
+function getMimeType(filename) {
+  const ext = path.extname(filename).toLowerCase()
+  if (ext === '.webm') return 'video/webm'
+  if (ext === '.mkv') return 'video/x-matroska'
+  return 'video/mp4'
+}
+
+function resolveDiskFilePath(entry, file) {
+  if (!entry?.downloadPath || !file?.path) return null
+  const candidate = path.resolve(entry.downloadPath, file.path)
+  if (!candidate.startsWith(entry.downloadPath)) return null
+  return candidate
+}
+
+function isFileFullyCached(entry, file) {
+  if (!file || !file.length) return false
+  if ((file.downloaded || 0) < file.length) return false
+  const diskPath = resolveDiskFilePath(entry, file)
+  if (!diskPath) return false
+  try {
+    return existsSync(diskPath) && statSync(diskPath).size >= file.length
+  } catch {
+    return false
+  }
+}
+
+async function ensureInternalRawServer() {
+  if (internalRawServerPromise) return internalRawServerPromise
+  internalRawServerPromise = new Promise((resolve, reject) => {
+    const server = http.createServer(async (req, res) => {
+      try {
+        const reqUrl = new URL(req.url || '/', 'http://127.0.0.1')
+        const parts = reqUrl.pathname.split('/').filter(Boolean)
+        if (parts.length !== 3 || parts[0] !== internalRawToken) {
+          res.writeHead(404)
+          res.end()
+          return
+        }
+        const key = parts[1].toLowerCase()
+        const fileIdx = Number(parts[2])
+        const entry = activeTorrents.get(key)
+        if (!entry?.torrent || !Number.isInteger(fileIdx)) {
+          res.writeHead(404)
+          res.end()
+          return
+        }
+        const file = entry.torrent.files?.[fileIdx]
+        if (!file) {
+          res.writeHead(404)
+          res.end()
+          return
+        }
+
+        touchTorrent(key)
+        const total = file.length
+        const mime = getMimeType(file.name)
+        const range = req.headers.range
+        let start = 0
+        let end = Math.max(0, total - 1)
+        let statusCode = 200
+
+        if (range) {
+          const match = /^bytes=(\d+)-(\d*)$/.exec(String(range))
+          if (!match) {
+            res.writeHead(416, { 'Content-Range': `bytes */${total}` })
+            res.end()
+            return
+          }
+          start = Number(match[1])
+          end = match[2] ? Math.min(Number(match[2]), total - 1) : total - 1
+          if (start >= total || start > end) {
+            res.writeHead(416, { 'Content-Range': `bytes */${total}` })
+            res.end()
+            return
+          }
+          statusCode = 206
+        }
+
+        const headers = {
+          'Accept-Ranges': 'bytes',
+          'Content-Length': end - start + 1,
+          'Content-Type': mime,
+        }
+        if (statusCode === 206) {
+          headers['Content-Range'] = `bytes ${start}-${end}/${total}`
+        }
+
+        res.writeHead(statusCode, headers)
+        if (req.method === 'HEAD') {
+          res.end()
+          return
+        }
+
+        const diskPath = isFileFullyCached(entry, file) ? resolveDiskFilePath(entry, file) : null
+        let stream
+        if (diskPath) {
+          stream = createReadStream(diskPath, { start, end })
+        } else {
+          if (start > 0) {
+            prioritizeSequentialWindow(entry.torrent, file, start)
+          }
+          stream = file.createReadStream({ start, end })
+        }
+        stream.on('error', () => {
+          if (!res.writableEnded) res.destroy()
+        })
+        res.on('error', () => stream.destroy())
+        req.on('close', () => stream.destroy())
+        stream.pipe(res)
+      } catch {
+        if (!res.headersSent) res.writeHead(500)
+        res.end()
+      }
+    })
+    server.on('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address()
+      internalRawPort = typeof addr === 'object' && addr ? addr.port : 0
+      server.unref?.()
+      resolve(internalRawPort)
+    })
+  })
+  return internalRawServerPromise
+}
+
 function touchTorrent(key) {
   const entry = activeTorrents.get(key)
   if (!entry) return
   if (entry.idleTimer) clearTimeout(entry.idleTimer)
   entry.idleTimer = setTimeout(() => {
-    void stopTorrentStream(key)
+    void stopTorrentStream(key, { deleteFiles: false })
   }, IDLE_CLEANUP_MS)
   entry.idleTimer.unref?.()
 }
@@ -127,11 +411,13 @@ async function ensureTorrent(infoHash) {
   const existing = activeTorrents.get(key)
   if (existing) {
     touchTorrent(key)
+    touchCacheIndexEntry(key)
     return existing.readyPromise
   }
 
+  evictTorrentCacheIfNeeded(key)
   const client = await getClient()
-  const downloadPath = path.join(TORRENT_TMP_ROOT, key)
+  const downloadPath = path.join(TORRENT_CACHE_ROOT, key)
   mkdirSync(downloadPath, { recursive: true })
 
   const magnet = `magnet:?xt=urn:btih:${key}&${DEFAULT_TRACKERS.map((tr) => `tr=${encodeURIComponent(tr)}`).join('&')}`
@@ -141,6 +427,8 @@ async function ensureTorrent(infoHash) {
     downloadPath,
     idleTimer: null,
     readyPromise: null,
+    selectedFileName: null,
+    probedInfo: null,
   }
 
   entry.readyPromise = new Promise((resolve, reject) => {
@@ -150,6 +438,19 @@ async function ensureTorrent(infoHash) {
 
     const torrent = client.add(magnet, { path: downloadPath }, (readyTorrent) => {
       clearTimeout(timeout)
+      touchCacheIndexEntry(key, {
+        name: readyTorrent.name || key,
+        totalBytes: readyTorrent.length || 0,
+        completed: Boolean(readyTorrent.done),
+      })
+      readyTorrent.on('done', () => {
+        touchCacheIndexEntry(key, {
+          name: readyTorrent.name || key,
+          totalBytes: readyTorrent.length || 0,
+          completed: true,
+        })
+        evictTorrentCacheIfNeeded(key)
+      })
       resolve(readyTorrent)
     })
     entry.torrent = torrent
@@ -161,24 +462,26 @@ async function ensureTorrent(infoHash) {
 
   activeTorrents.set(key, entry)
   touchTorrent(key)
+  touchCacheIndexEntry(key)
 
   try {
     return await entry.readyPromise
   } catch (err) {
-    await stopTorrentStream(key)
+    await stopTorrentStream(key, { deleteFiles: true })
     throw err
   }
 }
 
 function pickTorrentFile(torrent, fileIdx) {
   const files = torrent.files || []
-  if (files.length === 0) return null
+  if (files.length === 0) return { file: null, index: -1 }
   if (Number.isInteger(fileIdx) && fileIdx >= 0 && fileIdx < files.length) {
-    return files[fileIdx]
+    return { file: files[fileIdx], index: fileIdx }
   }
   const videoFiles = files.filter((file) => VIDEO_EXT_RE.test(file.name))
   const pool = videoFiles.length > 0 ? videoFiles : files
-  return [...pool].sort((a, b) => b.length - a.length)[0]
+  const chosen = [...pool].sort((a, b) => b.length - a.length)[0]
+  return { file: chosen, index: files.indexOf(chosen) }
 }
 
 /** Prioritizes pieces sequentially from byteOffset forward so playback buffers ahead and caches the full movie. */
@@ -227,65 +530,79 @@ function selectExclusiveTorrentFile(torrent, file) {
       torrent.deselect(0, torrent.pieces.length - 1, false)
     }
     prioritizeSequentialWindow(torrent, file, 0)
-    // For MP4 files, prioritize the tail (~1MB) too so the moov atom loads without stalling seeks
-    if (/\.mp4$/i.test(file.name) && file.length > 4 * 1024 * 1024) {
-      const tailStream = file.createReadStream({ start: file.length - 1024 * 1024, end: file.length - 1 })
+    // Prioritize the tail (~2MB) for MP4 (moov atom) and MKV (Cues index) so seeking works immediately
+    if (/\.(mp4|m4v|mkv)$/i.test(file.name) && file.length > 4 * 1024 * 1024) {
+      const tailBytes = Math.min(2 * 1024 * 1024, Math.floor(file.length * 0.1))
+      const tailStream = file.createReadStream({ start: file.length - tailBytes, end: file.length - 1 })
       tailStream.on('data', () => undefined)
       tailStream.on('error', () => undefined)
-      setTimeout(() => tailStream.destroy(), 4000).unref?.()
+      setTimeout(() => tailStream.destroy(), 6000).unref?.()
     }
   } catch {
     file.select()
   }
 }
 
+async function resolveSeekableInput(torrent, entry, file, fileIndex) {
+  const diskPath = isFileFullyCached(entry, file) ? resolveDiskFilePath(entry, file) : null
+  if (diskPath) {
+    return { input: diskPath, isLocalFile: true }
+  }
+  const port = await ensureInternalRawServer()
+  const key = torrent.infoHash.toLowerCase()
+  const resolvedIdx = fileIndex >= 0 ? fileIndex : Math.max(0, (torrent.files || []).indexOf(file))
+  return {
+    input: `http://127.0.0.1:${port}/${internalRawToken}/${key}/${resolvedIdx}`,
+    isLocalFile: false,
+  }
+}
+
 export async function prepareTorrentStream(infoHash, fileIdx = null) {
   const torrent = await ensureTorrent(infoHash)
-  const file = pickTorrentFile(torrent, fileIdx)
-  if (!file) return { ok: false, peers: torrent.numPeers || 0, downloaded: 0 }
+  const { file } = pickTorrentFile(torrent, fileIdx)
+  if (!file) return { ok: false, peers: torrent.numPeers || 0, numPeers: torrent.numPeers || 0, downloaded: 0 }
   selectExclusiveTorrentFile(torrent, file)
   touchTorrent(infoHash.trim().toLowerCase())
+  const peers = torrent.numPeers || 0
   return {
     ok: true,
     name: file.name,
     length: file.length,
-    peers: torrent.numPeers || 0,
+    peers,
+    numPeers: peers,
     downloaded: file.downloaded || 0,
     downloadSpeed: torrent.downloadSpeed || 0,
   }
 }
 
-function getMimeType(filename) {
-  const ext = path.extname(filename).toLowerCase()
-  if (ext === '.webm') return 'video/webm'
-  return 'video/mp4'
-}
-
-/** Probes the first 2MB of a torrent video file to return duration, audio tracks and preferred audio map. */
-async function probeTorrentFileMetadata(file) {
+/** Probes a seekable torrent input via ffprobe to return full duration, audio tracks and preferred audio map. */
+async function probeTorrentFileMetadata(torrent, entry, file, fileIndex) {
+  if (entry?.probedInfo && (entry.probedInfo.duration > 2 || entry.probedInfo.audio.length > 0)) {
+    return entry.probedInfo
+  }
+  const { input } = await resolveSeekableInput(torrent, entry, file, fileIndex)
   return await new Promise((resolve) => {
     const fallback = { duration: 0, audio: [], preferredAudioMap: '0:a:0?' }
     let settled = false
     const finish = (value) => {
       if (settled) return
       settled = true
+      if (entry && (value.duration > 2 || value.audio.length > 0)) {
+        entry.probedInfo = value
+      }
       resolve(value)
     }
 
     const timer = setTimeout(() => {
       try {
-        probeStream?.destroy()
         ffprobeProc?.kill('SIGTERM')
       } catch {
         // ignore
       }
       finish(fallback)
-    }, 2000)
+    }, 5000)
     timer.unref?.()
 
-    const maxBytes = Math.min(Math.max(file.length - 1, 0), 2 * 1024 * 1024)
-    const probeStream = file.createReadStream({ start: 0, end: maxBytes })
-    probeStream.on('error', () => undefined)
     const ffprobeProc = spawn(
       'ffprobe',
       [
@@ -296,9 +613,9 @@ async function probeTorrentFileMetadata(file) {
         '-of',
         'json',
         '-i',
-        'pipe:0',
+        input,
       ],
-      { windowsHide: true },
+      { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] },
     )
 
     let stdout = ''
@@ -307,12 +624,10 @@ async function probeTorrentFileMetadata(file) {
     })
     ffprobeProc.on('error', () => {
       clearTimeout(timer)
-      probeStream.destroy()
       finish(fallback)
     })
     ffprobeProc.on('close', () => {
       clearTimeout(timer)
-      probeStream.destroy()
       try {
         const parsed = JSON.parse(stdout)
         const dur = Number(parsed?.format?.duration)
@@ -342,20 +657,24 @@ async function probeTorrentFileMetadata(file) {
         finish(fallback)
       }
     })
-    probeStream.on('error', () => {
-      clearTimeout(timer)
-      finish(fallback)
-    })
-    probeStream.pipe(ffprobeProc.stdin)
   })
 }
 
 export async function probeTorrentInfo(infoHash, fileIdx = null) {
   const torrent = await ensureTorrent(infoHash)
-  const file = pickTorrentFile(torrent, fileIdx)
+  const { file, index } = pickTorrentFile(torrent, fileIdx)
   if (!file) return null
-  const info = await probeTorrentFileMetadata(file)
-  return { duration: info.duration, audio: info.audio, subtitles: [] }
+  selectExclusiveTorrentFile(torrent, file)
+  const key = infoHash.trim().toLowerCase()
+  const entry = activeTorrents.get(key)
+  const info = await probeTorrentFileMetadata(torrent, entry, file, index)
+  return {
+    duration: info.duration,
+    audio: info.audio,
+    subtitles: [],
+    fileName: file.name,
+    needsTranscode: TRANSCODE_EXT_RE.test(file.name),
+  }
 }
 
 export async function getTorrentStatus(infoHash) {
@@ -363,20 +682,35 @@ export async function getTorrentStatus(infoHash) {
   if (!isValidInfoHash(key)) return null
   const entry = activeTorrents.get(key)
   if (!entry?.torrent) {
-    return { infoHash: key, active: false, peers: 0, progress: 0, downloadSpeed: 0 }
+    return {
+      infoHash: key,
+      active: false,
+      peers: 0,
+      numPeers: 0,
+      progress: 0,
+      downloadSpeed: 0,
+      downloadedBytes: 0,
+      totalBytes: 0,
+      cachedOnDisk: false,
+    }
   }
   const t = entry.torrent
+  const peers = t.numPeers || 0
   return {
     infoHash: key,
     active: true,
     name: t.name || key,
-    peers: t.numPeers || 0,
+    peers,
+    numPeers: peers,
     progress: Number((t.progress || 0).toFixed(4)),
     downloadSpeed: t.downloadSpeed || 0,
+    downloadedBytes: t.downloaded || 0,
+    totalBytes: t.length || 0,
+    cachedOnDisk: Boolean(t.done),
   }
 }
 
-export async function stopTorrentStream(infoHash) {
+export async function stopTorrentStream(infoHash, { deleteFiles = false } = {}) {
   const key = String(infoHash || '').trim().toLowerCase()
   const entry = activeTorrents.get(key)
   if (!entry) return false
@@ -384,15 +718,17 @@ export async function stopTorrentStream(infoHash) {
   activeTorrents.delete(key)
   try {
     if (entry.torrent && !entry.torrent.destroyed) {
-      await new Promise((resolve) => entry.torrent.destroy({ destroyStore: true }, resolve))
+      await new Promise((resolve) => entry.torrent.destroy({ destroyStore: deleteFiles }, resolve))
     }
   } catch {
     // ignore cleanup errors
   }
-  try {
-    rmSync(entry.downloadPath, { recursive: true, force: true })
-  } catch {
-    // ignore temp removal errors
+  if (deleteFiles) {
+    try {
+      rmSync(entry.downloadPath, { recursive: true, force: true })
+    } catch {
+      // ignore temp removal errors
+    }
   }
   return true
 }
@@ -403,32 +739,44 @@ export async function serveTorrentStream(
   { infoHash, fileIdx = null, raw = false, audioStream = null, startSec = 0 },
 ) {
   const torrent = await ensureTorrent(infoHash)
-  const file = pickTorrentFile(torrent, fileIdx)
+  const { file, index } = pickTorrentFile(torrent, fileIdx)
   if (!file) {
     response.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' })
     response.end(JSON.stringify({ error: 'Nenhum arquivo de vídeo encontrado no torrent.' }))
     return
   }
 
+  const key = infoHash.trim().toLowerCase()
+  const entry = activeTorrents.get(key)
   selectExclusiveTorrentFile(torrent, file)
-  touchTorrent(infoHash.trim().toLowerCase())
+  touchTorrent(key)
+  touchCacheIndexEntry(key, { name: torrent.name || file.name, totalBytes: file.length })
 
   const needsTranscode = !raw && (TRANSCODE_EXT_RE.test(file.name) || audioStream !== null || Number(startSec) > 1)
   if (needsTranscode) {
+    const probed = await probeTorrentFileMetadata(torrent, entry, file, index)
     const requestedAudio =
       audioStream !== null && /^\d{1,2}$/.test(String(audioStream))
         ? `0:${Number(audioStream)}`
-        : (await probeTorrentFileMetadata(file)).preferredAudioMap
+        : probed.preferredAudioMap
     const startOffset = Number.isFinite(Number(startSec)) && Number(startSec) > 1 ? Math.floor(Number(startSec)) : 0
-    response.writeHead(200, {
+    const { input } = await resolveSeekableInput(torrent, entry, file, index)
+
+    const outHeaders = {
       'Content-Type': 'video/mp4',
       'Cache-Control': 'no-store',
-    })
-    const input = file.createReadStream()
-    const ffArgs = [
-      '-hide_banner',
-      '-loglevel',
-      'error',
+      'X-Savano-Transcode': '1',
+    }
+    if (probed.duration > 2) {
+      outHeaders['X-Savano-Duration'] = String(Math.round(probed.duration))
+    }
+    response.writeHead(200, outHeaders)
+
+    const ffArgs = ['-hide_banner', '-loglevel', 'error', '-nostdin']
+    if (startOffset > 0) {
+      ffArgs.push('-ss', String(startOffset))
+    }
+    ffArgs.push(
       '-probesize',
       '500000',
       '-analyzeduration',
@@ -436,12 +784,7 @@ export async function serveTorrentStream(
       '-fflags',
       '+genpts',
       '-i',
-      'pipe:0',
-    ]
-    if (startOffset > 0) {
-      ffArgs.push('-ss', String(startOffset))
-    }
-    ffArgs.push(
+      input,
       '-map',
       '0:v:0',
       '-map',
@@ -458,17 +801,14 @@ export async function serveTorrentStream(
       'mp4',
       'pipe:1',
     )
-    const ff = spawn('ffmpeg', ffArgs, { windowsHide: true })
-    input.on('error', () => undefined)
-    ff.stdin.on('error', () => undefined)
+    const ff = spawn('ffmpeg', ffArgs, { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
     ff.stdout.on('error', () => undefined)
-    input.pipe(ff.stdin)
     ff.stdout.pipe(response)
     const cleanup = () => {
-      input.destroy()
       if (!ff.killed) ff.kill('SIGTERM')
     }
     request.on('close', cleanup)
+    response.on('close', cleanup)
     ff.on('error', () => {
       cleanup()
       if (!response.headersSent) {
@@ -482,6 +822,7 @@ export async function serveTorrentStream(
   const total = file.length
   const range = request.headers.range
   const mime = getMimeType(file.name)
+  const diskPath = isFileFullyCached(entry, file) ? resolveDiskFilePath(entry, file) : null
 
   if (range) {
     const match = /^bytes=(\d+)-(\d*)$/.exec(String(range))
@@ -497,7 +838,7 @@ export async function serveTorrentStream(
       response.end()
       return
     }
-    if (start > 0) {
+    if (!diskPath && start > 0) {
       prioritizeSequentialWindow(torrent, file, start)
     }
     response.writeHead(206, {
@@ -506,7 +847,7 @@ export async function serveTorrentStream(
       'Content-Length': end - start + 1,
       'Content-Type': mime,
     })
-    const stream = file.createReadStream({ start, end })
+    const stream = diskPath ? createReadStream(diskPath, { start, end }) : file.createReadStream({ start, end })
     stream.on('error', () => undefined)
     stream.pipe(response)
     request.on('close', () => stream.destroy())
@@ -518,7 +859,7 @@ export async function serveTorrentStream(
     'Content-Length': total,
     'Content-Type': mime,
   })
-  const stream = file.createReadStream()
+  const stream = diskPath ? createReadStream(diskPath) : file.createReadStream()
   stream.on('error', () => undefined)
   stream.pipe(response)
   request.on('close', () => stream.destroy())
