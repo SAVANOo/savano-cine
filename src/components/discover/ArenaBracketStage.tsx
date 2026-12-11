@@ -24,6 +24,7 @@ export function ArenaBracketStage({
   const [winners, setWinners] = useState<SurpriseCandidate[]>([])
   const [champion, setChampion] = useState<SurpriseCandidate | null>(null)
   const [hoveredSide, setHoveredSide] = useState<'left' | 'right' | null>(null)
+  const [brokenPosters, setBrokenPosters] = useState<Set<string>>(() => new Set())
 
   const left = round[0] ?? null
   const right = round[1] ?? null
@@ -75,10 +76,11 @@ export function ArenaBracketStage({
             className="pointer-events-none absolute top-0 left-1/2 h-56 w-80 -translate-x-1/2 rounded-full bg-[var(--sc-accent)]/20 blur-3xl"
           />
           <Trophy className="relative z-10 h-10 w-10 text-[var(--sc-accent)]" />
-          {champion.poster && (
+          {champion.poster && !brokenPosters.has(champion.poster) && (
             <img
               src={champion.poster}
               alt={champion.title}
+              onError={() => setBrokenPosters((prev) => new Set(prev).add(champion.poster!))}
               className="relative z-10 aspect-[2/3] w-36 rounded-[var(--sc-radius-md)] border-2 border-[var(--sc-accent)] object-cover shadow-2xl"
             />
           )}
@@ -103,7 +105,7 @@ export function ArenaBracketStage({
           </div>
         </motion.div>
       ) : left && right ? (
-        <div className="flex flex-col gap-5">
+        <div className="mx-auto flex max-w-4xl flex-col gap-5">
           {/* Live Bracket Progress Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="m-0 flex items-center gap-2 text-base font-bold text-[var(--sc-text-primary)]">
@@ -119,10 +121,10 @@ export function ArenaBracketStage({
                 return (
                   <span
                     key={step}
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                    className={`rounded-[var(--sc-radius-sm)] border px-2.5 py-0.5 text-[11px] font-bold transition ${
                       active
-                        ? 'bg-[var(--sc-accent)] text-[var(--sc-accent-ink)]'
-                        : 'bg-[var(--sc-bg-surface)] text-[var(--sc-text-muted)]'
+                        ? 'border-[var(--sc-accent)] bg-[var(--sc-accent)] text-[var(--sc-accent-ink)]'
+                        : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-muted)]'
                     }`}
                   >
                     {step}
@@ -147,39 +149,59 @@ export function ArenaBracketStage({
               ].map(({ side, fighter }) => {
                 const isHovered = hoveredSide === side
                 const isOtherHovered = hoveredSide !== null && hoveredSide !== side
+                const showPoster = Boolean(fighter.poster && !brokenPosters.has(fighter.poster))
                 return (
                   <motion.button
                     key={fighter.key}
                     type="button"
                     onMouseEnter={() => setHoveredSide(side)}
                     onMouseLeave={() => setHoveredSide(null)}
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.97 }}
+                    whileHover={{ y: -2 }}
+                    whileTap={{ scale: 0.98 }}
                     animate={{
                       opacity: isOtherHovered ? 0.72 : 1,
-                      scale: isOtherHovered ? 0.97 : isHovered ? 1.015 : 1,
                     }}
                     transition={SPRING_TACTILE}
                     onClick={() => pickWinner(fighter)}
-                    className="group flex flex-col overflow-hidden rounded-[var(--sc-radius-lg)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] p-3 text-left transition-colors hover:border-[var(--sc-accent)] cursor-pointer"
+                    className={`group flex items-stretch gap-4 overflow-hidden rounded-[var(--sc-radius-lg)] border bg-[var(--sc-bg-surface)] p-3.5 text-left transition-colors cursor-pointer ${
+                      isHovered ? 'border-[var(--sc-accent)]' : 'border-[var(--sc-border-subtle)] hover:border-[var(--sc-accent)]'
+                    }`}
                   >
-                    <div className="aspect-[16/10] w-full overflow-hidden rounded-[var(--sc-radius-sm)] bg-[var(--sc-bg-canvas)]">
-                      {fighter.poster ? (
+                    <div className="aspect-[2/3] w-28 shrink-0 overflow-hidden rounded-[var(--sc-radius-sm)] bg-[var(--sc-bg-canvas)] sm:w-32">
+                      {showPoster ? (
                         <img
-                          src={fighter.poster}
+                          src={fighter.poster!}
                           alt={fighter.title}
+                          onError={() => setBrokenPosters((prev) => new Set(prev).add(fighter.poster!))}
                           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                         />
                       ) : (
-                        <div className="flex h-full items-center justify-center p-3 text-sm font-bold text-[var(--sc-text-secondary)]">
+                        <div className="flex h-full items-center justify-center bg-gradient-to-br from-[#1b1f2a] to-[#090a0d] p-2.5 text-center text-xs font-bold text-white/85">
                           {fighter.title}
                         </div>
                       )}
                     </div>
-                    <h3 className="mt-3 mb-0 truncate text-base font-bold text-[var(--sc-text-primary)]">{fighter.title}</h3>
-                    <p className="sc-tabular mt-0.5 mb-0 text-xs text-[var(--sc-text-secondary)]">
-                      {fighter.addonName} {fighter.year ? `· ${fighter.year}` : ''}
-                    </p>
+                    <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
+                      <div>
+                        <span className="inline-block rounded-[var(--sc-radius-sm)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--sc-text-muted)]">
+                          {fighter.kind === 'movie' ? 'Filme' : 'Série'}
+                        </span>
+                        <h3 className="mt-2 mb-0 line-clamp-2 text-base font-bold leading-snug text-[var(--sc-text-primary)]">
+                          {fighter.title}
+                        </h3>
+                        <p className="sc-tabular mt-1 mb-0 text-xs text-[var(--sc-text-secondary)]">
+                          {fighter.addonName} {fighter.year ? `· ${fighter.year}` : ''}
+                        </p>
+                        {fighter.overview && (
+                          <p className="mt-2 mb-0 line-clamp-3 text-xs leading-relaxed text-[var(--sc-text-muted)]">
+                            {fighter.overview}
+                          </p>
+                        )}
+                      </div>
+                      <span className="mt-3 text-xs font-bold text-[var(--sc-accent)] opacity-85 group-hover:opacity-100">
+                        Escolher este →
+                      </span>
+                    </div>
                   </motion.button>
                 )
               })}

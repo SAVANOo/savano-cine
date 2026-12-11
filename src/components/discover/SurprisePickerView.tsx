@@ -360,11 +360,12 @@ export function SurprisePickerView({
           <div className="relative min-w-[240px] flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--sc-text-muted)]" />
             <input
-              type="search"
+              type="text"
+              inputMode="search"
               value={promptText}
               onChange={(e) => setPromptText(e.target.value)}
               placeholder="Busque por tema, clima ou título (ex.: Natal, viagem no tempo, assalto, zumbi)..."
-              className="h-11 w-full rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/90 pr-9 pl-10 text-sm text-[var(--sc-text-primary)] placeholder:text-[var(--sc-text-muted)] focus:border-[var(--sc-accent)] focus:outline-none"
+              className="h-11 w-full rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/90 pr-9 pl-10 text-sm text-[var(--sc-text-primary)] placeholder:text-[var(--sc-text-muted)] focus:border-[var(--sc-accent)] focus:outline-none"
             />
             {promptText && (
               <button
@@ -383,7 +384,7 @@ export function SurprisePickerView({
               type="button"
               aria-expanded={filtersOpen}
               onClick={() => setFiltersOpen((v) => !v)}
-              className={`inline-flex h-11 items-center gap-2 rounded-full border px-4 text-xs font-semibold transition cursor-pointer ${
+              className={`inline-flex h-11 items-center gap-2 rounded-[var(--sc-radius-md)] border px-4 text-xs font-semibold transition cursor-pointer ${
                 filtersOpen || activeFilterCount > 0
                   ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
                   : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/90 text-[var(--sc-text-secondary)] hover:border-[var(--sc-border-strong)] hover:text-[var(--sc-text-primary)]'
@@ -512,7 +513,7 @@ export function SurprisePickerView({
               type="button"
               onClick={() => setSeed(Date.now())}
               title="Renovar opções"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/80 px-3 text-xs font-semibold text-[var(--sc-text-secondary)] transition hover:border-[var(--sc-border-strong)] hover:text-[var(--sc-text-primary)] cursor-pointer"
+              className="inline-flex h-11 items-center gap-1.5 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/80 px-3.5 text-xs font-semibold text-[var(--sc-text-secondary)] transition hover:border-[var(--sc-border-strong)] hover:text-[var(--sc-text-primary)] cursor-pointer"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Renovar opções</span>
@@ -520,7 +521,7 @@ export function SurprisePickerView({
           </div>
         </div>
 
-        {/* Open Editorial Mood Rail */}
+        {/* Architectural Mood Rail */}
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Climas e temas">
           {THEME_CHIPS.map((theme) => {
             const active = selectedThemes.includes(theme.id)
@@ -528,21 +529,17 @@ export function SurprisePickerView({
               <motion.button
                 key={theme.id}
                 type="button"
-                whileTap={{ scale: 0.95 }}
+                whileTap={{ scale: 0.96 }}
                 transition={SPRING_TACTILE}
                 aria-pressed={active}
                 onClick={() => toggleTheme(theme.id)}
-                className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex min-h-9 items-center gap-2 rounded-[var(--sc-radius-sm)] border px-3 text-xs font-semibold transition-colors cursor-pointer ${
                   active
-                    ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
-                    : 'border-transparent bg-[var(--sc-bg-elevated)]/65 text-[var(--sc-text-secondary)] hover:border-[var(--sc-border-subtle)] hover:text-[var(--sc-text-primary)]'
+                    ? 'border-[var(--sc-accent)] border-l-2 bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
+                    : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/65 text-[var(--sc-text-secondary)] hover:border-[var(--sc-border-strong)] hover:text-[var(--sc-text-primary)]'
                 }`}
               >
-                <span
-                  aria-hidden="true"
-                  className="h-1.5 w-1.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: theme.accentDot }}
-                />
+                {active && <Check className="h-3.5 w-3.5 shrink-0" />}
                 <span>{theme.label}</span>
               </motion.button>
             )

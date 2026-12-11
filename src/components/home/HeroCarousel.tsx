@@ -158,32 +158,10 @@ export function HeroCarousel({ items, onPlay, onOpenDetails, onToggleWatchlist }
             ) : null}
           </div>
 
-          {/* Carousel Navigation */}
+          {/* Carousel Navigation — Bottom-Right Cluster (never overlaps title) */}
           {slides.length > 1 && (
-            <>
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.9 }}
-                transition={SPRING_TACTILE}
-                aria-label="Destaque anterior"
-                onClick={() => setIndex((current) => (current - 1 + slides.length) % slides.length)}
-                className="absolute top-1/2 left-3 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/55 text-white/90 backdrop-blur-md transition hover:bg-black/80 sm:flex cursor-pointer"
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </motion.button>
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.9 }}
-                transition={SPRING_TACTILE}
-                aria-label="Próximo destaque"
-                onClick={() => setIndex((current) => (current + 1) % slides.length)}
-                className="absolute top-1/2 right-3 z-20 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/55 text-white/90 backdrop-blur-md transition hover:bg-black/80 sm:flex cursor-pointer"
-              >
-                <ChevronRight className="h-5 w-5" />
-              </motion.button>
-
-              {/* Live Slide Progress Indicators */}
-              <div className="absolute right-5 bottom-4 z-20 flex items-center gap-1.5">
+            <div className="absolute right-5 bottom-4 z-20 flex items-center gap-3">
+              <div className="flex items-center gap-1.5">
                 {slides.map((slide, slideIndex) => {
                   const isCurrent = slideIndex === safeIndex
                   return (
@@ -192,11 +170,11 @@ export function HeroCarousel({ items, onPlay, onOpenDetails, onToggleWatchlist }
                       type="button"
                       aria-label={`Ir para destaque ${slideIndex + 1}`}
                       onClick={() => setIndex(slideIndex)}
-                      className="flex h-7 items-center justify-center border-0 bg-transparent px-1 cursor-pointer"
+                      className="flex h-7 items-center justify-center border-0 bg-transparent px-0.5 cursor-pointer"
                     >
                       <span
-                        className={`relative block h-1.5 overflow-hidden rounded-full transition-all ${
-                          isCurrent ? 'w-8 bg-white/30' : 'w-2 bg-white/35 hover:bg-white/60'
+                        className={`relative block h-1.5 overflow-hidden rounded-xs transition-all ${
+                          isCurrent ? 'w-8 bg-white/30' : 'w-2.5 bg-white/35 hover:bg-white/60'
                         }`}
                       >
                         {isCurrent && (
@@ -217,7 +195,30 @@ export function HeroCarousel({ items, onPlay, onOpenDetails, onToggleWatchlist }
                   )
                 })}
               </div>
-            </>
+
+              <div className="hidden items-center gap-1.5 sm:flex">
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.92 }}
+                  transition={SPRING_TACTILE}
+                  aria-label="Destaque anterior"
+                  onClick={() => setIndex((current) => (current - 1 + slides.length) % slides.length)}
+                  className="flex h-9 w-9 items-center justify-center rounded-[var(--sc-radius-sm)] border border-white/20 bg-black/65 text-white/90 backdrop-blur-md transition hover:border-[var(--sc-accent)] hover:bg-black/85 cursor-pointer"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </motion.button>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.92 }}
+                  transition={SPRING_TACTILE}
+                  aria-label="Próximo destaque"
+                  onClick={() => setIndex((current) => (current + 1) % slides.length)}
+                  className="flex h-9 w-9 items-center justify-center rounded-[var(--sc-radius-sm)] border border-white/20 bg-black/65 text-white/90 backdrop-blur-md transition hover:border-[var(--sc-accent)] hover:bg-black/85 cursor-pointer"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </motion.button>
+              </div>
+            </div>
           )}
         </div>
       </section>

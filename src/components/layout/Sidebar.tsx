@@ -1,9 +1,7 @@
 import {
-  Calendar,
   Check,
   ChevronDown,
   Download,
-  Film,
   FolderPlus,
   Gamepad2,
   Globe,
@@ -198,9 +196,6 @@ export function Sidebar({
     { key: 'Online' as const, label: 'Acervo Online', shortLabel: 'Online', icon: Globe },
     { key: 'Descobrir' as const, label: 'Me Surpreenda', shortLabel: 'Me Surpreenda', icon: Sparkles },
     { key: 'Social' as const, label: 'Comunidade', shortLabel: 'Comunidade', icon: Users },
-    { key: 'Calendário' as const, label: 'Calendário', shortLabel: 'Calendário', icon: Calendar },
-    { key: 'Filme' as const, label: 'Filmes', shortLabel: 'Filmes', icon: Film },
-    { key: 'Série' as const, label: 'Séries', shortLabel: 'Séries', icon: Tv },
   ]
 
   const renderCabinPanelContent = (isMobile = false) => (
@@ -589,11 +584,11 @@ export function Sidebar({
             </span>
           </button>
 
-          {/* Liquid Navigation Capsule */}
+          {/* Editorial Architectural Navigation */}
           <nav
             data-tour="nav-links"
             aria-label="Navegação principal"
-            className="sc-no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/85 p-1 backdrop-blur-md xl:gap-1"
+            className="sc-no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto px-1 xl:gap-1.5"
           >
             {navItems.map(({ key, label, shortLabel, icon: Icon }) => {
               const active = !adminActive && activeKind === key
@@ -611,19 +606,21 @@ export function Sidebar({
                   title={label}
                   data-tour={tourAttr}
                   onClick={() => onSelectKind(key)}
-                  className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer xl:px-2.5 xl:text-xs ${
-                    active ? 'text-[var(--sc-accent-ink)]' : 'text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
+                  className={`relative flex shrink-0 items-center gap-1.5 rounded-[var(--sc-radius-sm)] px-2.5 py-2 text-xs font-semibold transition-colors cursor-pointer xl:px-3 ${
+                    active
+                      ? 'bg-[var(--sc-accent-soft)]/70 text-[var(--sc-text-primary)]'
+                      : 'text-[var(--sc-text-secondary)] hover:bg-[var(--sc-bg-surface)]/70 hover:text-[var(--sc-text-primary)]'
                   }`}
                 >
+                  <Icon className={`relative z-10 h-3.5 w-3.5 shrink-0 ${active ? 'text-[var(--sc-accent)]' : ''}`} />
+                  <span className="relative z-10 whitespace-nowrap">{shortLabel}</span>
                   {active && (
                     <motion.span
-                      layoutId="savano-nav-pill"
+                      layoutId="savano-nav-underline"
                       transition={SPRING_TACTILE}
-                      className="absolute inset-0 rounded-full bg-[var(--sc-accent)]"
+                      className="absolute inset-x-2 bottom-0 h-0.5 bg-[var(--sc-accent)]"
                     />
                   )}
-                  <Icon className="relative z-10 h-3.5 w-3.5 shrink-0" />
-                  <span className="relative z-10 whitespace-nowrap">{shortLabel}</span>
                 </button>
               )
             })}
@@ -634,44 +631,46 @@ export function Sidebar({
                   type="button"
                   title="Addons"
                   onClick={onOpenAddons}
-                  className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer xl:px-2.5 xl:text-xs ${
-                    addonsActive ? 'text-[var(--sc-accent-ink)]' : 'text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
+                  className={`relative flex shrink-0 items-center gap-1.5 rounded-[var(--sc-radius-sm)] px-2.5 py-2 text-xs font-semibold transition-colors cursor-pointer xl:px-3 ${
+                    addonsActive
+                      ? 'bg-[var(--sc-accent-soft)]/70 text-[var(--sc-text-primary)]'
+                      : 'text-[var(--sc-text-secondary)] hover:bg-[var(--sc-bg-surface)]/70 hover:text-[var(--sc-text-primary)]'
                   }`}
                 >
+                  <Puzzle className={`relative z-10 h-3.5 w-3.5 shrink-0 ${addonsActive ? 'text-[var(--sc-accent)]' : ''}`} />
+                  <span className="relative z-10 whitespace-nowrap">Addons</span>
                   {addonsActive && (
                     <motion.span
-                      layoutId="savano-nav-pill"
+                      layoutId="savano-nav-underline"
                       transition={SPRING_TACTILE}
-                      className="absolute inset-0 rounded-full bg-[var(--sc-accent)]"
+                      className="absolute inset-x-2 bottom-0 h-0.5 bg-[var(--sc-accent)]"
                     />
                   )}
-                  <Puzzle className="relative z-10 h-3.5 w-3.5 shrink-0" />
-                  <span className="relative z-10 whitespace-nowrap">Addons</span>
                 </button>
 
                 <button
                   type="button"
                   title="Admin"
                   onClick={onOpenAdmin}
-                  className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer xl:px-2.5 xl:text-xs ${
+                  className={`relative flex shrink-0 items-center gap-1.5 rounded-[var(--sc-radius-sm)] px-2.5 py-2 text-xs font-semibold transition-colors cursor-pointer xl:px-3 ${
                     adminActive && !addonsActive
-                      ? 'text-[var(--sc-accent-ink)]'
-                      : 'text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
+                      ? 'bg-[var(--sc-accent-soft)]/70 text-[var(--sc-text-primary)]'
+                      : 'text-[var(--sc-text-secondary)] hover:bg-[var(--sc-bg-surface)]/70 hover:text-[var(--sc-text-primary)]'
                   }`}
                 >
-                  {adminActive && !addonsActive && (
-                    <motion.span
-                      layoutId="savano-nav-pill"
-                      transition={SPRING_TACTILE}
-                      className="absolute inset-0 rounded-full bg-[var(--sc-accent)]"
-                    />
-                  )}
-                  <ShieldCheck className="relative z-10 h-3.5 w-3.5 shrink-0" />
+                  <ShieldCheck className={`relative z-10 h-3.5 w-3.5 shrink-0 ${adminActive && !addonsActive ? 'text-[var(--sc-accent)]' : ''}`} />
                   <span className="relative z-10 whitespace-nowrap">Admin</span>
                   {adminBadgeCount > 0 && (
-                    <span className="sc-tabular relative z-10 rounded-full bg-black/25 px-1.5 py-0.5 text-[10px] font-bold">
+                    <span className="sc-tabular relative z-10 rounded-[var(--sc-radius-sm)] bg-[var(--sc-accent)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--sc-accent-ink)]">
                       {adminBadgeCount}
                     </span>
+                  )}
+                  {adminActive && !addonsActive && (
+                    <motion.span
+                      layoutId="savano-nav-underline"
+                      transition={SPRING_TACTILE}
+                      className="absolute inset-x-2 bottom-0 h-0.5 bg-[var(--sc-accent)]"
+                    />
                   )}
                 </button>
               </>
@@ -686,7 +685,7 @@ export function Sidebar({
                 onClick={onOpenCommandPalette}
                 aria-label="Abrir busca rápida"
                 title="Busca e comandos (Ctrl+K)"
-                className="flex h-10 items-center gap-2 rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/90 px-3 text-xs font-semibold text-[var(--sc-text-secondary)] transition hover:border-[var(--sc-accent)] hover:text-[var(--sc-text-primary)] cursor-pointer"
+                className="flex h-10 items-center gap-2 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/90 px-3 text-xs font-semibold text-[var(--sc-text-secondary)] transition hover:border-[var(--sc-accent)] hover:text-[var(--sc-text-primary)] cursor-pointer"
               >
                 <Search className="h-3.5 w-3.5 text-[var(--sc-accent)]" />
                 <span className="hidden 2xl:inline">Buscar</span>
@@ -701,14 +700,14 @@ export function Sidebar({
               onClick={() => setCabinOpen((v) => !v)}
               aria-expanded={cabinOpen}
               aria-label="Menu de Cabine"
-              className={`flex h-10 items-center gap-2 rounded-full border px-2 pr-2.5 text-left transition cursor-pointer ${
+              className={`flex h-10 items-center gap-2 rounded-[var(--sc-radius-md)] border px-2 pr-2.5 text-left transition cursor-pointer ${
                 cabinOpen
                   ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)]'
                   : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/90 hover:border-[var(--sc-border-strong)]'
               }`}
             >
               <span
-                className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold text-white"
+                className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-[var(--sc-radius-sm)] text-xs font-bold text-white"
                 style={{ background: activeStyle.background }}
               >
                 {activeStyle.imageUrl && !brokenAvatarUrls.has(activeStyle.imageUrl) ? (

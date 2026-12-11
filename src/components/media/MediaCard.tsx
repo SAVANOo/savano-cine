@@ -1,4 +1,4 @@
-import { Check, Info, Play, Plus, Star, X } from 'lucide-react'
+import { Check, HardDrive, Info, Play, Plus, Star, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import type { LibraryItem } from '../../domain/catalog'
@@ -116,6 +116,12 @@ export function MediaCard({
             <Badge tone="dark">{item.kind}</Badge>
           </div>
           <div className="flex items-center gap-1">
+            <span
+              title="Disponível localmente no acervo"
+              className="flex h-6 w-6 items-center justify-center rounded-[var(--sc-radius-sm)] bg-black/75 text-emerald-400"
+            >
+              <HardDrive className="h-3 w-3" />
+            </span>
             {hasSubtitles && <Badge tone="dark">CC</Badge>}
             {onRemoveFromContinue && (
               <span

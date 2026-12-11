@@ -4,6 +4,7 @@ import type { AddonMetaSummary } from './domain/addonTypes'
 import { AddonCarouselRow } from './components/home/AddonCarouselRow'
 import { HeroCarousel } from './components/home/HeroCarousel'
 import { MediaCarousel } from './components/home/MediaCarousel'
+import { UnifiedCarouselRow, type UnifiedCarouselItem } from './components/home/UnifiedCarouselRow'
 import { CommandPalette } from './components/layout/CommandPalette'
 import { Sidebar } from './components/layout/Sidebar'
 import { MediaCard } from './components/media/MediaCard'
@@ -166,6 +167,7 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
   const [activeGenre, setActiveGenre] = useState('Todos')
+  const [localSubTab, setLocalSubTab] = useState<'all' | 'Filme' | 'Série'>('all')
   const [sortOrder, setSortOrder] = useState<'default' | 'az' | 'year-desc'>('default')
   const [unwatchedOnly, setUnwatchedOnly] = useState(false)
   const [query, setQuery] = useState('')
@@ -187,6 +189,23 @@ export function App() {
       updatedAt: string
     }>
   >([])
+  const [apiRecommendations, setApiRecommendations] = useState<
+    Array<{
+      key: string
+      source: 'local' | 'online'
+      id: string
+      kind: 'movie' | 'series'
+      title: string
+      year: string | number | null
+      poster: string | null
+      overview: string
+      genres: string[]
+      rating: number | null
+      addonName: string
+      isLocalAvailable: boolean
+      reason: string
+    }> | null
+  >(null)
   const [activeAddonItem, setActiveAddonItem] = useState<AddonMetaSummary | null>(() => getInitialAddonItemFromUrl())
   const [tourOpen, setTourOpen] = useState(false)
   const [kindAddonSections, setKindAddonSections] = useState<
@@ -816,7 +835,9 @@ export function App() {
     const list = visibleCatalog.filter((item) => {
       if (activeKind === 'Continuar') {
         if (!item.resume && (item.progress ?? 0) <= 0) return false
-      } else if (activeKind !== 'Todos' && activeKind !== 'Local' && item.kind !== activeKind) {
+      } else if (activeKind === 'Local') {
+        if (localSubTab !== 'all' && item.kind !== localSubTab) return false
+      } else if (activeKind !== 'Todos' && item.kind !== activeKind) {
         return false
       }
       if (activeGenre !== 'Todos' && !(item.genres ?? []).includes(activeGenre)) return false
@@ -843,7 +864,7 @@ export function App() {
       })
     }
     return list
-  }, [activeGenre, activeKind, query, sortOrder, unwatchedOnly, visibleCatalog])
+  }, [activeGenre, activeKind, localSubTab, query, sortOrder, unwatchedOnly, visibleCatalog])
 
   const isFilteredView =
     activeKind !== 'Todos' || activeGenre !== 'Todos' || sortOrder !== 'default' || unwatchedOnly || query.trim().length > 0
@@ -897,6 +918,22 @@ export function App() {
       .map((entry) => entry.item)
   }, [catalog, dailySeed])
 
+  useEffect(() => {
+    if (pinLocked || profileGateOpen || !activeProfileId) return
+    let cancelled = false
+    fetch(`/api/recommendations?profileId=${encodeURIComponent(activeProfileId)}&seed=${dailySeed}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { items?: typeof apiRecommendations } | null) => {
+        if (!cancelled && Array.isArray(data?.items) && data.items.length > 0) {
+          setApiRecommendations(data.items)
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [activeProfileId, dailySeed, pinLocked, profileGateOpen])
+
   const heroItems = useMemo(() => {
     const withBanner = catalog.filter((item) => Boolean(item.artwork.bannerUrl))
     const withArt = withBanner.length > 0 ? withBanner : catalog.filter((item) => Boolean(item.artwork.posterUrl))
@@ -925,6 +962,150 @@ export function App() {
           return tb - ta
         }),
     [catalog],
+  )
+
+  const unifiedContinueItems = useMemo<UnifiedCarouselItem[]>(() => {
+    const localEntries = continueWatching.map((item) => {
+      const updatedMs = item.resume?.updatedAt ? Date.parse(item.resume.updatedAt) : 0
+      const pct = Math.max(1, Math.min(99, Math.round(item.progress ?? 0)))
+      return {
+        updatedMs,
+        entry: {
+          key: `cont-local:${item.id}`,
+          source: 'local' as const,
+          title: item.title,
+          subtitle: item.resume?.season && item.resume?.episode ? `T${item.resume.season}:E${item.resume.episode} · ${pct}% · Acervo Local` : `${pct}% · Acervo Local`,
+          kindLabel: item.kind,
+          poster: item.artwork.bannerUrl || item.artwork.posterUrl || null,
+          progressPct: pct,
+          isLocalAvailable: true,
+          localItem: item,
+        } satisfies UnifiedCarouselItem,
+      }
+    })
+
+    const onlineEntries = onlineContinueItems.map((entry) => {
+      const updatedMs = entry.updatedAt ? Date.parse(entry.updatedAt) : 0
+      const pct = entry.durationSec > 0 ? Math.min(100, Math.round((entry.positionSec / entry.durationSec) * 100)) : 0
+      const rawKey = String(entry.mediaKey || entry.contentKey || entry.title)
+      const cleanId = /^tt\d+:\d+:\d+$/.test(rawKey) ? rawKey.split(':')[0] : rawKey.replace(/^addon:/, '')
+      const isPlayableUrl = cleanId.startsWith('/api/') || /^https?:\/\//i.test(cleanId)
+      return {
+        updatedMs,
+        entry: {
+          key: `cont-online:${rawKey}`,
+          source: 'online' as const,
+          title: entry.title,
+          subtitle: `${entry.season && entry.episode ? `T${entry.season}:E${entry.episode} · ` : ''}${pct}% · Online`,
+          kindLabel: entry.type === 'series' ? 'Série' : 'Filme',
+          poster: entry.poster || null,
+          progressPct: pct,
+          isLocalAvailable: false,
+          playableUrl: isPlayableUrl ? cleanId : undefined,
+          startPosition: entry.positionSec,
+          onlineItem: isPlayableUrl
+            ? undefined
+            : {
+                id: cleanId,
+                type: entry.type || 'movie',
+                name: entry.title,
+                poster: entry.poster,
+                description: '',
+                releaseInfo: `${entry.season && entry.episode ? `T${entry.season}:E${entry.episode} · ` : ''}${pct}%`,
+              },
+        } satisfies UnifiedCarouselItem,
+      }
+    })
+
+    return [...localEntries, ...onlineEntries]
+      .sort((a, b) => b.updatedMs - a.updatedMs)
+      .map((x) => x.entry)
+  }, [continueWatching, onlineContinueItems])
+
+  const localByIdMap = useMemo(() => new Map(catalog.map((it) => [it.id, it])), [catalog])
+
+  const unifiedRecommendedItems = useMemo<UnifiedCarouselItem[]>(() => {
+    if (apiRecommendations && apiRecommendations.length > 0) {
+      return apiRecommendations.map((rec) => ({
+        key: rec.key,
+        source: rec.source,
+        title: rec.title,
+        subtitle: `${rec.reason}${rec.year ? ` · ${rec.year}` : ''}`,
+        kindLabel: rec.kind === 'series' ? 'Série' : 'Filme',
+        poster: rec.poster,
+        isLocalAvailable: rec.isLocalAvailable,
+        localItem: rec.source === 'local' ? localByIdMap.get(rec.id) : undefined,
+        onlineItem:
+          rec.source === 'online'
+            ? {
+                id: rec.id,
+                type: rec.kind,
+                name: rec.title,
+                poster: rec.poster,
+                description: rec.overview || '',
+                releaseInfo: rec.year ? String(rec.year) : null,
+                addonName: rec.addonName,
+              }
+            : undefined,
+      }))
+    }
+    return recommendedItems.map((item) => ({
+      key: `rec-local:${item.id}`,
+      source: 'local' as const,
+      title: item.title,
+      subtitle: `${item.year ? `${item.year} · ` : ''}Acervo Local`,
+      kindLabel: item.kind,
+      poster: item.artwork.posterUrl || item.artwork.bannerUrl || null,
+      isLocalAvailable: true,
+      localItem: item,
+    }))
+  }, [apiRecommendations, localByIdMap, recommendedItems])
+
+  const handleUnifiedSelect = useCallback(
+    (entry: UnifiedCarouselItem) => {
+      if (entry.source === 'local' && entry.localItem) {
+        playLibraryItem(entry.localItem)
+        return
+      }
+      if (entry.playableUrl) {
+        setSelectedMedia({
+          mediaId: '',
+          title: entry.title,
+          url: entry.playableUrl,
+          poster: entry.poster || undefined,
+          startPosition: entry.startPosition ?? 0,
+        })
+        return
+      }
+      if (entry.onlineItem) {
+        setActiveAddonItem(entry.onlineItem)
+      }
+    },
+    [playLibraryItem],
+  )
+
+  const handleRemoveUnifiedContinue = useCallback(
+    (entry: UnifiedCarouselItem) => {
+      if (entry.source === 'local' && entry.localItem) {
+        const target = entry.localItem
+        void fetch(
+          `/api/progress?profileId=${encodeURIComponent(activeProfileId)}&mediaId=${encodeURIComponent(target.mediaId || target.id)}`,
+          { method: 'DELETE' },
+        )
+          .then(() => refreshCatalogAndSources())
+          .catch(() => undefined)
+        return
+      }
+      const rawKey = entry.key.replace(/^cont-online:/, '')
+      setOnlineContinueItems((prev) =>
+        prev.filter((item) => String(item.mediaKey || item.contentKey || item.title) !== rawKey),
+      )
+      void fetch(
+        `/api/addons/progress?profileId=${encodeURIComponent(activeProfileId)}&mediaKey=${encodeURIComponent(rawKey)}`,
+        { method: 'DELETE' },
+      ).catch(() => undefined)
+    },
+    [activeProfileId, refreshCatalogAndSources],
   )
 
   const searchHistoryKey = `savano-cine-search-history:${activeProfileId || 'default'}`
@@ -1423,6 +1604,7 @@ export function App() {
               onPlayStream={(media) => setSelectedMedia(media)}
               onPlayLocal={(localItem) => playLibraryItem(localItem)}
               onOpenItem={(item) => setActiveAddonItem(item)}
+              onOpenCalendar={() => setActiveKind('Calendário')}
               onOpenAddonsManager={() => {
                 setSelectedShow(null)
                 setAdminTab('addons')
@@ -1474,78 +1656,88 @@ export function App() {
               </span>
             </div>
 
-            {activeKind === 'Continuar' && onlineContinueItems.length > 0 && (
-              <div className="space-y-3">
-                <h2 className="m-0 text-sm font-bold text-[var(--sc-text-primary)]">
-                  Continuar assistindo (Online · Addons)
-                </h2>
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
-                  {onlineContinueItems.map((entry) => {
-                    const pct =
-                      entry.durationSec > 0
-                        ? Math.min(100, Math.round((entry.positionSec / entry.durationSec) * 100))
-                        : 0
-                    const rawKey = entry.contentKey || entry.mediaKey || entry.title
-                    const cleanId = rawKey.replace(/^addon:/, '')
-                    const isPlayableUrl = cleanId.startsWith('/api/') || /^https?:\/\//i.test(cleanId)
-                    return (
-                      <button
-                        key={`cont-online-${rawKey}`}
-                        type="button"
-                        onClick={() => {
-                          if (isPlayableUrl) {
-                            setSelectedMedia({
-                              mediaId: '',
-                              title: entry.title,
-                              url: cleanId,
-                              poster: entry.poster || undefined,
-                              startPosition: entry.positionSec,
-                            })
-                            return
-                          }
-                          setActiveAddonItem({
-                            id: cleanId,
-                            type: entry.type || 'movie',
-                            name: entry.title,
-                            poster: entry.poster,
-                            description: '',
-                            releaseInfo: null,
-                          })
-                        }}
-                        className="group overflow-hidden rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-left transition hover:border-[var(--sc-accent)]/60 cursor-pointer"
-                      >
-                        <div className="relative aspect-[2/3] w-full bg-black/50">
-                          {entry.poster ? (
-                            <img
-                              src={entry.poster}
-                              alt={entry.title}
-                              className="h-full w-full object-cover transition group-hover:scale-105"
-                            />
-                          ) : (
-                            <div className="flex h-full items-center justify-center p-2 text-center text-xs text-[var(--sc-text-muted)]">
-                              {entry.title}
-                            </div>
-                          )}
-                          <div className="absolute right-0 bottom-0 left-0 h-1 bg-white/20">
-                            <div className="h-full bg-[var(--sc-accent)]" style={{ width: `${pct}%` }} />
-                          </div>
-                        </div>
-                        <div className="p-2.5">
-                          <p className="truncate text-xs font-semibold text-[var(--sc-text-primary)]">{entry.title}</p>
-                          <p className="truncate text-[11px] text-[var(--sc-text-muted)]">
-                            {entry.season && entry.episode ? `T${entry.season}:E${entry.episode} · ` : ''}
-                            {pct}% assistido
-                          </p>
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
+            {activeKind === 'Local' && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: 'Todos' },
+                    { id: 'Filme', label: 'Filmes' },
+                    { id: 'Série', label: 'Séries' },
+                  ] as const
+                ).map((sub) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => setLocalSubTab(sub.id)}
+                    className={`rounded-[var(--sc-radius-sm)] border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                      localSubTab === sub.id
+                        ? 'border-[var(--sc-accent)] bg-[var(--sc-accent)] text-[var(--sc-accent-ink)]'
+                        : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
+                    }`}
+                  >
+                    {sub.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setActiveKind('Calendário')}
+                  className="ml-auto rounded-[var(--sc-radius-sm)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--sc-text-secondary)] transition hover:border-[var(--sc-accent)] hover:text-[var(--sc-text-primary)] cursor-pointer"
+                >
+                  Calendário de Séries
+                </button>
               </div>
             )}
 
-            {filteredItems.length === 0 &&
-            !(activeKind === 'Continuar' && onlineContinueItems.length > 0) &&
+            {activeKind === 'Continuar' && unifiedContinueItems.length > 0 && (
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+                {unifiedContinueItems.map((entry) => (
+                  <div
+                    key={entry.key}
+                    className="group relative overflow-hidden rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-left transition hover:border-[var(--sc-accent)]/60"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleUnifiedSelect(entry)}
+                      className="w-full text-left cursor-pointer"
+                    >
+                      <div className="relative aspect-[2/3] w-full bg-black/50">
+                        {entry.poster ? (
+                          <img
+                            src={entry.poster}
+                            alt={entry.title}
+                            className="h-full w-full object-cover transition group-hover:scale-105"
+                          />
+                        ) : (
+                          <div className="flex h-full items-center justify-center p-2 text-center text-xs text-[var(--sc-text-muted)]">
+                            {entry.title}
+                          </div>
+                        )}
+                        <span className="absolute top-2 left-2 rounded-[var(--sc-radius-sm)] bg-black/80 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                          {entry.source === 'local' ? 'Local' : 'Online'}
+                        </span>
+                        <div className="absolute right-0 bottom-0 left-0 h-1 bg-white/20">
+                          <div className="h-full bg-[var(--sc-accent)]" style={{ width: `${entry.progressPct ?? 0}%` }} />
+                        </div>
+                      </div>
+                      <div className="p-2.5">
+                        <p className="m-0 truncate text-xs font-semibold text-[var(--sc-text-primary)]">{entry.title}</p>
+                        <p className="m-0 mt-0.5 truncate text-[11px] text-[var(--sc-text-muted)]">{entry.subtitle}</p>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Remover ${entry.title} de Continue assistindo`}
+                      onClick={() => handleRemoveUnifiedContinue(entry)}
+                      className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-[var(--sc-radius-sm)] bg-black/80 text-white/90 opacity-0 transition group-hover:opacity-100 hover:bg-red-600 cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {(activeKind === 'Continuar' ? unifiedContinueItems.length === 0 : filteredItems.length === 0) &&
             !(query.trim().length >= 2 && (addonSearching || addonSearchResults.length > 0)) ? (
               <div className="flex flex-col items-center gap-3 rounded-[var(--sc-radius-xl)] border border-dashed border-white/15 p-12 text-center text-sm text-[var(--sc-text-muted)]">
                 <p className="m-0">
@@ -1763,67 +1955,18 @@ export function App() {
               onToggleWatchlist={(target) => void toggleWatchlist(target)}
             />
 
-            <MediaCarousel
+            <UnifiedCarouselRow
               title="Continue assistindo"
-              subtitle="Retome exatamente de onde parou"
-              items={continueWatching}
-              variant="landscape"
-              onPlay={playLibraryItem}
-              onOpenDetails={(target) => setSelectedShow(target)}
-              onToggleWatchlist={(target) => void toggleWatchlist(target)}
-              onRemoveFromContinue={(target) => {
-                void fetch(
-                  `/api/progress?profileId=${encodeURIComponent(activeProfileId)}&mediaId=${encodeURIComponent(target.mediaId || target.id)}`,
-                  { method: 'DELETE' },
-                )
-                  .then(() => refreshCatalogAndSources())
-                  .catch(() => undefined)
-              }}
+              subtitle="Retome títulos locais e online de onde parou"
+              items={unifiedContinueItems}
+              onSelect={handleUnifiedSelect}
+              onRemove={handleRemoveUnifiedContinue}
             />
-
-            {onlineContinueItems.length > 0 && (
-              <AddonCarouselRow
-                title={continueWatching.length > 0 ? 'Continue assistindo (Online)' : 'Continue assistindo'}
-                subtitle="Retome seus filmes e séries iniciados nos addons"
-                items={onlineContinueItems.map((entry) => {
-                  const rawKey = String(entry.mediaKey || entry.contentKey || '')
-                  const cleanId = /^tt\d+:\d+:\d+$/.test(rawKey) ? rawKey.split(':')[0] : rawKey
-                  const pct =
-                    entry.durationSec > 0
-                      ? Math.min(100, Math.round((entry.positionSec / entry.durationSec) * 100))
-                      : 0
-                  return {
-                    id: cleanId,
-                    type: entry.type || 'movie',
-                    name: entry.title,
-                    poster: entry.poster,
-                    description: '',
-                    releaseInfo: `${entry.season && entry.episode ? `T${entry.season}:E${entry.episode} · ` : ''}${pct}%`,
-                  }
-                })}
-                onSelect={(item) => setActiveAddonItem(item)}
-                onRemove={(item) => {
-                  const match = onlineContinueItems.find((entry) => {
-                    const rawKey = String(entry.mediaKey || entry.contentKey || '')
-                    const cleanId = /^tt\d+:\d+:\d+$/.test(rawKey) ? rawKey.split(':')[0] : rawKey
-                    return cleanId === item.id && entry.title === item.name
-                  })
-                  const targetKey = String(match?.mediaKey || match?.contentKey || item.id)
-                  setOnlineContinueItems((prev) =>
-                    prev.filter((entry) => String(entry.mediaKey || entry.contentKey || '') !== targetKey),
-                  )
-                  void fetch(
-                    `/api/addons/progress?profileId=${encodeURIComponent(activeProfileId)}&mediaKey=${encodeURIComponent(targetKey)}`,
-                    { method: 'DELETE' },
-                  ).catch(() => undefined)
-                }}
-              />
-            )}
 
             {homeTrendingOnline.length > 0 && (
               <AddonCarouselRow
                 title="Em alta nos Addons (Online)"
-                subtitle="Destaques populares dos seus addons ativos combinados ao acervo local"
+                subtitle="Destaques populares dos seus addons ativos"
                 items={homeTrendingOnline.map((item) => ({
                   ...item,
                   description: item.description || '',
@@ -1833,6 +1976,13 @@ export function App() {
                 onAction={() => setActiveKind('Online')}
               />
             )}
+
+            <UnifiedCarouselRow
+              title="Recomendados para você"
+              subtitle="Seleção personalizada do acervo local e online para o seu perfil"
+              items={unifiedRecommendedItems}
+              onSelect={handleUnifiedSelect}
+            />
 
             {(() => {
               const sagas = [
@@ -1862,15 +2012,6 @@ export function App() {
               title="Minha lista"
               subtitle="Seus títulos salvos neste perfil"
               items={watchlistItems}
-              onPlay={playLibraryItem}
-              onOpenDetails={(target) => setSelectedShow(target)}
-              onToggleWatchlist={(target) => void toggleWatchlist(target)}
-            />
-
-            <MediaCarousel
-              title="Recomendados para você"
-              subtitle="Baseado no seu perfil e rotacionado diariamente"
-              items={recommendedItems}
               onPlay={playLibraryItem}
               onOpenDetails={(target) => setSelectedShow(target)}
               onToggleWatchlist={(target) => void toggleWatchlist(target)}
