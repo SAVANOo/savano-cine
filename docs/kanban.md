@@ -10,9 +10,19 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 
 | Prioridade | Cartão | Próxima verificação |
 | --- | --- | --- |
-| — | Nenhum cartão em andamento | Ciclo 2 concluído e validado (19/19 E2E incluindo `375x812`, 17/17 unit, lint e build verdes) |
+| P0 | **Ciclo 4 — Fundação Motion, Ambilight & Áudio Tátil (`motionPresets`, `ambientColor`, `soundFx`)** | `npm run build` e `npm run lint` verdes com chunks `motion`/`carousel` configurados |
+| P0 | **Ciclo 4 — "Me Surpreenda" Estúdio 3D (Projetor 35mm, Baralho Magnético, Arena Bracket, Sessão Secreta)** | 4 modos interativos validados no navegador e via E2E Playwright |
+| P0 | **Ciclo 4 — Player Assinatura "Cabine Savano" (`CinemaScrubber`, `CinemaDock`, Miniplayer Magnético)** | Timeline elástica, volume 300% e miniplayer com snap nos 4 cantos validados |
+| P0 | **Ciclo 4 — Shell Imersivo (Topbar Flutuante, Menu de Cabine, `Ctrl+K`, Hero Ambilight & Cards 3D)** | 3 temas + `375x812` + `20+` testes E2E Playwright passando |
 
 ## Próximo ciclo
+
+| Prioridade | Cartão | Resultado esperado |
+| --- | --- | --- |
+| P1 | **Ciclo 5 (Degrau 1) — App Android Autônomo: Frontend embutido + `SavanoCoreService` + SQLite on-device** | APK abre sem PC ligado e persiste perfis, addons e progresso localmente |
+| P1 | **Ciclo 5 (Degrau 1) — Fonte Local do Celular via Android SAF (`ACTION_OPEN_DOCUMENT_TREE`)** | Selecionar pasta do aparelho/cartão SD, escanear vídeos/legendas e buscar capas em PT-BR |
+| P1 | **Ciclo 5 (Degrau 1) — Player Nativo `Media3/ExoPlayer` sem transcode** | Reprodução nativa em hardware de `MKV`, `H.265/HEVC`, `AC3/EAC3` e legendas |
+| P1 | **Ciclo 5 (Degrau 2) — Motor Torrent P2P em Go (`arm64`) embarcado no Android** | Streaming P2P direto no celular com cache circular `2–4 GB` e modo híbrido opcional com PC |
 
 | Prioridade | Cartão | Resultado esperado |
 | --- | --- | --- |

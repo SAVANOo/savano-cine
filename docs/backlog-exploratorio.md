@@ -103,3 +103,31 @@ Objetivo: Consolidar achados técnicos reais da base de código e referências d
 ### 2. Auditoria de Addons Stremio & Segregação de Idiomas
 - **Diagnóstico:** `User-Agent` ausente causava HTTP `403` no **FenixFlix**; addons `tv`-only geravam HTTP `500` em consultas de filmes; `\bDUB\b` classificava torrents russos (`Dub + Original + Sub (Rus Eng)`) como `'🇧🇷 Dublado'`.
 - **Expansão PT-BR verificada:** adicionados presets e suporte a **FenixFlix** (HTTP 206 4K/1080p PT-BR), **King Cine** (HTTP 206 1080p PT-BR), **Kydra Web** (HTTP 4K/1080p PT-BR), **FastCine** (HTTP PT-BR) e **VipTorrent**, além de segregação por idioma (`PT-BR Dublado`, `PT-BR + Leg`, `Inglês`, `Espanhol`, `Todas`) no `AddonDetailView`, `ProfileSettingsModal`, `StremioAddonsPanel` e `VideoPlayer`.
+
+---
+
+## Ciclo 4 — Identidade Cinematográfica "Cabine 35mm Savano" & Motion Craft (2026-12-11)
+
+### 1. Diagnóstico das 4 Causas Raiz do Visual Estático
+1. **Ausência de motor de física:** transições CSS simples (`duration-200`, `hover:scale-105`) sem *spring physics*, gestos com inércia ou transições de elemento compartilhado (`layoutId`).
+2. **Silhueta de painel SaaS:** barra lateral fixa de `256px` competindo com o catálogo e prendendo o Hero em um card em vez de dominar a tela.
+3. **Player genérico:** controles baseados em `<input type="range">` nativo e botões redondos idênticos, sem silhueta arquitetural proprietária.
+4. **Descoberta em formato formulário:** *Me Surpreenda* com selects visíveis em destaque e modos sem profundidade 3D, chaveamento vivo ou recompensa tátil.
+
+### 2. Arquitetura de Movimento & Materialidade
+- **Dependências:** `motion`, `embla-carousel-react`, `@number-flow/react`, `cmdk`, `canvas-confetti` (com chunks dedicados em `vite.config.ts` e `<MotionConfig reducedMotion="user">` na raiz).
+- **Utilitários próprios:** `src/domain/motionPresets.ts` (`SPRING_TACTILE`, `SPRING_CINEMATIC`, `SPRING_HEAVY`), `src/domain/ambientColor.ts` (extração Canvas `16x16` com cache e fallback seguro para *Ambilight*), `src/domain/soundFx.ts` (sintetizador Web Audio API 0 KB para *ticks* mecânicos de projetor 35mm, flip e fanfarra com toggle de mute).
+- **Identidade "Cabine 35mm Savano":** Topbar flutuante translúcida + Menu de Cabine + `Ctrl+K` (`cmdk`), Hero *edge-to-edge* com Ken Burns + Ambilight, carrosséis Embla + cards 3D especulares, Player com timeline elástica (`CinemaScrubber`), dock flutuante (`CinemaDock`), intervalo editorial (`PauseIntermissionOverlay`), miniplayer magnético nos 4 cantos e *Me Surpreenda* em 4 modos (Projetor 35mm 3D, Baralho Magnético com flip 180°, Arena Eliminatória com bracket e Envelopes de Sessão Secreta).
+
+---
+
+## Ciclo 5 — App Android Autônomo (Zero Servidor no PC) em 2 Degraus
+
+### 1. Objetivo & Restrições Técnicas
+Permitir que o usuário utilize o app Android apenas configurando addons e/ou apontando uma pasta local do próprio aparelho, sem depender do servidor rodando no PC (mantendo conexão ao PC como modo híbrido opcional para acessar HDs externos).
+
+### 2. Estratégia em 2 Degraus
+| Degrau | Escopo Técnico | Esforço Estimado | Impacto no APK |
+| --- | --- | --- | --- |
+| **Degrau 1 — Autônomo Leve** | Frontend `dist/` embutido nos assets do APK + `SavanoCoreService` local em `127.0.0.1:4174` + SQLite on-device + Proxy HTTP sem CORS para addons HTTP/HLS + Pasta local do celular via Android SAF (`ACTION_OPEN_DOCUMENT_TREE`) + Player nativo `Media3/ExoPlayer` (decodificação hardware de `MKV`/`HEVC`/`AC3`/`EAC3`/legendas sem transcode FFmpeg) + Debrid opcional | ~1,5 a 2 semanas | ~20 MB |
+| **Degrau 2 — Motor Torrent P2P On-Device** | Motor BitTorrent nativo em Go (`anacrolix/torrent` compilado para `arm64`) embarcado no `SavanoCoreService`, expondo `/api/addons/torrent-stream`, `/torrent-prepare` e `/torrent-status` com cache circular configurável (`2–4 GB`) | +1,5 a 2 semanas | ~50 MB |
