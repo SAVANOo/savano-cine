@@ -962,8 +962,8 @@ function detectHwEncoder(ffmpegAvailable) {
 
   if (requestUrl.pathname === '/api/android/version' && request.method === 'GET') {
     return send(response, 200, {
-      versionCode: 10001,
-      versionName: '1.0.1',
+      versionCode: 20100,
+      versionName: '2.1.0',
       apkUrl: '/api/android/apk',
     })
   }
