@@ -561,7 +561,7 @@ export function Sidebar({
             : 'border-b border-transparent bg-gradient-to-b from-[var(--sc-bg-canvas)]/90 to-transparent backdrop-blur-sm'
         }`}
       >
-        <div className="mx-auto flex max-w-[1640px] items-center justify-between gap-4 px-6 py-3">
+        <div className="mx-auto flex max-w-[1720px] items-center justify-between gap-3 px-4 py-3 xl:px-6">
           {/* Brand */}
           <button
             type="button"
@@ -593,7 +593,7 @@ export function Sidebar({
           <nav
             data-tour="nav-links"
             aria-label="Navegação principal"
-            className="sc-no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/85 p-1 backdrop-blur-md"
+            className="sc-no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/85 p-1 backdrop-blur-md xl:gap-1"
           >
             {navItems.map(({ key, label, shortLabel, icon: Icon }) => {
               const active = !adminActive && activeKind === key
@@ -608,9 +608,10 @@ export function Sidebar({
                   key={key}
                   type="button"
                   aria-label={label}
+                  title={label}
                   data-tour={tourAttr}
                   onClick={() => onSelectKind(key)}
-                  className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer xl:px-2.5 xl:text-xs ${
                     active ? 'text-[var(--sc-accent-ink)]' : 'text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
                   }`}
                 >
@@ -622,8 +623,7 @@ export function Sidebar({
                     />
                   )}
                   <Icon className="relative z-10 h-3.5 w-3.5 shrink-0" />
-                  <span className="relative z-10 hidden xl:inline">{label}</span>
-                  <span className="relative z-10 xl:hidden">{shortLabel}</span>
+                  <span className="relative z-10 whitespace-nowrap">{shortLabel}</span>
                 </button>
               )
             })}
@@ -632,8 +632,9 @@ export function Sidebar({
               <>
                 <button
                   type="button"
+                  title="Addons"
                   onClick={onOpenAddons}
-                  className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer xl:px-2.5 xl:text-xs ${
                     addonsActive ? 'text-[var(--sc-accent-ink)]' : 'text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
                   }`}
                 >
@@ -645,13 +646,14 @@ export function Sidebar({
                     />
                   )}
                   <Puzzle className="relative z-10 h-3.5 w-3.5 shrink-0" />
-                  <span className="relative z-10">Addons</span>
+                  <span className="relative z-10 whitespace-nowrap">Addons</span>
                 </button>
 
                 <button
                   type="button"
+                  title="Admin"
                   onClick={onOpenAdmin}
-                  className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer xl:px-2.5 xl:text-xs ${
                     adminActive && !addonsActive
                       ? 'text-[var(--sc-accent-ink)]'
                       : 'text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
@@ -665,7 +667,7 @@ export function Sidebar({
                     />
                   )}
                   <ShieldCheck className="relative z-10 h-3.5 w-3.5 shrink-0" />
-                  <span className="relative z-10">Admin</span>
+                  <span className="relative z-10 whitespace-nowrap">Admin</span>
                   {adminBadgeCount > 0 && (
                     <span className="sc-tabular relative z-10 rounded-full bg-black/25 px-1.5 py-0.5 text-[10px] font-bold">
                       {adminBadgeCount}
@@ -684,10 +686,10 @@ export function Sidebar({
                 onClick={onOpenCommandPalette}
                 aria-label="Abrir busca rápida"
                 title="Busca e comandos (Ctrl+K)"
-                className="flex h-10 items-center gap-2 rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/90 px-3.5 text-xs font-semibold text-[var(--sc-text-secondary)] transition hover:border-[var(--sc-accent)] hover:text-[var(--sc-text-primary)] cursor-pointer"
+                className="flex h-10 items-center gap-2 rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/90 px-3 text-xs font-semibold text-[var(--sc-text-secondary)] transition hover:border-[var(--sc-accent)] hover:text-[var(--sc-text-primary)] cursor-pointer"
               >
                 <Search className="h-3.5 w-3.5 text-[var(--sc-accent)]" />
-                <span className="hidden xl:inline">Buscar</span>
+                <span className="hidden 2xl:inline">Buscar</span>
                 <kbd className="sc-mono rounded bg-[var(--sc-bg-surface)] px-1.5 py-0.5 text-[10px] text-[var(--sc-text-muted)]">
                   Ctrl+K
                 </kbd>
@@ -699,7 +701,7 @@ export function Sidebar({
               onClick={() => setCabinOpen((v) => !v)}
               aria-expanded={cabinOpen}
               aria-label="Menu de Cabine"
-              className={`flex h-10 items-center gap-2.5 rounded-full border px-2 pr-3 text-left transition cursor-pointer ${
+              className={`flex h-10 items-center gap-2 rounded-full border px-2 pr-2.5 text-left transition cursor-pointer ${
                 cabinOpen
                   ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)]'
                   : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/90 hover:border-[var(--sc-border-strong)]'
@@ -720,7 +722,7 @@ export function Sidebar({
                   activeStyle.badge
                 )}
               </span>
-              <span className="hidden max-w-24 truncate text-xs font-semibold text-[var(--sc-text-primary)] xl:inline">
+              <span className="hidden max-w-24 truncate text-xs font-semibold text-[var(--sc-text-primary)] 2xl:inline">
                 {activeProfile.name}
               </span>
               <span

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildSurprisePool, SURPRISE_THEMES } from '../../scripts/discover-surprise.mjs'
+import { buildSurprisePool, expandDiscoveryQuery, SURPRISE_THEMES } from '../../scripts/discover-surprise.mjs'
 
 const LOCAL_SAMPLE = [
   {
@@ -109,4 +109,50 @@ test('buildSurprisePool matches Portuguese queries against translated name and o
   const resOrig = buildSurprisePool({ localItems: [], onlineItems: pool, query: 'spider verse', scope: 'online', seed: 1 })
   assert.equal(resOrig.length, 1)
   assert.equal(resOrig[0].title, 'Homem-Aranha: No Aranhaverso')
+})
+
+test('expandDiscoveryQuery maps Natal to christmas and holiday synonyms', () => {
+  const expanded = expandDiscoveryQuery('Natal')
+  assert.equal(expanded.primaryEnQuery, 'christmas')
+  assert.equal(expanded.isTopicQuery, true)
+  assert.ok(expanded.expandedTerms.includes('christmas'))
+  assert.ok(expanded.expandedTerms.includes('holiday'))
+})
+
+test('buildSurprisePool excludes substring false positives like Natalia and unrelated dramas when searching Natal', () => {
+  const pool = [
+    { id: 'tt1', type: 'movie', name: 'Natalia', genres: ['Drama', 'Romance'], poster: '/n.jpg', _fromQuerySearch: true },
+    { id: 'tt2', type: 'movie', name: 'O guarda-costas', genres: ['Romance', 'Drama'], description: 'A skilled bodyguard.', poster: '/g.jpg' },
+    { id: 'tt3', type: 'movie', name: 'O Feriado', originalName: 'The Holiday', genres: ['Comedy', 'Romance'], description: 'Two women swap homes for Christmas.', poster: '/h.jpg', _fromQuerySearch: true },
+    { id: 'tt4', type: 'movie', name: 'Uma Segunda Chance para Amar', originalName: 'Last Christmas', genres: ['Comedy', 'Romance'], poster: '/lc.jpg', _fromQuerySearch: true },
+  ]
+  const res = buildSurprisePool({
+    localItems: [],
+    onlineItems: pool,
+    themes: ['romance'],
+    query: 'Natal',
+    scope: 'online',
+    seed: 7,
+  })
+  const titles = res.map((r) => r.title)
+  assert.ok(titles.includes('O Feriado'))
+  assert.ok(titles.includes('Uma Segunda Chance para Amar'))
+  assert.ok(!titles.includes('Natalia'))
+  assert.ok(!titles.includes('O guarda-costas'))
+})
+
+test('buildSurprisePool ranks higher imdbRating and profileAffinityGenres within matching theme', () => {
+  const pool = [
+    { id: 'tt10', type: 'movie', name: 'Filme Comum', genres: ['Comedy'], imdbRating: 5.5, poster: '/1.jpg' },
+    { id: 'tt11', type: 'movie', name: 'Comédia Aclamada Sci-Fi', genres: ['Comedy', 'Sci-Fi'], imdbRating: 8.4, description: 'Excelente comédia.', poster: '/2.jpg' },
+  ]
+  const res = buildSurprisePool({
+    localItems: [],
+    onlineItems: pool,
+    themes: ['comedy'],
+    profileAffinityGenres: ['Sci-Fi'],
+    scope: 'online',
+    seed: 3,
+  })
+  assert.equal(res[0].title, 'Comédia Aclamada Sci-Fi')
 })

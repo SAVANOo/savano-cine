@@ -1,5 +1,5 @@
 import { Check, Info, Play, Plus, Star, X } from 'lucide-react'
-import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import type { LibraryItem } from '../../domain/catalog'
 import { SPRING_TACTILE } from '../../domain/motionPresets'
@@ -44,16 +44,6 @@ export function MediaCard({
   const stars = item.rating?.score ? Math.max(1, Math.min(5, Math.round(item.rating.score / 2))) : 0
   const progress = Math.max(0, Math.min(100, item.progress ?? 0))
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
-  const [glarePos, setGlarePos] = useState<{ x: number; y: number; visible: boolean }>({
-    x: 50,
-    y: 50,
-    visible: false,
-  })
-
-  const mx = useMotionValue(0)
-  const my = useMotionValue(0)
-  const rotateX = useSpring(useTransform(my, [-0.5, 0.5], [5, -5]), SPRING_TACTILE)
-  const rotateY = useSpring(useTransform(mx, [-0.5, 0.5], [-5, 5]), SPRING_TACTILE)
 
   useEffect(() => {
     if (!contextMenu) return
@@ -82,34 +72,12 @@ export function MediaCard({
 
   return (
     <motion.article
-      style={
-        isCoarsePointer
-          ? undefined
-          : { rotateX, rotateY, transformPerspective: 900 }
-      }
       animate={{ opacity: dimmed ? 0.72 : 1 }}
-      whileHover={isCoarsePointer ? undefined : { y: -4 }}
+      whileHover={isCoarsePointer ? undefined : { y: -3 }}
       transition={SPRING_TACTILE}
       onMouseEnter={() => onHoverChange?.(true)}
-      onMouseMove={(e) => {
-        if (isCoarsePointer) return
-        const rect = e.currentTarget.getBoundingClientRect()
-        const nx = (e.clientX - rect.left) / rect.width - 0.5
-        const ny = (e.clientY - rect.top) / rect.height - 0.5
-        mx.set(nx)
-        my.set(ny)
-        setGlarePos({
-          x: Math.round((nx + 0.5) * 100),
-          y: Math.round((ny + 0.5) * 100),
-          visible: true,
-        })
-      }}
-      onMouseLeave={() => {
-        onHoverChange?.(false)
-        mx.set(0)
-        my.set(0)
-        setGlarePos((prev) => ({ ...prev, visible: false }))
-      }}
+      onMouseMove={undefined}
+      onMouseLeave={() => onHoverChange?.(false)}
       onContextMenu={(event) => {
         event.preventDefault()
         setContextMenu({
@@ -140,17 +108,6 @@ export function MediaCard({
             <span className="line-clamp-3 text-sm font-bold text-white/95">{item.title}</span>
             {item.year && <span className="sc-tabular mt-1 text-xs text-white/65">{item.year}</span>}
           </div>
-        )}
-
-        {/* Specular Light Reflection */}
-        {glarePos.visible && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 transition-opacity duration-200"
-            style={{
-              background: `radial-gradient(220px circle at ${glarePos.x}% ${glarePos.y}%, rgba(255,255,255,0.16), transparent 68%)`,
-            }}
-          />
         )}
 
         {/* Top badges */}
