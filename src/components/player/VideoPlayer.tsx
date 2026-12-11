@@ -326,7 +326,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
       if (fullscreenClock) {
         setClockLabel(new Date(now).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))
       }
-    }, 15_000)
+    }, 10_000)
     return () => window.clearInterval(timer)
   }, [fullscreenClock])
 
@@ -1458,6 +1458,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
             }
           }}
           onPlay={() => {
+            setNowEpochMs(Date.now())
             setIsLoadingMedia(false)
             setIsPaused(false)
             setShowPausedInfo(false)
@@ -1472,6 +1473,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
             pauseOverlayTimer.current = window.setTimeout(() => setShowPausedInfo(true), 2200)
           }}
           onLoadedMetadata={() => {
+            setNowEpochMs(Date.now())
             if (videoRef.current) {
               if (videoRef.current.videoWidth === 0 && videoRef.current.videoHeight === 0) {
                 trackPlayerEvent('player_error', {
@@ -2004,7 +2006,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
             controlsVisible || isPaused || trackMenuOpen ? 'opacity-100' : 'opacity-0'
           }`}
         >
-          <div className="relative mx-auto flex w-full max-w-6xl flex-col gap-3 overflow-hidden rounded-[var(--sc-radius-xl)] border border-white/15 bg-[#0b0d13]/85 px-4 py-3 shadow-2xl backdrop-blur-xl sm:px-5 sm:py-3.5">
+          <div className="relative mx-auto flex w-full max-w-6xl flex-col gap-3 rounded-[var(--sc-radius-xl)] border border-white/15 bg-[#0b0d13]/85 px-4 py-3 shadow-2xl backdrop-blur-xl sm:px-5 sm:py-3.5">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[var(--sc-accent)]/60 to-transparent"

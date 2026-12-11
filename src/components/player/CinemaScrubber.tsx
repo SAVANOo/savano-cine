@@ -49,8 +49,8 @@ export function CinemaScrubber({
   const progressPct = maxVal > 0 ? Math.max(0, Math.min(100, (displayTime / maxVal) * 100)) : 0
 
   const finishDate =
-    effectiveDuration > currentTime
-      ? new Date(nowEpochMs + ((effectiveDuration - currentTime) / playbackRate) * 1000)
+    effectiveDuration > displayTime
+      ? new Date(nowEpochMs + ((effectiveDuration - displayTime) / playbackRate) * 1000)
       : null
   const finishHours = finishDate ? finishDate.getHours() : 0
   const finishMinutes = finishDate ? finishDate.getMinutes() : 0
@@ -101,19 +101,34 @@ export function CinemaScrubber({
         {hoverPreview && (
           <motion.div
             style={{ left: `${hoverPreview.percent}%`, rotate: previewTilt }}
-            className="pointer-events-none absolute bottom-8 z-30 flex -translate-x-1/2 flex-col items-center gap-1 rounded-[var(--sc-radius-md)] border border-white/20 bg-black/92 p-1.5 shadow-2xl"
+            className="pointer-events-none absolute bottom-9 z-40 flex -translate-x-1/2 flex-col items-center gap-1 rounded-[var(--sc-radius-md)] border border-white/25 bg-[#0b0d13]/95 px-2.5 py-1.5 shadow-2xl backdrop-blur-md"
           >
-            {mediaId && hoverPreview.imgOk && (
-              <img
-                src={`/api/media/${encodeURIComponent(mediaId)}/thumbnail?t=${hoverPreview.bucket}`}
-                alt=""
-                className="h-20 w-36 rounded object-cover"
-                onError={() => setHoverPreview((prev) => (prev ? { ...prev, imgOk: false } : null))}
-              />
+            {mediaId && hoverPreview.imgOk ? (
+              <>
+                <img
+                  src={`/api/media/${encodeURIComponent(mediaId)}/thumbnail?t=${hoverPreview.bucket}`}
+                  alt=""
+                  className="h-20 w-36 rounded object-cover"
+                  onError={() => setHoverPreview((prev) => (prev ? { ...prev, imgOk: false } : null))}
+                />
+                <span className="sc-mono text-[11px] font-semibold text-white">
+                  {formatClock(hoverPreview.seconds)}
+                </span>
+              </>
+            ) : (
+              <span className="sc-mono flex items-center gap-1.5 whitespace-nowrap text-[11px] font-semibold text-white">
+                <span>{formatClock(hoverPreview.seconds)}</span>
+                {effectiveDuration > 0 && (
+                  <span className="text-white/55">
+                    · {Math.round((hoverPreview.seconds / effectiveDuration) * 100)}%
+                  </span>
+                )}
+              </span>
             )}
-            <span className="sc-mono text-[11px] font-semibold text-white">
-              {formatClock(hoverPreview.seconds)}
-            </span>
+            <span
+              aria-hidden="true"
+              className="absolute -bottom-1.5 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rotate-45 border-r border-b border-white/25 bg-[#0b0d13]"
+            />
           </motion.div>
         )}
 
@@ -181,7 +196,10 @@ export function CinemaScrubber({
       <span className="sc-mono shrink-0 text-xs font-medium text-white/80">
         {effectiveDuration > 0 ? formatClock(effectiveDuration) : '--:--'}
         {finishDate && (
-          <span className="ml-2 hidden text-[11px] text-white/55 sm:inline">
+          <span
+            title="Horário estimado de término no relógio local"
+            className="ml-2 hidden text-[11px] text-white/55 sm:inline"
+          >
             · Termina às{' '}
             <NumberFlow value={finishHours} format={{ minimumIntegerDigits: 2 }} />:
             <NumberFlow value={finishMinutes} format={{ minimumIntegerDigits: 2 }} />

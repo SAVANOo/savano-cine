@@ -39,7 +39,18 @@ type CinemaDockProps = {
   onToggleFullscreen: () => void
 }
 
-const EQ_BARS = [0.3, 0.7, 1.2, 1.8, 2.5]
+/** Maps 0–100% normal volume into 0–65 and 100–300% boost into 65–100. */
+function volumeToSlider(vol: number): number {
+  const clamped = Math.max(0, Math.min(3, vol))
+  if (clamped <= 1) return Math.round(clamped * 65)
+  return Math.round(65 + ((clamped - 1) / 2) * 35)
+}
+
+function sliderToVolume(sliderPct: number): number {
+  const clamped = Math.max(0, Math.min(100, sliderPct))
+  if (clamped <= 65) return Math.round((clamped / 65) * 20) / 20
+  return Math.round((1 + ((clamped - 65) / 35) * 2) * 20) / 20
+}
 
 /** Floating "Cabine Savano" transport dock with tactile springs and live volume equalizer. */
 export function CinemaDock({
@@ -67,6 +78,9 @@ export function CinemaDock({
 }: CinemaDockProps) {
   const effectiveVol = muted ? 0 : volume
   const isBoosted = !muted && volume > 1
+  const sliderPct = volumeToSlider(effectiveVol)
+  const normalFillPct = Math.min(sliderPct, 65)
+  const boostFillPct = Math.max(0, sliderPct - 65)
 
   return (
     <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:gap-4">
@@ -104,7 +118,7 @@ export function CinemaDock({
           <RotateCw className="h-4 w-4" />
         </motion.button>
 
-        {/* Live Volume Equalizer + Accessible Range Slider (max 300%) */}
+        {/* Dual-Zone Volume Slider (0–100% Normal + 100–300% Boost) */}
         <div className="ml-2 hidden items-center gap-2 sm:flex">
           <button
             type="button"
@@ -115,33 +129,46 @@ export function CinemaDock({
             {muted || volume === 0 ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </button>
 
-          <div className="relative flex h-7 w-24 items-center gap-1 px-1">
-            {EQ_BARS.map((threshold, idx) => {
-              const active = effectiveVol >= threshold
-              const heightPct = 36 + idx * 14
-              return (
-                <span
-                  key={threshold}
+          <div className="group/vol relative flex h-7 w-28 items-center">
+            <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-white/20">
+              {normalFillPct > 0 && (
+                <div
                   aria-hidden="true"
-                  className={`flex-1 rounded-full transition-all duration-150 ${
-                    active
-                      ? isBoosted && threshold > 1
-                        ? 'bg-[var(--sc-accent)]'
-                        : 'bg-white'
-                      : 'bg-white/25'
-                  }`}
-                  style={{ height: `${heightPct}%` }}
+                  className="absolute inset-y-0 left-0 bg-white transition-all duration-75"
+                  style={{ width: `${normalFillPct}%` }}
                 />
-              )
-            })}
+              )}
+              {boostFillPct > 0 && (
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-y-0 bg-[var(--sc-accent)] transition-all duration-75"
+                  style={{ left: '65%', width: `${boostFillPct}%` }}
+                />
+              )}
+            </div>
+            {/* 100% Nominal Marker */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 h-3 w-0.5 -translate-y-1/2 bg-white/40"
+              style={{ left: '65%' }}
+            />
+            {/* Always-visible Volume Thumb */}
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full shadow transition-transform duration-100 group-hover/vol:scale-115 ${
+                isBoosted ? 'bg-[var(--sc-accent)]' : 'bg-white'
+              }`}
+              style={{ left: `${sliderPct}%` }}
+            />
             <input
               type="range"
               aria-label="Volume"
+              aria-valuetext={muted ? '0%' : `${Math.round(volume * 100)}%`}
               min={0}
-              max={3}
-              step={0.05}
-              value={muted ? 0 : volume}
-              onChange={(event) => onVolumeChange(Number(event.target.value))}
+              max={100}
+              step={1}
+              value={sliderPct}
+              onChange={(event) => onVolumeChange(sliderToVolume(Number(event.target.value)))}
               className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
             />
           </div>
