@@ -104,7 +104,8 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
     await expect(dialog).toBeVisible()
     await expect(dialog.getByTitle('Velocidade de reprodução')).toHaveText('1x')
     const volumeSlider = dialog.getByLabel('Volume')
-    await expect(volumeSlider).toHaveAttribute('max', '3')
+    await expect(volumeSlider).toHaveAttribute('max', '100')
+    await expect(volumeSlider).toHaveAttribute('aria-valuetext', '100%')
   })
 
   test('Gate Quem está assistindo aparece sem cookie e entra ao escolher perfil', async ({ page, context }) => {
@@ -321,7 +322,9 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
     await page.getByRole('button', { name: 'Abrir menu' }).click()
     await page.getByRole('button', { name: 'Me Surpreenda', exact: true }).click()
     await expect(page.getByRole('heading', { name: /Me Surpreenda/i })).toBeVisible()
-    await expect(page.getByLabel('Época de lançamento')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Filtros/i })).toBeVisible()
+    await page.getByRole('button', { name: /Filtros/i }).click()
+    await expect(page.getByText('Época', { exact: true })).toBeVisible()
     const surpriseOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
     expect(surpriseOverflow).toBe(false)
   })

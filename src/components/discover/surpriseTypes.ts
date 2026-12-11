@@ -21,17 +21,18 @@ export type ThemeChip = {
   id: string
   label: string
   genres: string[]
+  accentDot: string
 }
 
 export const THEME_CHIPS: ThemeChip[] = [
-  { id: 'action', label: 'Adrenalina & Ação', genres: ['Action', 'Adventure', 'Thriller', 'War'] },
-  { id: 'comedy', label: 'Comédia & Leveza', genres: ['Comedy', 'Animation', 'Family'] },
-  { id: 'romance', label: 'Romance & Emoção', genres: ['Drama', 'Romance', 'Music'] },
-  { id: 'scifi', label: 'Ficção & Futuro', genres: ['Science Fiction', 'Sci-Fi', 'Fantasy', 'Mystery'] },
-  { id: 'horror', label: 'Terror & Suspense', genres: ['Horror', 'Crime', 'Thriller', 'Mystery'] },
-  { id: 'plot-twist', label: 'Plot Twist & Enigmas', genres: ['Mystery', 'Thriller', 'Crime'] },
-  { id: 'time-travel', label: 'Viagem no Tempo', genres: ['Science Fiction', 'Fantasy', 'Adventure'] },
-  { id: 'martial-arts', label: 'Artes Marciais', genres: ['Action'] },
+  { id: 'action', label: 'Adrenalina & Ação', genres: ['Action', 'Adventure', 'Thriller', 'War'], accentDot: '#f59e0b' },
+  { id: 'comedy', label: 'Comédia & Leveza', genres: ['Comedy', 'Animation', 'Family'], accentDot: '#a3e635' },
+  { id: 'romance', label: 'Romance & Emoção', genres: ['Drama', 'Romance', 'Music'], accentDot: '#f43f5e' },
+  { id: 'scifi', label: 'Ficção & Futuro', genres: ['Science Fiction', 'Sci-Fi', 'Fantasy', 'Mystery'], accentDot: '#38bdf8' },
+  { id: 'horror', label: 'Terror & Suspense', genres: ['Horror', 'Crime', 'Thriller', 'Mystery'], accentDot: '#ef4444' },
+  { id: 'plot-twist', label: 'Plot Twist & Enigmas', genres: ['Mystery', 'Thriller', 'Crime'], accentDot: '#e879f9' },
+  { id: 'time-travel', label: 'Viagem no Tempo', genres: ['Science Fiction', 'Fantasy', 'Adventure'], accentDot: '#22d3ee' },
+  { id: 'martial-arts', label: 'Artes Marciais', genres: ['Action'], accentDot: '#fb923c' },
 ]
 
 export function normalizeText(value: string): string {

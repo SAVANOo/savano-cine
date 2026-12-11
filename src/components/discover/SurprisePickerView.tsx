@@ -5,12 +5,14 @@ import {
   RefreshCw,
   RotateCw,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Swords,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react'
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AddonMetaSummary } from '../../domain/addonTypes'
 import type { LibraryItem } from '../../domain/catalog'
@@ -65,7 +67,33 @@ export function SurprisePickerView({
 
   const [apiItems, setApiItems] = useState<SurpriseCandidate[] | null>(null)
   const [loadingPool, setLoadingPool] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const stageContainerRef = useRef<HTMLElement | null>(null)
+  const filtersPopoverRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!filtersOpen) return
+    const onPointerDown = (e: MouseEvent) => {
+      if (filtersPopoverRef.current && !filtersPopoverRef.current.contains(e.target as Node)) {
+        setFiltersOpen(false)
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFiltersOpen(false)
+    }
+    window.addEventListener('mousedown', onPointerDown)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [filtersOpen])
+
+  const activeFilterCount =
+    (kindFilter !== 'all' ? 1 : 0) +
+    (eraFilter !== 'all' ? 1 : 0) +
+    (sourceScope !== 'both' ? 1 : 0) +
+    (!unwatchedOnly ? 1 : 0)
 
   const localMap = useMemo(() => {
     const map = new Map<string, LibraryItem>()
@@ -326,27 +354,174 @@ export function SurprisePickerView({
         </div>
       </div>
 
-      {/* Multi-Theme Cartridges & Calibration Bar */}
-      <div className="rounded-[var(--sc-radius-xl)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/90 p-5 backdrop-blur-md">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <span className="text-sm font-semibold text-[var(--sc-text-primary)]">
-            Temas de interesse{' '}
-            <span className="sc-tabular text-xs font-normal text-[var(--sc-text-muted)]">
-              ({selectedThemes.length} selecionado(s))
-            </span>
-          </span>
-          {selectedThemes.length > 0 && (
+      {/* Editorial Mood Rail & Search/Filter Bar */}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative min-w-[240px] flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--sc-text-muted)]" />
+            <input
+              type="search"
+              value={promptText}
+              onChange={(e) => setPromptText(e.target.value)}
+              placeholder="Busque por tema, clima ou título (ex.: Natal, viagem no tempo, assalto, zumbi)..."
+              className="h-11 w-full rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/90 pr-9 pl-10 text-sm text-[var(--sc-text-primary)] placeholder:text-[var(--sc-text-muted)] focus:border-[var(--sc-accent)] focus:outline-none"
+            />
+            {promptText && (
+              <button
+                type="button"
+                aria-label="Limpar busca"
+                onClick={() => setPromptText('')}
+                className="absolute top-1/2 right-3 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[var(--sc-text-muted)] hover:bg-[var(--sc-bg-surface)] hover:text-[var(--sc-text-primary)] cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div ref={filtersPopoverRef} className="relative">
             <button
               type="button"
-              onClick={() => setSelectedThemes([])}
-              className="text-xs font-semibold text-[var(--sc-accent)] hover:underline cursor-pointer"
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((v) => !v)}
+              className={`inline-flex h-11 items-center gap-2 rounded-full border px-4 text-xs font-semibold transition cursor-pointer ${
+                filtersOpen || activeFilterCount > 0
+                  ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
+                  : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/90 text-[var(--sc-text-secondary)] hover:border-[var(--sc-border-strong)] hover:text-[var(--sc-text-primary)]'
+              }`}
             >
-              Limpar temas
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>Filtros</span>
+              {activeFilterCount > 0 && (
+                <span className="sc-tabular inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--sc-accent)] px-1.5 text-[10px] font-extrabold text-[var(--sc-accent-ink)]">
+                  {activeFilterCount}
+                </span>
+              )}
             </button>
-          )}
+
+            <AnimatePresence>
+              {filtersOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                  transition={SPRING_TACTILE}
+                  className="absolute top-13 right-0 z-40 w-80 max-w-[calc(100vw-2rem)] space-y-3.5 rounded-[var(--sc-radius-xl)] border border-[var(--sc-border-strong)] bg-[var(--sc-bg-elevated)] p-4 shadow-[var(--sc-shadow-modal)] backdrop-blur-xl"
+                >
+                  <div>
+                    <p className="mt-0 mb-1.5 text-[11px] font-semibold text-[var(--sc-text-muted)]">Formato</p>
+                    <div className="grid grid-cols-3 gap-1 rounded-[var(--sc-radius-md)] bg-[var(--sc-bg-surface)] p-1">
+                      {(
+                        [
+                          { id: 'all', label: 'Tudo' },
+                          { id: 'movie', label: 'Filmes' },
+                          { id: 'series', label: 'Séries' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setKindFilter(opt.id)}
+                          className={`rounded-[var(--sc-radius-sm)] py-1.5 text-xs font-semibold transition cursor-pointer ${
+                            kindFilter === opt.id
+                              ? 'bg-[var(--sc-accent)] text-[var(--sc-accent-ink)]'
+                              : 'text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="mt-0 mb-1.5 text-[11px] font-semibold text-[var(--sc-text-muted)]">Época</p>
+                    <div className="grid grid-cols-2 gap-1 rounded-[var(--sc-radius-md)] bg-[var(--sc-bg-surface)] p-1">
+                      {(
+                        [
+                          { id: 'all', label: 'Qualquer' },
+                          { id: 'recent', label: '2018+' },
+                          { id: '2000s', label: '2000–17' },
+                          { id: 'classic', label: 'Clássicos' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setEraFilter(opt.id)}
+                          className={`rounded-[var(--sc-radius-sm)] py-1.5 text-xs font-semibold transition cursor-pointer ${
+                            eraFilter === opt.id
+                              ? 'bg-[var(--sc-accent)] text-[var(--sc-accent-ink)]'
+                              : 'text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="mt-0 mb-1.5 text-[11px] font-semibold text-[var(--sc-text-muted)]">Origem</p>
+                    <div className="grid grid-cols-3 gap-1 rounded-[var(--sc-radius-md)] bg-[var(--sc-bg-surface)] p-1">
+                      {(
+                        [
+                          { id: 'both', label: 'Tudo' },
+                          { id: 'local', label: 'Local' },
+                          { id: 'online', label: 'Online' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setSourceScope(opt.id)}
+                          className={`rounded-[var(--sc-radius-sm)] py-1.5 text-xs font-semibold transition cursor-pointer ${
+                            sourceScope === opt.id
+                              ? 'bg-[var(--sc-accent)] text-[var(--sc-accent-ink)]'
+                              : 'text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    aria-pressed={unwatchedOnly}
+                    onClick={() => setUnwatchedOnly((v) => !v)}
+                    className={`flex w-full items-center justify-between rounded-[var(--sc-radius-md)] border px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                      unwatchedOnly
+                        ? 'border-[var(--sc-accent)]/60 bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
+                        : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)]'
+                    }`}
+                  >
+                    <span>Apenas não assistidos</span>
+                    {unwatchedOnly && <Check className="h-3.5 w-3.5" />}
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          <div className="flex items-center gap-2.5 pl-1 text-xs text-[var(--sc-text-muted)]">
+            <span className="sc-tabular">
+              {loadingPool ? 'Buscando...' : `${candidates.length} títulos`}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSeed(Date.now())}
+              title="Renovar opções"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/80 px-3 text-xs font-semibold text-[var(--sc-text-secondary)] transition hover:border-[var(--sc-border-strong)] hover:text-[var(--sc-text-primary)] cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Renovar opções</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Temas de interesse">
+        {/* Open Editorial Mood Rail */}
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Climas e temas">
           {THEME_CHIPS.map((theme) => {
             const active = selectedThemes.includes(theme.id)
             return (
@@ -357,91 +532,30 @@ export function SurprisePickerView({
                 transition={SPRING_TACTILE}
                 aria-pressed={active}
                 onClick={() => toggleTheme(theme.id)}
-                className={`inline-flex min-h-10 items-center gap-1.5 rounded-[var(--sc-radius-md)] border px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
                   active
                     ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
-                    : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)] hover:border-[var(--sc-border-strong)] hover:text-[var(--sc-text-primary)]'
+                    : 'border-transparent bg-[var(--sc-bg-elevated)]/65 text-[var(--sc-text-secondary)] hover:border-[var(--sc-border-subtle)] hover:text-[var(--sc-text-primary)]'
                 }`}
               >
-                {active && <Check className="h-3.5 w-3.5" />}
-                {theme.label}
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: theme.accentDot }}
+                />
+                <span>{theme.label}</span>
               </motion.button>
             )
           })}
-        </div>
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto_auto_auto_auto]">
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--sc-text-muted)]" />
-            <input
-              type="search"
-              value={promptText}
-              onChange={(e) => setPromptText(e.target.value)}
-              placeholder="Busque em português (ex.: Homem-Aranha, A Origem, viagem no tempo, zumbi)"
-              className="h-11 w-full rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] pr-3 pl-10 text-sm text-[var(--sc-text-primary)] placeholder:text-[var(--sc-text-muted)] focus:border-[var(--sc-accent)] focus:outline-none"
-            />
-          </div>
-
-          <select
-            aria-label="Tipo de título"
-            value={kindFilter}
-            onChange={(e) => setKindFilter(e.target.value as 'all' | 'movie' | 'series')}
-            className="h-11 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-3 text-xs font-semibold text-[var(--sc-text-primary)] focus:border-[var(--sc-accent)] focus:outline-none"
-          >
-            <option value="all">Filmes e Séries</option>
-            <option value="movie">Apenas Filmes</option>
-            <option value="series">Apenas Séries</option>
-          </select>
-
-          <select
-            aria-label="Época de lançamento"
-            value={eraFilter}
-            onChange={(e) => setEraFilter(e.target.value as 'all' | 'recent' | '2000s' | 'classic')}
-            className="h-11 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-3 text-xs font-semibold text-[var(--sc-text-primary)] focus:border-[var(--sc-accent)] focus:outline-none"
-          >
-            <option value="all">Qualquer época</option>
-            <option value="recent">Recentes (2018+)</option>
-            <option value="2000s">Anos 2000–2017</option>
-            <option value="classic">Clássicos (&lt; 2000)</option>
-          </select>
-
-          <select
-            aria-label="Origem do catálogo"
-            value={sourceScope}
-            onChange={(e) => setSourceScope(e.target.value as 'both' | 'local' | 'online')}
-            className="h-11 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-3 text-xs font-semibold text-[var(--sc-text-primary)] focus:border-[var(--sc-accent)] focus:outline-none"
-          >
-            <option value="both">Local + Online</option>
-            <option value="local">Somente Acervo Local</option>
-            <option value="online">Somente Addons Online</option>
-          </select>
-
-          <button
-            type="button"
-            aria-pressed={unwatchedOnly}
-            onClick={() => setUnwatchedOnly((v) => !v)}
-            className={`h-11 rounded-[var(--sc-radius-md)] border px-3.5 text-xs font-semibold transition cursor-pointer ${
-              unwatchedOnly
-                ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
-                : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)]'
-            }`}
-          >
-            Não assistidos
-          </button>
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--sc-text-muted)]">
-          <span className="sc-tabular">
-            {loadingPool ? 'Buscando sugestões atualizadas...' : `${candidates.length} opções prontas para o sorteio`}
-          </span>
-          <button
-            type="button"
-            onClick={() => setSeed(Date.now())}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)] cursor-pointer"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Renovar opções
-          </button>
+          {selectedThemes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSelectedThemes([])}
+              className="ml-1 inline-flex h-9 items-center px-2 text-xs font-semibold text-[var(--sc-text-muted)] hover:text-[var(--sc-accent)] cursor-pointer"
+            >
+              Limpar
+            </button>
+          )}
         </div>
       </div>
 

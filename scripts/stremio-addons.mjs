@@ -426,7 +426,7 @@ async function translateTextChunk(text, { sl = 'auto', tl = 'pt', timeoutMs = 25
   return data[0].map((part) => (Array.isArray(part) ? String(part[0] || '') : '')).join('') || clean
 }
 
-async function translatePtToEn(query) {
+export async function translatePtToEn(query) {
   const clean = String(query || '').trim()
   if (!clean) return ''
   const key = clean.toLowerCase()
@@ -873,10 +873,12 @@ export async function queryAddonSubtitles(database, { type, id }) {
     .sort((a, b) => subtitleLanguageRank(a.lang) - subtitleLanguageRank(b.lang))
 }
 
-export async function searchAddonFallback(query, database = null) {
+export async function searchAddonFallback(query, database = null, options = {}) {
   const q = String(query || '').trim()
   if (!q) return []
-  const cacheKey = `search:${q.toLowerCase()}`
+  const preferEnQuery = String(options?.preferEnQuery || '').trim()
+  const skipRawImdb = Boolean(options?.skipRawImdb && preferEnQuery)
+  const cacheKey = `search:${q.toLowerCase()}:${preferEnQuery.toLowerCase()}:${skipRawImdb ? '1' : '0'}`
   const cached = getCachedAddonResponse(cacheKey)
   if (cached) return cached
 
@@ -907,7 +909,8 @@ export async function searchAddonFallback(query, database = null) {
     return await localizeMetasTitlesToPtBr(database, idMetas)
   }
 
-  const imdbPromise = fetch(`https://v3.sg.media-imdb.com/suggestion/x/${encodeURIComponent(q)}.json`, {
+  const imdbTerm = skipRawImdb ? preferEnQuery : q
+  const imdbPromise = fetch(`https://v3.sg.media-imdb.com/suggestion/x/${encodeURIComponent(imdbTerm)}.json`, {
     headers: { 'User-Agent': ADDON_USER_AGENT, Accept: 'application/json' },
     signal: AbortSignal.timeout(3500),
   })
@@ -939,8 +942,10 @@ export async function searchAddonFallback(query, database = null) {
     })
     .catch(() => [])
 
-  const enQuery = await translatePtToEn(q)
-  const cinemetaTerms = [...new Set([q, enQuery].map((t) => t.trim()).filter(Boolean))]
+  const enQuery = preferEnQuery || (await translatePtToEn(q))
+  const cinemetaTerms = skipRawImdb
+    ? [enQuery]
+    : [...new Set([q, enQuery].map((t) => t.trim()).filter(Boolean))]
   const cinemetaPromises = cinemetaTerms.flatMap((term) =>
     ['movie', 'series'].map(async (type) => {
       const url = `https://v3-cinemeta.strem.io/catalog/${type}/top/search=${encodeURIComponent(term)}.json`
@@ -948,7 +953,7 @@ export async function searchAddonFallback(query, database = null) {
       if (!res.ok) return []
       const data = await res.json().catch(() => ({}))
       const metas = Array.isArray(data?.metas) ? data.metas : []
-      return metas.slice(0, 10).map((meta) => ({
+      return metas.slice(0, 12).map((meta) => ({
         id: String(meta.id || ''),
         type: String(meta.type || type),
         name: String(meta.name || 'Sem título'),
@@ -956,6 +961,7 @@ export async function searchAddonFallback(query, database = null) {
         background: typeof meta.background === 'string' ? meta.background : null,
         description: typeof meta.description === 'string' ? meta.description : '',
         releaseInfo: meta.releaseInfo ? String(meta.releaseInfo) : null,
+        imdbRating: meta.imdbRating ? Number(meta.imdbRating) : null,
         genres: Array.isArray(meta.genres) ? meta.genres.filter((g) => typeof g === 'string') : [],
         addonName: 'Cinemeta',
       }))

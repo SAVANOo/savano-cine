@@ -63,6 +63,28 @@ export function playReelTick(intensity = 0.6): void {
   }
 }
 
+/** Ascending mechanical ratchet tick while holding the spin button. */
+export function playChargeTick(progress01: number): void {
+  try {
+    const ctx = getAudioContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(280 + Math.min(1, Math.max(0, progress01)) * 560, now)
+    osc.frequency.exponentialRampToValueAtTime(180, now + 0.03)
+    gain.gain.setValueAtTime(0.05 + progress01 * 0.05, now)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032)
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.start(now)
+    osc.stop(now + 0.034)
+  } catch {
+    // ignore
+  }
+}
+
 /** Heavy mechanical lock + warm shimmer when the reel stops on a winner. */
 export function playReelLock(): void {
   try {

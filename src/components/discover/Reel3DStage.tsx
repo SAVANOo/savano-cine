@@ -1,9 +1,9 @@
-import { Check, Info, Play, Plus, Shuffle, Ticket } from 'lucide-react'
-import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from 'motion/react'
+import { Check, Info, Play, Plus, Shuffle, Ticket, Zap } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { LibraryItem } from '../../domain/catalog'
 import { SPRING_CINEMATIC, SPRING_TACTILE } from '../../domain/motionPresets'
-import { playReelLock, playReelTick } from '../../domain/soundFx'
+import { playChargeTick, playReelLock, playReelTick } from '../../domain/soundFx'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { fireCinemaConfetti, type SurpriseCandidate } from './surpriseTypes'
@@ -21,6 +21,8 @@ export function Reel3DStage({ candidates, onOpenCandidate, onToggleWatchlist }: 
   const rafRef = useRef<number | null>(null)
   const chargeRafRef = useRef<number | null>(null)
   const chargeStartRef = useRef<number | null>(null)
+  const chargePctRef = useRef(0)
+  const lastChargeStepRef = useRef(-1)
 
   const [spinning, setSpinning] = useState(false)
   const [chargePct, setChargePct] = useState(0)
@@ -29,18 +31,22 @@ export function Reel3DStage({ candidates, onOpenCandidate, onToggleWatchlist }: 
   const [winnerIndex, setWinnerIndex] = useState<number | null>(null)
   const [winnerCandidate, setWinnerCandidate] = useState<SurpriseCandidate | null>(null)
   const [spinHistory, setSpinHistory] = useState<SurpriseCandidate[]>([])
+  const [brokenPosters, setBrokenPosters] = useState<Set<string>>(() => new Set())
 
-  // 3D Tilt for Golden Ticket Winner
-  const ticketX = useMotionValue(0)
-  const ticketY = useMotionValue(0)
-  const ticketRotateX = useSpring(useTransform(ticketY, [-0.5, 0.5], [7, -7]), SPRING_TACTILE)
-  const ticketRotateY = useSpring(useTransform(ticketX, [-0.5, 0.5], [-8, 8]), SPRING_TACTILE)
+  const markPosterBroken = useCallback((url: string) => {
+    setBrokenPosters((prev) => {
+      if (prev.has(url)) return prev
+      const next = new Set(prev)
+      next.add(url)
+      return next
+    })
+  }, [])
 
   const reelPool = useMemo(() => {
     if (candidates.length === 0) return []
     const expanded: SurpriseCandidate[] = []
-    while (expanded.length < 36) expanded.push(...candidates)
-    return expanded.slice(0, 40)
+    while (expanded.length < 76) expanded.push(...candidates)
+    return expanded.slice(0, 76)
   }, [candidates])
 
   useEffect(() => {
@@ -69,8 +75,21 @@ export function Reel3DStage({ candidates, onOpenCandidate, onToggleWatchlist }: 
       setWinnerIndex(null)
       setWinnerCandidate(null)
 
-      const minIdx = Math.min(reelPool.length - 5, 18 + Math.round((powerBoost / 100) * 8))
-      const maxIdx = Math.max(minIdx, reelPool.length - 5)
+      // Map powerBoost (0..100) to real distance & duration
+      let minIdx = 16
+      let maxIdx = 20
+      let durationMs = 1350
+      if (powerBoost >= 75) {
+        minIdx = 58
+        maxIdx = 66
+        durationMs = 2950
+      } else if (powerBoost >= 30) {
+        minIdx = 36
+        maxIdx = 42
+        durationMs = 2150
+      }
+      minIdx = Math.min(reelPool.length - 5, minIdx)
+      maxIdx = Math.max(minIdx, Math.min(reelPool.length - 4, maxIdx))
       const targetIdx = minIdx + Math.floor(Math.random() * (maxIdx - minIdx + 1))
 
       const centerOffset = stageWidth / 2 - 66
@@ -89,7 +108,6 @@ export function Reel3DStage({ candidates, onOpenCandidate, onToggleWatchlist }: 
       }
 
       const startScroll = 0
-      const durationMs = 1750 + Math.round((powerBoost / 100) * 550)
       const startTime = performance.now()
       let lastTickSlot = -1
 
@@ -118,6 +136,9 @@ export function Reel3DStage({ candidates, onOpenCandidate, onToggleWatchlist }: 
           }
           playReelLock()
           void fireCinemaConfetti()
+          if (powerBoost >= 75) {
+            window.setTimeout(() => void fireCinemaConfetti(), 180)
+          }
           setSpinning(false)
         }
       }
@@ -130,10 +151,18 @@ export function Reel3DStage({ candidates, onOpenCandidate, onToggleWatchlist }: 
   const beginCharge = () => {
     if (spinning) return
     chargeStartRef.current = performance.now()
+    chargePctRef.current = 0
+    lastChargeStepRef.current = -1
     const tick = (now: number) => {
       if (chargeStartRef.current === null) return
-      const pct = Math.min(100, ((now - chargeStartRef.current) / 900) * 100)
+      const pct = Math.min(100, ((now - chargeStartRef.current) / 1000) * 100)
+      chargePctRef.current = pct
       setChargePct(pct)
+      const step = Math.floor(pct / 12)
+      if (step > lastChargeStepRef.current && pct > 4) {
+        lastChargeStepRef.current = step
+        playChargeTick(pct / 100)
+      }
       if (pct < 100) {
         chargeRafRef.current = requestAnimationFrame(tick)
       }
@@ -143,14 +172,30 @@ export function Reel3DStage({ candidates, onOpenCandidate, onToggleWatchlist }: 
 
   const releaseCharge = () => {
     if (chargeStartRef.current === null) return
-    const boost = chargePct
+    const boost = chargePctRef.current
     chargeStartRef.current = null
+    chargePctRef.current = 0
+    lastChargeStepRef.current = -1
     if (chargeRafRef.current) cancelAnimationFrame(chargeRafRef.current)
     setChargePct(0)
     launchSpin(boost)
   }
 
   const centerOffset = stageWidth / 2 - 66
+  const isCharging = chargePct > 2
+  const effectiveScroll = spinning ? scrollPx : Math.max(0, scrollPx - (chargePct / 100) * 64)
+
+  const buttonLabel = spinning
+    ? 'Girando...'
+    : isCharging
+      ? chargePct >= 75
+        ? 'TURBO 3x · Solte!'
+        : chargePct >= 35
+          ? 'Força média · 2x'
+          : 'Carregando · 1x'
+      : winnerCandidate
+        ? 'Girar de novo'
+        : 'Girar Roleta'
 
   return (
     <div className="flex flex-col gap-5 rounded-[var(--sc-radius-xl)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/90 p-5 backdrop-blur-md">
@@ -158,36 +203,50 @@ export function Reel3DStage({ candidates, onOpenCandidate, onToggleWatchlist }: 
         <div>
           <h2 className="m-0 text-lg font-bold text-[var(--sc-text-primary)]">Projetor 35mm — Roleta Cilíndrica</h2>
           <p className="mt-0.5 mb-0 text-xs text-[var(--sc-text-secondary)]">
-            Clique para girar ou segure o botão para acumular força no tambor.
+            Clique para um giro rápido ou segure para tensionar o tambor e lançar no modo Turbo.
           </p>
         </div>
-        <div className="flex flex-col items-end gap-1.5">
-          <Button
-            variant="primary"
-            size="lg"
-            disabled={spinning}
-            onPointerDown={beginCharge}
-            onPointerUp={releaseCharge}
-            onPointerLeave={() => {
-              if (chargeStartRef.current !== null) releaseCharge()
-            }}
-            onClick={() => {
-              // Keyboard activation (Enter/Space) triggers immediate spin
-              if (chargeStartRef.current === null && !spinning) launchSpin(0)
-            }}
-          >
-            <Shuffle className="h-4 w-4" />
-            {spinning ? 'Girando...' : winnerCandidate ? 'Girar de novo' : 'Girar Roleta'}
-          </Button>
-          {chargePct > 4 && (
-            <div className="h-1 w-32 overflow-hidden rounded-full bg-[var(--sc-bg-surface)]">
-              <div
-                className="h-full bg-[var(--sc-accent)] transition-[width] duration-75"
-                style={{ width: `${chargePct}%` }}
-              />
-            </div>
+
+        <motion.button
+          type="button"
+          disabled={spinning}
+          onPointerDown={beginCharge}
+          onPointerUp={releaseCharge}
+          onPointerCancel={releaseCharge}
+          onPointerLeave={() => {
+            if (chargeStartRef.current !== null) releaseCharge()
+          }}
+          onClick={() => {
+            // Keyboard activation (Enter/Space) triggers immediate spin
+            if (chargeStartRef.current === null && !spinning) launchSpin(0)
+          }}
+          animate={{
+            scale: isCharging ? 0.97 : 1,
+            x: chargePct >= 75 ? [-1.5, 1.5, -1, 1, 0] : 0,
+            boxShadow: isCharging
+              ? `0 0 ${12 + Math.round(chargePct * 0.25)}px rgba(245, 158, 11, ${0.28 + (chargePct / 100) * 0.45})`
+              : '0 4px 16px rgba(0,0,0,0.2)',
+          }}
+          transition={
+            chargePct >= 75
+              ? { x: { repeat: Infinity, duration: 0.16 }, scale: SPRING_TACTILE }
+              : SPRING_TACTILE
+          }
+          className="relative inline-flex min-h-12 min-w-[216px] select-none items-center justify-center gap-2 overflow-hidden rounded-[var(--sc-radius-md)] border border-[var(--sc-accent)] bg-[var(--sc-accent)] px-5 text-sm font-extrabold text-[var(--sc-accent-ink)] transition-opacity disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+        >
+          {/* Energetic charge fill overlay */}
+          {isCharging && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 bg-gradient-to-r from-amber-300/45 via-yellow-200/70 to-white/80 transition-[width] duration-75"
+              style={{ width: `${chargePct}%` }}
+            />
           )}
-        </div>
+          <span className="relative z-10 inline-flex items-center gap-2">
+            {chargePct >= 75 ? <Zap className="h-4 w-4 fill-current" /> : <Shuffle className="h-4 w-4" />}
+            <span>{buttonLabel}</span>
+          </span>
+        </motion.button>
       </div>
 
       {/* 3D Cylindrical Drum Stage */}
@@ -195,10 +254,27 @@ export function Reel3DStage({ candidates, onOpenCandidate, onToggleWatchlist }: 
         ref={stageRef}
         className="sc-perspective-1000 relative h-64 overflow-hidden rounded-[var(--sc-radius-lg)] border border-[var(--sc-border-strong)] bg-[var(--sc-bg-canvas)]"
       >
+        {/* Drum Tension HUD while holding */}
+        <AnimatePresence>
+          {isCharging && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              className="sc-mono pointer-events-none absolute top-3 left-3 z-30 inline-flex items-center gap-1.5 rounded-full border border-[var(--sc-accent)]/60 bg-black/80 px-3 py-1 text-[11px] font-bold text-[var(--sc-accent)] backdrop-blur-md"
+            >
+              <Zap className="h-3 w-3 fill-current" />
+              Tensão do tambor · {Math.round(chargePct)}%
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Center Projector Needle */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-1/2 z-30 w-0.5 -translate-x-1/2 bg-[var(--sc-accent)]"
+          className={`pointer-events-none absolute inset-y-0 left-1/2 z-30 w-0.5 -translate-x-1/2 bg-[var(--sc-accent)] transition-shadow ${
+            isCharging ? 'shadow-[0_0_16px_rgba(245,158,11,0.95)]' : ''
+          }`}
         >
           <span className="absolute top-0 left-1/2 -translate-x-1/2 border-x-[8px] border-t-[10px] border-x-transparent border-t-[var(--sc-accent)]" />
           <span className="absolute bottom-0 left-1/2 -translate-x-1/2 border-x-[8px] border-b-[10px] border-x-transparent border-b-[var(--sc-accent)]" />
@@ -213,9 +289,8 @@ export function Reel3DStage({ candidates, onOpenCandidate, onToggleWatchlist }: 
         {/* Drum Track */}
         <div className="relative h-full w-full">
           {reelPool.map((item, idx) => {
-            const x = idx * SLOT_STRIDE - scrollPx
+            const x = idx * SLOT_STRIDE - effectiveScroll
             const distFromCenter = x - centerOffset
-            // Skip rendering items way outside the stage
             if (x < -220 || x > stageWidth + 220) return null
 
             const normalized = Math.max(-1, Math.min(1, distFromCenter / (stageWidth * 0.48)))
@@ -223,6 +298,7 @@ export function Reel3DStage({ candidates, onOpenCandidate, onToggleWatchlist }: 
             const scale = 1 - Math.abs(normalized) * 0.22
             const opacity = 1 - Math.abs(normalized) * 0.55
             const isWinner = winnerIndex === idx
+            const showPoster = Boolean(item.poster && !brokenPosters.has(item.poster))
 
             return (
               <div
@@ -240,11 +316,17 @@ export function Reel3DStage({ candidates, onOpenCandidate, onToggleWatchlist }: 
                 }`}
               >
                 <div className="aspect-[2/3] w-full overflow-hidden rounded-[var(--sc-radius-sm)] bg-[var(--sc-bg-elevated)]">
-                  {item.poster ? (
-                    <img src={item.poster} alt={item.title} className="h-full w-full object-cover" />
+                  {showPoster ? (
+                    <img
+                      src={item.poster!}
+                      alt={item.title}
+                      className="h-full w-full object-cover"
+                      onError={() => markPosterBroken(item.poster!)}
+                    />
                   ) : (
-                    <div className="flex h-full items-center justify-center p-2 text-center text-[11px] font-semibold text-[var(--sc-text-secondary)]">
-                      {item.title}
+                    <div className="flex h-full flex-col items-center justify-center bg-gradient-to-br from-[#1b1f2a] via-[#12141a] to-[#090a0d] p-2 text-center">
+                      <span className="line-clamp-3 text-[11px] font-semibold text-white/90">{item.title}</span>
+                      {item.year && <span className="sc-tabular mt-1 text-[10px] text-white/55">{item.year}</span>}
                     </div>
                   )}
                 </div>
@@ -258,25 +340,15 @@ export function Reel3DStage({ candidates, onOpenCandidate, onToggleWatchlist }: 
         </div>
       </div>
 
-      {/* Golden Ticket 3D Winner Reveal */}
+      {/* Static, Straight Golden Ticket Winner Card */}
       <AnimatePresence mode="wait">
         {winnerCandidate && (
           <motion.div
             key={winnerCandidate.key}
-            initial={{ opacity: 0, y: 18, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -10 }}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
             transition={SPRING_CINEMATIC}
-            onPointerMove={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect()
-              ticketX.set((e.clientX - rect.left) / rect.width - 0.5)
-              ticketY.set((e.clientY - rect.top) / rect.height - 0.5)
-            }}
-            onPointerLeave={() => {
-              ticketX.set(0)
-              ticketY.set(0)
-            }}
-            style={{ rotateX: ticketRotateX, rotateY: ticketRotateY, transformPerspective: 900 }}
             className="relative flex flex-col gap-4 overflow-hidden rounded-[var(--sc-radius-lg)] border border-[var(--sc-accent)]/55 bg-gradient-to-br from-[var(--sc-accent-soft)] via-[var(--sc-bg-surface)] to-[var(--sc-bg-elevated)] p-5 shadow-[var(--sc-shadow-card)] sm:flex-row sm:items-center"
           >
             {/* Spotlight Beam */}
@@ -284,12 +356,17 @@ export function Reel3DStage({ candidates, onOpenCandidate, onToggleWatchlist }: 
               aria-hidden="true"
               className="pointer-events-none absolute -top-24 left-1/2 h-48 w-72 -translate-x-1/2 rounded-full bg-[var(--sc-accent)]/15 blur-3xl"
             />
-            {winnerCandidate.poster && (
+            {winnerCandidate.poster && !brokenPosters.has(winnerCandidate.poster) ? (
               <img
                 src={winnerCandidate.poster}
                 alt={winnerCandidate.title}
+                onError={() => markPosterBroken(winnerCandidate.poster!)}
                 className="relative z-10 aspect-[2/3] w-28 shrink-0 rounded-[var(--sc-radius-sm)] border border-[var(--sc-accent)]/40 object-cover shadow-xl"
               />
+            ) : (
+              <div className="relative z-10 flex aspect-[2/3] w-28 shrink-0 flex-col items-center justify-center rounded-[var(--sc-radius-sm)] border border-[var(--sc-accent)]/40 bg-[#12141a] p-2 text-center shadow-xl">
+                <span className="line-clamp-3 text-xs font-bold text-white/90">{winnerCandidate.title}</span>
+              </div>
             )}
             <div className="relative z-10 min-w-0 flex-1">
               <div className="mb-2 flex flex-wrap items-center gap-1.5">
