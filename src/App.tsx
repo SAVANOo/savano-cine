@@ -7,6 +7,7 @@ import { MediaCarousel } from './components/home/MediaCarousel'
 import { UnifiedCarouselRow, type UnifiedCarouselItem } from './components/home/UnifiedCarouselRow'
 import { CommandPalette } from './components/layout/CommandPalette'
 import { AppFooter } from './components/layout/AppFooter'
+import { NotFoundView } from './components/layout/NotFoundView'
 import { Sidebar } from './components/layout/Sidebar'
 import { MediaCard } from './components/media/MediaCard'
 import type {
@@ -113,6 +114,15 @@ function getInitialKindFromUrl(): 'Todos' | 'Local' | 'Online' | 'Filme' | 'Sér
   return VIEW_TO_KIND[key as keyof typeof VIEW_TO_KIND] ?? 'Todos'
 }
 
+function isKnownPath(pathname: string): boolean {
+  const clean = pathname.replace(/^\/+|\/+$/g, '').toLowerCase()
+  if (!clean) return true
+  if (/^(series|movies)\/[^/]+$/.test(clean)) return true
+  if (/^online\/[^/]+\/.+$/.test(clean)) return true
+  if (clean === 'comunidade') return true
+  return clean in VIEW_TO_KIND
+}
+
 function getInitialAddonItemFromUrl(): AddonMetaSummary | null {
   if (typeof window === 'undefined') return null
   const sp = new URLSearchParams(window.location.search)
@@ -152,6 +162,11 @@ export function App() {
   const [remoteSessionCode, setRemoteSessionCode] = useState<string>(() => {
     if (typeof window === 'undefined') return ''
     return new URLSearchParams(window.location.search).get('remote')?.trim() || ''
+  })
+  const [notFound, setNotFound] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false
+    if (new URLSearchParams(window.location.search).has('remote')) return false
+    return !isKnownPath(window.location.pathname)
   })
   const [activeKind, setActiveKind] = useState<'Todos' | 'Local' | 'Online' | 'Filme' | 'Série' | 'Continuar' | 'Descobrir' | 'Social' | 'Calendário'>(() => getInitialKindFromUrl())
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -693,6 +708,7 @@ export function App() {
         setAdminOpen(false)
       }
       setActiveKind(getInitialKindFromUrl())
+      setNotFound(!isKnownPath(window.location.pathname))
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
@@ -1265,6 +1281,18 @@ export function App() {
           }}
         />
       </Suspense>
+    )
+  }
+
+  if (notFound) {
+    return (
+      <NotFoundView
+        onGoHome={() => {
+          setNotFound(false)
+          window.history.replaceState(null, '', '/')
+          goHome()
+        }}
+      />
     )
   }
 

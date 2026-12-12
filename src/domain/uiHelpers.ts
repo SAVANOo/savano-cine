@@ -148,6 +148,8 @@ export type PlayableMedia = {
   startPosition?: number
   duration?: number
   poster?: string
+  thumbnailUrl?: string
+  progress?: number
   nextEpisode?: PlayableMedia
   showTitle?: string
   showSeasons?: Season[]
@@ -175,6 +177,9 @@ export function findNextEpisode(item: LibraryItem, currentMediaId?: string): Pla
     overview: item.overview,
     year: item.year,
     startPosition: 0,
+    poster: item.artwork?.posterUrl,
+    thumbnailUrl: next.ep.thumbnailUrl,
+    progress: next.ep.progress,
     showTitle: item.title,
     showSeasons: item.seasons,
     nextEpisode: findNextEpisode(item, next.ep.mediaId),
