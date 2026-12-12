@@ -93,3 +93,34 @@ test('loadReferralFeed falls back to the local file when the remote feed is unav
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('readLocalReferralFeed merges the owner-only personal feed from data/', async () => {
+  const { readPersonalReferralFeed } = await import('../../scripts/addons-referencia.mjs')
+  const root = mkdtempSync(path.join(tmpdir(), 'sc-feed-merge-'))
+  try {
+    mkdirSync(path.join(root, 'public'), { recursive: true })
+    mkdirSync(path.join(root, 'data'), { recursive: true })
+    writeFileSync(
+      path.join(root, 'public', 'addons-referencia.json'),
+      JSON.stringify({ version: 1, addons: [{ name: 'Publico', manifestUrl: VALID, default: true }] }),
+    )
+    assert.equal(readPersonalReferralFeed(root), null)
+    assert.equal(readLocalReferralFeed(root).addons.length, 1)
+
+    writeFileSync(
+      path.join(root, 'data', 'addons-referencia.local.json'),
+      JSON.stringify({
+        version: 1,
+        addons: [
+          { name: 'Pessoal', manifestUrl: 'https://meu.addon/manifest.json' },
+          { name: 'Duplicado', manifestUrl: VALID },
+        ],
+      }),
+    )
+    const merged = readLocalReferralFeed(root)
+    assert.deepEqual(merged.addons.map((a) => a.name), ['Publico', 'Pessoal'])
+    assert.equal(merged.addons[1].default, false)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
