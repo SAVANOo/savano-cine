@@ -4,11 +4,12 @@ Documento oficial do sistema visual aprovado em [design-preview.html](file:///C:
 
 ---
 
-## 1. Tipografia Aprovada
+## 1. Tipografia Aprovada (Auto-hospedada)
 
-- **Display / Títulos (`--sc-font-display`):** `Outfit` (`500`, `600`, `700`, `800`) com `letter-spacing: -0.02em`.
-- **Corpo / UI (`--sc-font-sans`):** `Instrument Sans` (`400`, `500`, `600`, `700`).
-- **Métricas / Timers / Latências (`--sc-font-mono`):** `JetBrains Mono` (`500`, `600`) com `font-variant-numeric: tabular-nums`.
+- **Display / Títulos (`--sc-font-display`):** `Space Grotesk` (`500`, `600`, `700`) auto-hospedada em `public/fonts/space-grotesk-*.woff2` (licença **SIL OFL 1.1**).
+- **Corpo / UI (`--sc-font-sans`):** `Plus Jakarta Sans` (`400`, `500`, `600`, `700`) auto-hospedada em `public/fonts/plus-jakarta-sans-*.woff2` (licença **SIL OFL 1.1**).
+- **Métricas / Timers / Latências (`--sc-font-mono`):** `JetBrains Mono` (`500`, `600`) auto-hospedada em `public/fonts/jetbrains-mono-*.woff2` (licença **SIL OFL 1.1**) com `font-variant-numeric: tabular-nums`.
+- **Carregamento offline:** `src/styles/fonts.css` declara `@font-face` com `font-display: swap` e `index.html` faz `preload` dos pesos principais (`plus-jakarta-sans-400.woff2` e `space-grotesk-700.woff2`) sem nenhuma dependência de CDN externo.
 - **Regra numérica:** todo contador, nota, duração, progresso `%`, timer de player e latência P95 deve aplicar `tabular-nums`.
 
 ---
@@ -68,3 +69,14 @@ Documento oficial do sistema visual aprovado em [design-preview.html](file:///C:
   3. Grids simétricos de 3 cards iguais para KPIs/recursos.
   4. *Eyebrows* em caixa alta acima de todo título sem necessidade real.
   5. Ícones pulsantes, brilho neon, spam de ícones Lucide e textos hardcoded escuros.
+
+---
+
+## 5. Hierarquia de CTA, Rodapé Funcional & Microinterações (`Rule 8.5`)
+
+- **Sistema de CTA (`src/components/ui/Button.tsx`):**
+  - `primary` (`--sc-accent` / `--sc-accent-ink`) ou `light` (em superfícies escuras de Hero) para a ação principal única da tela (`Assistir`, `Entrar`).
+  - `secondary` e `ghost` para ações complementares (`Minha lista` com `aria-pressed`, `Mais informações`).
+  - Transições restritas a `transform`, `background-color`, `border-color`, `color`, `opacity` (`150ms`, `cubic-bezier(.2,.8,.2,1)`), `active:scale-[0.98]` e `motion-reduce:transition-none`.
+- **Rodapé Funcional (`src/components/layout/AppFooter.tsx`):** versão do app (`__APP_VERSION__`), contagem real de fontes online (`online/total`) e atalhos de teclado verificados (`/`, `Ctrl K`, `F`).
+- **Abertura Cinematográfica (`ProfileGate.tsx` & `src/index.css`):** facho de luz CSS puro (`.sc-cinema-beam`) usando apenas `transform` e `opacity`, desabilitado automaticamente em `prefers-reduced-motion: reduce`.

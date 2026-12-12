@@ -138,3 +138,32 @@ Permitir que o usuário utilize o app Android apenas configurando addons e/ou ap
 ## 7. Motor de Recomendação Personalizada Multi-Sinal + MMR (2026-12-11)
 - **Vetor de Gosto do Perfil (`scripts/recommendations-engine.mjs`):** combina `ratings` (`>= 7` positivo, `<= 4` negativo), `watch_progress` com decaimento temporal exponencial (30 dias), `watchlist` e indicações recebidas na Comunidade (`+8`), calculando similaridade cosseno em gêneros (peso 3), década (peso 1) e tokens de sinopse (peso 0.5).
 - **Diversidade MMR (`λ = 0.62`):** evita fileiras repetitivas da mesma franquia/gênero e equilibra Acervo Local (com selo `HardDrive` de disponibilidade local) e catálogos Online do Cinemeta/Addons PT-BR em uma única fila fixa logo após *Em alta*.
+
+
+---
+
+## 8. Frente Frontend Craft — Referências de Acabamento (2026-12-11)
+
+Referências a incorporar (`Rule 8.5` do playbook): `motionsites.ai` / MotionSites Studio (movimento cinematográfico), `cta.gallery` (CTAs), `fontshare.com` (tipografia), `footer.design` (rodapé), `60fps.design` (microinterações).
+
+| Achado no código | Situação | Oportunidade |
+| --- | --- | --- |
+| `index.html` carrega `Outfit`, `Instrument Sans` e `JetBrains Mono` via `fonts.googleapis.com` | Dependência externa em runtime; incompatível com o APK autônomo offline (Ciclo 5) | Auto-hospedar `woff2` (candidatas Fontshare em `public/fonts/`, comparadas em `docs/design-preview.html` §6.1) |
+| Não há `<footer>` em `src/components` | Fim de página sem fechamento | Rodapé funcional: versão, status de addons/servidor, atalhos |
+| CTAs (`Assistir`, `Minha lista`, `Entrar`) estilizados por componente | Sem hierarquia única | Sistema de CTA em `components/ui` |
+| Hover/press em `Cards`, `HeroCarousel`, `CinemaDock` | Sem auditoria de timing/easing | Catálogo guiado por `60fps.design` |
+| Seleção de perfil / hero | Sem abertura cinematográfica | Protótipo leve em CSS; WebGL só se o orçamento em TV permitir |
+
+**Riscos:** performance em Android TV, `prefers-reduced-motion`, licença das fontes (SIL OFL 1.1 registrada em `docs/style-guide.md`), prompt injection em prompts de terceiros, vazamento de dados para editores online. Cartões `FC-1…FC-7` em `docs/kanban.md`.
+
+### Auditoria de Microinterações (`FC-3` · ref. `60fps.design`)
+
+| Componente | Padrão Atual Observado | Alvo / Ação |
+| --- | --- | --- |
+| `Button.tsx` | `transition-[transform,background-color,border-color,color,opacity] duration-150 ease-[cubic-bezier(.2,.8,.2,1)] active:scale-[0.98] motion-reduce:transition-none` | Conforme (`150ms`, GPU-composited) |
+| `MediaCard.tsx` | `SPRING_TACTILE` (`motion`) para lift/tilt + menu contextual via `Escape` | Conforme (`transform`/`opacity`) |
+| `HeroCarousel.tsx` | `SPRING_CINEMATIC` + indicador de progresso via `scaleX` com `transformOrigin: 'left'`; pills usam `w-8`/`w-2.5` (`transition-all`) | Manter `scaleX` na barra ativa; evitar `transition-all` em futuras revisões de pills |
+| `CinemaDock.tsx` | `SPRING_TACTILE` nos botões de transporte e slider 0–300% | Conforme (`transform`/`opacity`) |
+| `PlayerTrackMenu.tsx` | Popover duas colunas com toggle direto sem animação bloqueante | Conforme (`<= 200ms`) |
+| `Sidebar.tsx` | `SPRING_TACTILE` nas abas + `transition-all duration-300` no header sticky | Manter `SPRING_TACTILE`; restringir `transition-all` para `transition-colors` em futuras refatorações |
+| `ProfileGate.tsx` | `STAGGER_CONTAINER` / `SPRING_TACTILE` + `.sc-cinema-beam` (`transform`/`opacity`) | Conforme e protegido por `prefers-reduced-motion` |

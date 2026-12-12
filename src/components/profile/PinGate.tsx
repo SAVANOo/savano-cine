@@ -67,7 +67,7 @@ export function PinGate({ onUnlocked }: PinGateProps) {
           className="w-full rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-4 py-2.5 text-center text-lg tracking-widest text-[var(--sc-text-primary)] outline-none focus:border-[var(--sc-accent)]"
         />
         {error ? <p className="text-xs text-red-400">{error}</p> : null}
-        <Button type="submit" className="w-full" disabled={submitting}>
+        <Button type="submit" variant="primary" className="w-full" disabled={submitting} aria-busy={submitting || undefined}>
           {submitting ? 'Verificando...' : 'Entrar'}
         </Button>
       </form>

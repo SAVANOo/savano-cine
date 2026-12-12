@@ -261,6 +261,109 @@
         border: 1px solid var(--sc-border-subtle); font-size: 0.85rem;
       }
       .tel-row + .tel-row { margin-top: 8px; }
+      /* Fontshare self-hosted */
+@font-face{font-family:'General Sans';src:url('../public/fonts/general-sans-400.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'General Sans';src:url('../public/fonts/general-sans-500.woff2') format('woff2');font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:'General Sans';src:url('../public/fonts/general-sans-600.woff2') format('woff2');font-weight:600;font-style:normal;font-display:swap}
+@font-face{font-family:'Clash Display';src:url('../public/fonts/clash-display-500.woff2') format('woff2');font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:'Clash Display';src:url('../public/fonts/clash-display-600.woff2') format('woff2');font-weight:600;font-style:normal;font-display:swap}
+@font-face{font-family:'Clash Display';src:url('../public/fonts/clash-display-700.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:'Satoshi';src:url('../public/fonts/satoshi-400.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'Satoshi';src:url('../public/fonts/satoshi-500.woff2') format('woff2');font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:'Satoshi';src:url('../public/fonts/satoshi-700.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:'Cabinet Grotesk';src:url('../public/fonts/cabinet-grotesk-500.woff2') format('woff2');font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:'Cabinet Grotesk';src:url('../public/fonts/cabinet-grotesk-700.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:'Cabinet Grotesk';src:url('../public/fonts/cabinet-grotesk-800.woff2') format('woff2');font-weight:800;font-style:normal;font-display:swap}
+@font-face{font-family:'Switzer';src:url('../public/fonts/cabinet-grotesk-400.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'Switzer';src:url('../public/fonts/cabinet-grotesk-500.woff2') format('woff2');font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:'Switzer';src:url('../public/fonts/cabinet-grotesk-600.woff2') format('woff2');font-weight:600;font-style:normal;font-display:swap}
+@font-face{font-family:'Switzer';src:url('../public/fonts/cabinet-grotesk-700.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap}
+
+
+      /* ===== FC-1: Frente Frontend Craft (Fontshare auto-hospedada) ===== */
+      :root[data-font="clash"] {
+        --sc-font-display: "Clash Display", system-ui, sans-serif;
+        --sc-font-sans: "General Sans", system-ui, sans-serif;
+      }
+      :root[data-font="cabinet"] {
+        --sc-font-display: "Cabinet Grotesk", system-ui, sans-serif;
+        --sc-font-sans: "Satoshi", system-ui, sans-serif;
+      }
+      :root[data-font="clash"] h1, :root[data-font="clash"] h2, :root[data-font="clash"] h3, :root[data-font="clash"] .fc-title { letter-spacing: 0; word-spacing: 0.12em; }
+      .studio-bar .seg { flex-wrap: wrap; max-width: 100%; }
+      .controls-group { max-width: 100%; }
+      .fc-h { margin: 28px 0 8px; font-size: 1.02rem; }
+      .fc-note { font-size: 0.82rem; margin: 8px 0 0; color: var(--sc-text-secondary); }
+      .fc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+      @media (max-width: 900px) { .fc-grid { grid-template-columns: 1fr; } }
+      .fc-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+      .fc-sample p { margin: 4px 0; }
+      .fc-title { font-family: var(--d); font-weight: 700; font-size: 1.7rem; letter-spacing: -0.01em; word-spacing: 0.06em; line-height: 1.1; }
+      .fc-body { font-family: var(--s); font-weight: 500; color: var(--sc-text-secondary); }
+
+      .fc-cta {
+        min-height: 44px; padding: 0 20px; border-radius: 10px; border: 1px solid transparent;
+        font-family: var(--sc-font-sans); font-weight: 600; font-size: 0.92rem; cursor: pointer;
+        display: inline-flex; align-items: center; gap: 8px;
+        transition: transform 160ms cubic-bezier(.2,.8,.2,1), background 160ms ease, border-color 160ms ease;
+      }
+      .fc-cta:active { transform: scale(0.98); }
+      .fc-cta:focus-visible, .fc-toggle:focus-visible, .fc-avatar:focus-visible, .fc-poster:focus-visible {
+        outline: 3px solid var(--sc-accent-hover); outline-offset: 3px;
+      }
+      .fc-cta--primary { background: var(--sc-accent); color: var(--sc-accent-ink); }
+      .fc-cta--primary:hover:not(:disabled) { background: var(--sc-accent-hover); }
+      .fc-cta--secondary { background: var(--sc-bg-surface-hover); color: var(--sc-text-primary); border-color: var(--sc-border-strong); }
+      .fc-cta--secondary:hover { border-color: var(--sc-accent); }
+      .fc-cta--ghost { background: transparent; color: var(--sc-text-secondary); }
+      .fc-cta--ghost:hover { color: var(--sc-text-primary); background: var(--sc-bg-surface); }
+      .fc-cta:disabled { opacity: 0.45; cursor: not-allowed; }
+      .fc-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: fc-rot 700ms linear infinite; }
+      @keyframes fc-rot { to { transform: rotate(360deg); } }
+      .fc-invite { display: grid; gap: 8px; justify-items: start; padding: 14px; border-radius: 12px; border: 1px dashed var(--sc-border-strong); }
+
+      .fc-footer {
+        display: flex; flex-wrap: wrap; gap: 18px 32px; align-items: center; justify-content: space-between;
+        padding: 16px 18px; border-radius: 14px; border: 1px solid var(--sc-border-subtle); background: var(--sc-bg-surface); font-size: 0.84rem;
+      }
+      .fc-footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+      .fc-footer-brand { display: flex; gap: 10px; align-items: baseline; }
+      .fc-footer a { color: var(--sc-accent); }
+      .fc-footer kbd { font-family: var(--sc-font-mono); padding: 1px 6px; border-radius: 6px; border: 1px solid var(--sc-border-strong); background: var(--sc-bg-elevated); }
+      .fc-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+      .fc-dot--ok { background: var(--sc-success); }
+      .fc-dot--warn { background: var(--sc-accent); }
+
+      .fc-poster { display: block; width: 160px; text-decoration: none; color: inherit; border-radius: 14px; transition: transform 200ms cubic-bezier(.2,.8,.2,1); }
+      .fc-poster-art { display: block; aspect-ratio: 2 / 3; border-radius: 10px; background: linear-gradient(160deg, #3a2a12, #12141a 70%); border: 1px solid var(--sc-border-subtle); }
+      .fc-poster-meta { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 0.82rem; transition: transform 200ms cubic-bezier(.2,.8,.2,1), opacity 200ms ease; opacity: 0.85; }
+      .fc-poster:hover, .fc-poster:focus-visible { transform: translateY(-4px) scale(1.03); }
+      .fc-poster:hover .fc-poster-meta, .fc-poster:focus-visible .fc-poster-meta { transform: translateY(2px); opacity: 1; }
+
+      .fc-toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--sc-border-strong); background: var(--sc-bg-surface-hover); color: var(--sc-text-primary); font-family: inherit; font-weight: 600; cursor: pointer; }
+      .fc-toggle svg { transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
+      .fc-toggle .fc-check { display: none; }
+      .fc-toggle[aria-pressed="true"] { border-color: var(--sc-accent); color: var(--sc-accent); }
+      .fc-toggle[aria-pressed="true"] svg { transform: scale(1.1); }
+      .fc-toggle[aria-pressed="true"] .fc-plus { display: none; }
+      .fc-toggle[aria-pressed="true"] .fc-check { display: inline; }
+
+      .fc-avatar { display: inline-flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; border: none; background: transparent; color: var(--sc-text-primary); font-family: inherit; font-weight: 600; cursor: pointer; border-radius: 16px; transition: transform 180ms cubic-bezier(.2,.8,.2,1); }
+      .fc-avatar span { width: 64px; height: 64px; border-radius: 16px; }
+      .fc-avatar:hover, .fc-avatar:focus-visible { transform: scale(1.06); }
+
+      .fc-hero { position: relative; overflow: hidden; border-radius: 18px; min-height: 280px; display: flex; align-items: flex-end; background: radial-gradient(120% 90% at 20% 0%, #1d212b 0%, var(--sc-bg-canvas) 70%); border: 1px solid var(--sc-border-subtle); }
+      .fc-hero-beam { position: absolute; top: -40%; left: 12%; width: 38%; height: 190%; background: linear-gradient(180deg, rgba(245,158,11,0.28), transparent 70%); transform: rotate(18deg); filter: blur(28px); animation: fc-sweep 9s ease-in-out infinite alternate; }
+      @keyframes fc-sweep { from { transform: rotate(18deg) translateX(-10%); opacity: 0.7; } to { transform: rotate(18deg) translateX(40%); opacity: 1; } }
+      .fc-hero-grain { position: absolute; inset: 0; opacity: 0.08; background-image: repeating-radial-gradient(circle at 0 0, #fff 0 1px, transparent 1px 3px); pointer-events: none; }
+      .fc-hero-copy { position: relative; padding: 28px; max-width: 520px; }
+      .fc-hero-copy h2 { margin: 0 0 6px; font-size: 2rem; line-height: 1.1; }
+      .fc-hero-copy p { margin: 0 0 16px; color: var(--sc-text-secondary); }
+      .fc-decisions { padding-left: 20px; line-height: 1.8; }
+      @media (prefers-reduced-motion: reduce) {
+        .fc-hero-beam, .fc-spin { animation: none; }
+        .fc-poster, .fc-poster-meta, .fc-toggle svg, .fc-avatar, .fc-cta { transition: none; }
+      }
     </style>
   </head>
   <body>
@@ -296,6 +399,8 @@
             <button type="button" data-set-font="jakarta" aria-pressed="true">Space + Jakarta</button>
             <button type="button" data-set-font="outfit" aria-pressed="false">Outfit + Instrument</button>
             <button type="button" data-set-font="syne" aria-pressed="false">Syne + Inter</button>
+            <button type="button" data-set-font="clash" aria-pressed="false">Clash + General Sans</button>
+            <button type="button" data-set-font="cabinet" aria-pressed="false">Cabinet + Satoshi</button>
           </div>
         </div>
       </header>
@@ -472,9 +577,155 @@
           </div>
         </div>
       </section>
+
+      <!-- 6. Frente Frontend Craft — Referências Externas (FC-1) -->
+      <section class="block" id="fc-referencias">
+        <div class="block-head">
+          <h2>6. Frente Frontend Craft — Referências Externas (FC-1)</h2>
+          <span>Aguardando aprovação ponto a ponto (Rule 3.12). Nada disto está na UI real ainda.</span>
+        </div>
+
+        <!-- 6.1 Tipografia -->
+        <h3 class="fc-h">6.1 Tipografia — Fontshare auto-hospedada (<code>public/fonts/*.woff2</code>)</h3>
+        <p class="muted fc-note">Hoje: Outfit + Instrument Sans via Google CDN. Alternativas abaixo (troque o par no seletor do topo). Licença ITF Free Font License (uso comercial permitido) — registrar no <code>style-guide.md</code> após aprovação. <code>JetBrains Mono</code> segue para métricas.</p>
+        <div class="fc-grid">
+          <div class="sub-card">
+            <h3>A · Atual — Outfit + Instrument Sans</h3>
+            <div class="fc-sample" style="--d: 'Outfit'; --s: 'Instrument Sans'">
+              <p class="fc-title">Duna: Parte Dois</p>
+              <p class="fc-body">Ficção científica · 2h 46min · Dublado e legendado</p>
+              <p class="mono">01:12:45 / 02:46:00 · 4,2 MB/s</p>
+            </div>
+          </div>
+          <div class="sub-card">
+            <h3>B · Clash Display + General Sans</h3>
+            <div class="fc-sample" style="--d: 'Clash Display'; --s: 'General Sans'">
+              <p class="fc-title">Duna: Parte Dois</p>
+              <p class="fc-body">Ficção científica · 2h 46min · Dublado e legendado</p>
+              <p class="mono">01:12:45 / 02:46:00 · 4,2 MB/s</p>
+            </div>
+          </div>
+          <div class="sub-card">
+            <h3>C · Cabinet Grotesk + Satoshi</h3>
+            <div class="fc-sample" style="--d: 'Cabinet Grotesk'; --s: 'Satoshi'">
+              <p class="fc-title">Duna: Parte Dois</p>
+              <p class="fc-body">Ficção científica · 2h 46min · Dublado e legendado</p>
+              <p class="mono">01:12:45 / 02:46:00 · 4,2 MB/s</p>
+            </div>
+          </div>
+        </div>
+        <p class="muted fc-note">Teste de acentuação: ação, coração, pôr do sol, À Procura da Felicidade, ÍNDICE · Peso total dos arquivos: ~45 KB por par (woff2).</p>
+
+        <!-- 6.2 CTA -->
+        <h3 class="fc-h">6.2 Sistema de CTA (ref. <code>cta.gallery</code>) — primário · secundário · fantasma · estados</h3>
+        <div class="fc-grid">
+          <div class="sub-card">
+            <h3>Hierarquia de ações no Hero</h3>
+            <div class="fc-row">
+              <button class="fc-cta fc-cta--primary" type="button">Assistir agora</button>
+              <button class="fc-cta fc-cta--secondary" type="button">Minha lista</button>
+              <button class="fc-cta fc-cta--ghost" type="button">Detalhes</button>
+            </div>
+            <p class="muted fc-note">Uma única ação primária por tela. Alvo mínimo 44px, foco visível, <code>:active</code> com <code>scale(.98)</code>.</p>
+          </div>
+          <div class="sub-card">
+            <h3>Estados</h3>
+            <div class="fc-row">
+              <button class="fc-cta fc-cta--primary" type="button" disabled>Indisponível</button>
+              <button class="fc-cta fc-cta--primary is-loading" type="button" aria-busy="true"><span class="fc-spin" aria-hidden="true"></span>Entrando</button>
+              <button class="fc-cta fc-cta--secondary" type="button" aria-pressed="true">Na lista</button>
+            </div>
+            <p class="muted fc-note">Loading usa a assinatura da marca no app real (Rule 5.8); aqui apenas indicativo.</p>
+          </div>
+          <div class="sub-card">
+            <h3>Convite de perfil (cadastro)</h3>
+            <div class="fc-invite">
+              <strong>Adicionar perfil à família</strong>
+              <span class="muted">Até 5 perfis, cada um com PIN e histórico próprios.</span>
+              <button class="fc-cta fc-cta--primary" type="button">Criar perfil</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6.3 Rodapé -->
+        <h3 class="fc-h">6.3 Rodapé funcional (ref. <code>footer.design</code>)</h3>
+        <p class="muted fc-note">Hoje não existe rodapé. Proposta: faixa sóbria no fim da Home/Configurações com versão, estado real do servidor/addons e atalhos.</p>
+        <footer class="fc-footer">
+          <div class="fc-footer-brand">
+            <strong>Savano Cine</strong>
+            <span class="mono">v2.3.0</span>
+          </div>
+          <ul class="fc-footer-status" aria-label="Estado do sistema">
+            <li><span class="fc-dot fc-dot--ok" aria-hidden="true"></span>Servidor local · <span class="mono">12 ms</span></li>
+            <li><span class="fc-dot fc-dot--ok" aria-hidden="true"></span>Addons · <span class="mono">4/4</span> ativos</li>
+            <li><span class="fc-dot fc-dot--warn" aria-hidden="true"></span>Capas · <span class="mono">18</span> pendentes</li>
+          </ul>
+          <ul class="fc-footer-links">
+            <li><kbd>/</kbd> Buscar</li>
+            <li><kbd>K</kbd> Pausar</li>
+            <li><kbd>F</kbd> Tela cheia</li>
+            <li><a href="#fc-referencias">Ajuda</a></li>
+          </ul>
+        </footer>
+
+        <!-- 6.4 Microinterações -->
+        <h3 class="fc-h">6.4 Microinterações (ref. <code>60fps.design</code>) — só <code>transform</code>/<code>opacity</code>, 150–300ms</h3>
+        <div class="fc-grid">
+          <div class="sub-card">
+            <h3>Card de título: hover/foco</h3>
+            <a class="fc-poster" href="#fc-referencias" aria-label="Exemplo de card">
+              <span class="fc-poster-art"></span>
+              <span class="fc-poster-meta"><strong>Duna: Parte Dois</strong><span class="mono">8,6</span></span>
+            </a>
+            <p class="muted fc-note">Eleva 4px e escala 1.03 em 200ms com <code>cubic-bezier(.2,.8,.2,1)</code>; metadados deslizam 6px.</p>
+          </div>
+          <div class="sub-card">
+            <h3>Botão Minha lista: confirmação</h3>
+            <button class="fc-toggle" type="button" aria-pressed="false" id="fc-toggle">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path class="fc-plus" d="M12 5v14M5 12h14"/><path class="fc-check" d="M5 13l4 4L19 7"/></svg>
+              <span id="fc-toggle-label">Minha lista</span>
+            </button>
+            <p class="muted fc-note">O ícone troca de + para ✓ com leve escala em 220ms; <code>aria-pressed</code> e rótulo acompanham.</p>
+          </div>
+          <div class="sub-card">
+            <h3>Seletor de perfil: foco D-pad/teclado</h3>
+            <div class="fc-row">
+              <button class="fc-avatar" type="button"><span style="background:#f59e0b"></span>Savio</button>
+              <button class="fc-avatar" type="button"><span style="background:#f43f5e"></span>Família</button>
+            </div>
+            <p class="muted fc-note">Anel de foco de 3px + escala 1.06; sem animar <code>width</code>/<code>top</code>.</p>
+          </div>
+        </div>
+
+        <!-- 6.5 Hero/Splash -->
+        <h3 class="fc-h">6.5 Splash/Hero cinematográfico (ref. <code>motionsites.ai</code>) — protótipo leve, CSS puro</h3>
+        <div class="fc-hero" aria-label="Protótipo de abertura">
+          <div class="fc-hero-beam" aria-hidden="true"></div>
+          <div class="fc-hero-grain" aria-hidden="true"></div>
+          <div class="fc-hero-copy">
+            <h2>Hoje à noite, o que vai ser?</h2>
+            <p>Seu acervo local e seus addons, no mesmo lugar.</p>
+            <div class="fc-row">
+              <button class="fc-cta fc-cta--primary" type="button">Continuar assistindo</button>
+              <button class="fc-cta fc-cta--ghost" type="button">Me surpreenda</button>
+            </div>
+          </div>
+        </div>
+        <p class="muted fc-note">Sem WebGL/vídeo: facho de luz e granulado via gradiente + <code>transform</code>. Com <code>prefers-reduced-motion</code> o facho fica estático. Versão 3D só entraria após medir FPS em Android TV.</p>
+
+        <h3 class="fc-h">Decisões pedidas</h3>
+        <ol class="fc-decisions">
+          <li><strong>Fonte:</strong> manter A, ou trocar para B ou C?</li>
+          <li><strong>CTA:</strong> aprova a hierarquia primário/secundário/fantasma e os estados?</li>
+          <li><strong>Rodapé:</strong> aprova conteúdo (versão, status, atalhos)?</li>
+          <li><strong>Microinterações:</strong> aprova os três padrões?</li>
+          <li><strong>Hero/Splash:</strong> aprova o protótipo CSS leve (sem 3D)?</li>
+        </ol>
+      </section>
     </div>
 
     <script>
+      document.getElementById('fc-toggle').addEventListener('click', (e) => { const b = e.currentTarget; const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); document.getElementById('fc-toggle-label').textContent = on ? 'Na lista' : 'Minha lista'; });
       // Theme & Font Switchers
       document.querySelectorAll('[data-set-theme]').forEach((btn) => {
         btn.addEventListener('click', () => {

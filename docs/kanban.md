@@ -62,6 +62,22 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 
 ---
 
+## Frente Frontend Craft — Adaptação com Referências Externas (`Rule 8.5` / `Rule 3.12`)
+
+> Origem: estudo em `docs/backlog-exploratorio.md` §8. **Nenhum arquivo de UI é alterado antes da aprovação explícita do `docs/design-preview.html` atualizado (`Rule 3.12`).**
+
+| Prioridade | Cartão | Resultado esperado |
+| --- | --- | --- |
+| P0 | **FC-1 — Preview de aprovação:** atualizar `docs/design-preview.html` com variantes de fonte (`fontshare.com`), CTAs (`cta.gallery`), rodapé (`footer.design`), microinterações (`60fps.design`) e hero/splash (`motionsites.ai`) | **Concluído:** aprovado pelo usuário (`Space Grotesk + Plus Jakarta Sans` + CTA/rodapé/microinterações/hero CSS) e consolidado em `docs/style-guide.md` |
+| P0 | **FC-2 — Tipografia auto-hospedada:** avaliar par Fontshare para display/UI e remover `fonts.googleapis.com` do `index.html`, empacotando `woff2` em `public/fonts/` | **Concluído:** `Space Grotesk`, `Plus Jakarta Sans` e `JetBrains Mono` em `public/fonts/*.woff2`, `src/styles/fonts.css`, `preload` no `index.html`, licença SIL OFL 1.1 em `docs/style-guide.md` |
+| P1 | **FC-3 — Auditoria de microinterações:** catalogar hover/press/foco de `Cards`, `HeroCarousel`, `CinemaDock`, `PlayerTrackMenu` e `Sidebar` contra `60fps.design` | **Concluído:** tabela de auditoria registrada em `docs/backlog-exploratorio.md` §8 e `Button.tsx` ajustado para `150ms` GPU-composited + `motion-reduce` |
+| P1 | **FC-4 — Sistema de CTA:** hierarquia primário/secundário/fantasma para `Assistir`, `Minha lista`, `Instalar addon` e `Entrar` (`ProfileGate`/`PinGate`) | **Concluído:** `Button.tsx` com easing `cubic-bezier(.2,.8,.2,1)` e alvos `>= 44px`, `PinGate.tsx` usando `variant="primary"` + `aria-busy`, `HeroCarousel.tsx` com `aria-pressed` |
+| P1 | **FC-5 — Rodapé funcional:** hoje não existe `<footer>`; projetar área de rodapé (versão, estado do servidor/addons, atalhos de teclado, link de ajuda) em Configurações/Home | **Concluído:** `AppFooter.tsx` integrado no `App.tsx` com `__APP_VERSION__`, contagem real de fontes online e atalhos (`/`, `Ctrl K`, `F`) |
+| P2 | **FC-6 — Splash/hero cinematográfico:** protótipo de abertura (seleção de perfil e hero) inspirado em `motionsites.ai`, sem WebGL pesado | **Concluído:** `.sc-cinema-beam` CSS puro em `ProfileGate.tsx` + `src/index.css` com `prefers-reduced-motion: reduce` |
+| P2 | **FC-7 — Fase 4 e fechamento:** ciclo de pressão em navegador real (títulos longos, vazio, 100+ itens, 375px, TV 1080p) com screenshots por estado | **Concluído:** `oxlint` 0 warnings/0 errors, `tsc -b && vite build`, `30/30` unit, `22/22` E2E e inspeção visual desktop (1366×860) + mobile (375×812) |
+
+**Dependências:** FC-1 → (FC-2, FC-4, FC-5, FC-6) → FC-3 em paralelo → FC-7. Prompts e templates de terceiros (`MotionSites`) são entrada não confiável (`Rule 8.6`); não enviar capas, perfis ou dados do acervo ao `MotionSites Studio`.
+
 ## Plano Técnico de Implementação (36 Cartões do Próximo Ciclo)
 
 ### Onda 1 — Player, Áudio & Atalhos (P0 + P1 de Reprodução)
