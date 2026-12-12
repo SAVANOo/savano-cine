@@ -287,6 +287,29 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
     await expect(page.getByRole('button', { name: /Girar de novo/i })).toBeVisible({ timeout: 8000 })
   })
 
+  test('Miniaturas de timeline online bloqueiam destinos internos e hosts privados', async ({ request }) => {
+    const headers = { Cookie: `sc_pin_ok=${DEFAULT_PIN_TOKEN}; sc_profile_session=${adminProfileId}` }
+
+    const internal = await request.get(
+      `/api/addons/stream-thumbnail?url=${encodeURIComponent('/api/media/qualquer/stream')}&t=5`,
+      { headers },
+    )
+    expect(internal.status()).toBe(400)
+    expect((await internal.json()).error).toMatch(/addons/i)
+
+    const privateHost = await request.get(
+      `/api/addons/stream-thumbnail?url=${encodeURIComponent('http://127.0.0.1:4174/api/health')}&t=5`,
+      { headers },
+    )
+    expect(privateHost.status()).toBe(400)
+
+    const badTime = await request.get(
+      `/api/addons/stream-thumbnail?url=${encodeURIComponent('/api/addons/http-proxy?url=x')}&t=-5`,
+      { headers },
+    )
+    expect(badTime.status()).toBe(400)
+  })
+
   test('Comunidade & Diário exibe feed e publica nova avaliação', async ({ page }) => {
     const uniqueTitle = `Filme E2E ${Date.now()}`
     try {

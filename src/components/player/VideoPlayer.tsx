@@ -2201,6 +2201,9 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
             />
             <CinemaScrubber
               mediaId={media.mediaId}
+              onlineStreamUrl={
+                !media.mediaId && /^\/api\/addons\//.test(media.url) ? media.url : undefined
+              }
               currentTime={currentTime}
               effectiveDuration={effectiveDuration}
               scrubValue={scrubValue}

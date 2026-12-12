@@ -18,6 +18,7 @@ type ChapterItem = {
 
 type CinemaScrubberProps = {
   mediaId?: string
+  onlineStreamUrl?: string
   currentTime: number
   effectiveDuration: number
   scrubValue: number | null
@@ -34,6 +35,7 @@ type CinemaScrubberProps = {
 /** Elastic 35mm film scrubber with velocity-reactive thumbnail tilt, chapters, and NumberFlow ETA. */
 export function CinemaScrubber({
   mediaId,
+  onlineStreamUrl,
   currentTime,
   effectiveDuration,
   scrubValue,
@@ -111,10 +113,14 @@ export function CinemaScrubber({
             style={{ left: `${hoverPreview.percent}%`, rotate: previewTilt }}
             className="pointer-events-none absolute bottom-9 z-40 flex -translate-x-1/2 flex-col items-center gap-1 rounded-[var(--sc-radius-md)] border border-white/25 bg-[#0b0d13]/95 px-2.5 py-1.5 shadow-2xl backdrop-blur-md"
           >
-            {mediaId && hoverPreview.imgOk ? (
+            {(mediaId || onlineStreamUrl) && hoverPreview.imgOk ? (
               <>
                 <img
-                  src={`/api/media/${encodeURIComponent(mediaId)}/thumbnail?t=${hoverPreview.bucket}`}
+                  src={
+                    mediaId
+                      ? `/api/media/${encodeURIComponent(mediaId)}/thumbnail?t=${hoverPreview.bucket}`
+                      : `/api/addons/stream-thumbnail?url=${encodeURIComponent(onlineStreamUrl!)}&t=${hoverPreview.bucket}`
+                  }
                   alt=""
                   className="h-20 w-36 rounded object-cover"
                   onError={() => setHoverPreview((prev) => (prev ? { ...prev, imgOk: false } : null))}
