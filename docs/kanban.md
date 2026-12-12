@@ -28,7 +28,7 @@ Estes cartões ficam registrados com o bloqueio explícito (verificado em 2026-1
 | P1 | **Ciclo 5 (Degrau 1) — Fonte Local do Celular via Android SAF (`ACTION_OPEN_DOCUMENT_TREE`)** | Depende do `SavanoCoreService` acima (scanner, legendas e capas on-device). |
 | P1 | **Ciclo 5 (Degrau 1) — Player Nativo `Media3/ExoPlayer` sem transcode** | Depende de superfície nativa paralela ao WebView atual (hoje `MainActivity` só hospeda a WebView) + validação em aparelho. |
 | P1 | **Ciclo 5 (Degrau 2) — Motor Torrent P2P em Go (`arm64`) embarcado no Android** | Toolchain ausente: `go` não está instalado no ambiente; requer cross-compile `arm64` + integração JNI + cache circular. |
-| P1 | **Release Android incremental (`Rule 1.0` / `Rule 2.0`)** | **`Rule 1.7` validada no emulador** (2026-12-12): AVD `Medium_Phone_API_37.0` iniciado, `:app:assembleDebug` compilado, APK instalado e aberto, conexão ao servidor (`http://10.0.2.2:4174`), PIN e carregamento de perfis confirmados por screenshot. Falta apenas a decisão de arquitetura do Degrau 1 antes de publicar uma release com novidades nativas. |
+| — | *(nenhum bloqueado: release v2.4.0 publicada)* | `Rule 1.0`/`1.7`/`2.2`/`2.3` cumpridas em 2026-12-12 para a v2.4.0 (`20400`). |
 
 > O plano técnico dos 36 cartões das features Stremio Web (`v5–v6.2.0`) foi integralmente entregue e está consolidado na seção **Concluído**.
 
@@ -36,7 +36,13 @@ Estes cartões ficam registrados com o bloqueio explícito (verificado em 2026-1
 
 ## Concluído
 
-- **Android — Modo Local (Ciclo 5, Fase 2) (2026-12-12)**:
+- **Release Android v2.4.0 (20400) — 2026-12-12 (`Rule 1.0` / `Rule 2.0`)**:
+  - **APK assinado:** `savano-cine-v2.4.0-arm64-v8a.apk` (2.619.408 bytes, SHA-256 `c66bcacd…40da`) gerado com R8/ProGuard e `apksigner` verificado.
+  - **Smoke test (`Rule 1.7`):** AVD `Medium_Phone_API_37.0` — `adb install` do APK de release, `ConnectActivity` aberta sem crash e modo local validado (`/api/health` = v2.4.0 + gate de perfis renderizado).
+  - **Publicação (`Rule 2.2`):** release `v2.4.0` com APK + `release-manifest.json` em `SAVANOo/savano-cine`.
+  - **Savano Store (`Rule 2.3`):** `catalog/catalog.json` atualizado e mesclado (PR #25 do repositório da store).
+
+- **Android — Modo Local (Ciclo 5, Fase 2) (2026-12-12)**
   - **Build (`android/app/build.gradle.kts`, `.gitignore`):** task `copyWebDist` embute `dist/` em `assets/www` a cada build; dependência `nanohttpd`; assets gerados ficam fora do git.
   - **Serviço on-device (`LocalServer.kt`, `LocalStore.kt`):** servidor em `127.0.0.1:4174` servindo o frontend (com fallback SPA) + subconjunto da API (perfis, addons, progresso, catálogo/meta/streams/subtitles via proxy, proxy de capas com LRU e bloqueio de host privado); SQLite local para perfis/addons/progresso; streams `infoHash` filtrados (torrent exige PC).
   - **UX (`ConnectActivity`, `MainActivity`, layout):** novo botão **Abrir sem PC (modo local)**, com aviso do que exige servidor; modo persistido e reversível.
