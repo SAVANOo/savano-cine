@@ -22,6 +22,7 @@ import { ProfileSettingsModal } from './components/profile/ProfileSettingsModal'
 import { CatalogSkeleton } from './components/ui/CatalogSkeleton'
 import { OnboardingTour } from './components/ui/OnboardingTour'
 import { SavanoLoader } from './components/ui/SavanoLoader'
+import { SearchableSelect } from './components/ui/SearchableSelect'
 
 const AddonDetailView = lazy(() =>
   import('./components/addons/AddonDetailView').then((m) => ({ default: m.AddonDetailView })),
@@ -1517,22 +1518,21 @@ export function App() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <select
-                aria-label="Filtrar por gênero"
+              <SearchableSelect
+                label="Filtrar por gênero"
                 value={activeGenre}
-                onChange={(event) => {
-                  setActiveGenre(event.target.value)
+                onChange={(next) => {
+                  setActiveGenre(next)
                   setSelectedShow(null)
                 }}
-                className="h-10 rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-4 text-xs font-semibold text-[var(--sc-text-primary)] focus:border-[var(--sc-accent)] focus:outline-none"
-              >
-                <option value="Todos">Todos os gêneros</option>
-                {genreOptions.map((genre) => (
-                  <option key={genre} value={genre}>
-                    {translateGenre(genre)}
-                  </option>
-                ))}
-              </select>
+                className="w-44"
+                placeholder="Todos os gêneros"
+                searchPlaceholder="Buscar gênero..."
+                options={[
+                  { value: 'Todos', label: 'Todos os gêneros' },
+                  ...genreOptions.map((genre) => ({ value: genre, label: translateGenre(genre) })),
+                ]}
+              />
 
               <select
                 aria-label="Ordenar catálogo"
