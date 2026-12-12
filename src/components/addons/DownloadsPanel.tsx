@@ -73,7 +73,7 @@ export function DownloadsPanel({ alwaysVisible = false, onRefreshCatalog, onPlay
     <section className="space-y-3 rounded-[var(--sc-radius-lg)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <FolderDown className="h-4 w-4 text-[var(--sc-accent)]" />
+          <FolderDown className="h-4 w-4 text-[var(--sc-accent-text)]" />
           <h2 className="m-0 text-sm font-bold text-[var(--sc-text-primary)]">
             Downloads para o Acervo Local ({downloads.length})
           </h2>
@@ -139,7 +139,7 @@ export function DownloadsPanel({ alwaysVisible = false, onRefreshCatalog, onPlay
                         {done ? (
                           <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
                         ) : (
-                          <Download className="h-3.5 w-3.5 shrink-0 text-[var(--sc-accent)]" />
+                          <Download className="h-3.5 w-3.5 shrink-0 text-[var(--sc-accent-text)]" />
                         )}
                         <span className="truncate">{item.title}</span>
                       </p>

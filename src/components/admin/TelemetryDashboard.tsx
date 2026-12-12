@@ -163,7 +163,7 @@ export function TelemetryDashboard() {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <div className="rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] p-4">
           <div className="flex items-center gap-2 text-xs text-[var(--sc-text-secondary)]">
-            <Activity className="h-4 w-4 text-[var(--sc-accent)]" />
+            <Activity className="h-4 w-4 text-[var(--sc-accent-text)]" />
             <span>Eventos ({hours}h)</span>
           </div>
           <p className="sc-tabular mt-2 mb-0 text-2xl font-extrabold text-[var(--sc-text-primary)]">{summary?.totalEvents ?? 0}</p>
@@ -181,7 +181,7 @@ export function TelemetryDashboard() {
 
         <div className="rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] p-4">
           <div className="flex items-center gap-2 text-xs text-[var(--sc-text-secondary)]">
-            <Clock className="h-4 w-4 text-[var(--sc-accent)]" />
+            <Clock className="h-4 w-4 text-[var(--sc-accent-text)]" />
             <span>Buffering Total</span>
           </div>
           <p className="sc-tabular mt-2 mb-0 text-2xl font-extrabold text-[var(--sc-text-primary)]">{fmtMs(summary?.player.totalBufferingMs)}</p>
@@ -212,7 +212,7 @@ export function TelemetryDashboard() {
       {/* Flows Table */}
       <div className="rounded-[var(--sc-radius-lg)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] p-4">
         <div className="mb-3 flex items-center gap-2 text-sm font-bold text-[var(--sc-text-primary)]">
-          <BarChart3 className="h-4 w-4 text-[var(--sc-accent)]" />
+          <BarChart3 className="h-4 w-4 text-[var(--sc-accent-text)]" />
           <span>Fluxos (Início → Conclusão / Abandono / Tempo)</span>
         </div>
         {!summary || summary.flows.length === 0 ? (
@@ -238,7 +238,7 @@ export function TelemetryDashboard() {
                     <td className="py-2 pr-3 font-semibold">{f.flowName}</td>
                     <td className="py-2 px-3">{f.started}</td>
                     <td className="py-2 px-3 text-emerald-500">{f.completed}</td>
-                    <td className="py-2 px-3 text-[var(--sc-accent)]">{f.abandoned}</td>
+                    <td className="py-2 px-3 text-[var(--sc-accent-text)]">{f.abandoned}</td>
                     <td className="py-2 px-3 text-rose-500">{f.errored}</td>
                     <td className="py-2 px-3">{f.completionRate}%</td>
                     <td className="py-2 px-3">{fmtMs(f.avgDurationMs)}</td>
@@ -271,7 +271,7 @@ export function TelemetryDashboard() {
                   <div className="sc-tabular flex shrink-0 items-center gap-2">
                     <span className="rounded bg-[var(--sc-bg-elevated)] px-2 py-0.5 font-bold text-[var(--sc-text-primary)]">{row.clicks}x</span>
                     {row.repeatedClicks > 0 && (
-                      <span className="rounded bg-[var(--sc-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--sc-accent)]">
+                      <span className="rounded bg-[var(--sc-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--sc-accent-text)]">
                         {row.repeatedClicks} repet.
                       </span>
                     )}
@@ -335,7 +335,7 @@ export function TelemetryDashboard() {
               <div className="flex items-center gap-2">
                 <span className="rounded bg-[var(--sc-bg-elevated)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--sc-text-secondary)]">{ev.category}</span>
                 <span className="font-bold text-[var(--sc-text-primary)]">{ev.flowName || ev.name}</span>
-                {ev.targetId && <span className="text-[var(--sc-accent)]">{ev.targetId}</span>}
+                {ev.targetId && <span className="text-[var(--sc-accent-text)]">{ev.targetId}</span>}
                 {ev.status && ev.status !== 'ok' && <span className="text-amber-500">[{ev.status}]</span>}
                 {ev.rapidCount >= 2 && <span className="text-rose-500">x{ev.rapidCount}</span>}
               </div>

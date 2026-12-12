@@ -158,7 +158,7 @@ export function OnlineCatalogView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="m-0 flex items-center gap-2 text-xl font-bold text-[var(--sc-text-primary)]">
-            <Globe className="h-5 w-5 text-[var(--sc-accent)]" />
+            <Globe className="h-5 w-5 text-[var(--sc-accent-text)]" />
             Acervo Online
           </h1>
           <p className="mt-1 mb-0 text-xs text-[var(--sc-text-secondary)]">
@@ -245,7 +245,7 @@ export function OnlineCatalogView({
             onClick={onOpenCalendar}
             className="ml-auto"
           >
-            <Calendar className="h-3.5 w-3.5 text-[var(--sc-accent)]" />
+            <Calendar className="h-3.5 w-3.5 text-[var(--sc-accent-text)]" />
             Calendário de Séries
           </Button>
         )}
@@ -403,7 +403,7 @@ export function OnlineCatalogView({
                 {item.type === 'tv' && (() => {
                   const epg = extractEpgNowNext(item)
                   return epg.now ? (
-                    <p className="mt-0.5 truncate text-[10px] font-semibold text-[var(--sc-accent)]">
+                    <p className="mt-0.5 truncate text-[10px] font-semibold text-[var(--sc-accent-text)]">
                       No ar: {epg.now.title}
                     </p>
                   ) : null

@@ -179,7 +179,7 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="flex items-center gap-2 text-lg font-bold text-[var(--sc-text-primary)]">
-              <Puzzle className="h-5 w-5 text-[var(--sc-accent)]" />
+              <Puzzle className="h-5 w-5 text-[var(--sc-accent-text)]" />
               Adicionar &amp; Gerenciar Addons (Stremio)
             </h2>
             <p className="mt-1 text-sm text-[var(--sc-text-secondary)]">
@@ -253,7 +253,7 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
         </form>
 
         {feedback ? (
-          <p className="mt-3 text-sm font-medium text-[var(--sc-accent)]">{feedback}</p>
+          <p className="mt-3 text-sm font-medium text-[var(--sc-accent-text)]">{feedback}</p>
         ) : null}
       </div>
 
@@ -275,7 +275,7 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
               onClick={() => setLangFilter(f.id)}
               className={`rounded-full border px-3 py-1 font-semibold transition cursor-pointer ${
                 langFilter === f.id
-                  ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
+                  ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent-text)]'
                   : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
               }`}
             >

@@ -292,7 +292,7 @@ export function SurprisePickerView({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="m-0 flex items-center gap-2.5 text-2xl font-bold tracking-tight text-[var(--sc-text-primary)]">
-            <Sparkles className="h-6 w-6 text-[var(--sc-accent)]" />
+            <Sparkles className="h-6 w-6 text-[var(--sc-accent-text)]" />
             Me Surpreenda
           </h1>
           <p className="mt-1 mb-0 text-sm text-[var(--sc-text-secondary)]">
@@ -312,7 +312,7 @@ export function SurprisePickerView({
             }}
             className="flex h-10 w-10 items-center justify-center rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] text-[var(--sc-text-secondary)] transition hover:border-[var(--sc-accent)] hover:text-[var(--sc-text-primary)] cursor-pointer"
           >
-            {soundOn ? <Volume2 className="h-4 w-4 text-[var(--sc-accent)]" /> : <VolumeX className="h-4 w-4" />}
+            {soundOn ? <Volume2 className="h-4 w-4 text-[var(--sc-accent-text)]" /> : <VolumeX className="h-4 w-4" />}
           </button>
 
           <div className="inline-flex flex-wrap rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] p-1 gap-1">
@@ -386,7 +386,7 @@ export function SurprisePickerView({
               onClick={() => setFiltersOpen((v) => !v)}
               className={`inline-flex h-11 items-center gap-2 rounded-[var(--sc-radius-md)] border px-4 text-xs font-semibold transition cursor-pointer ${
                 filtersOpen || activeFilterCount > 0
-                  ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
+                  ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent-text)]'
                   : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/90 text-[var(--sc-text-secondary)] hover:border-[var(--sc-border-strong)] hover:text-[var(--sc-text-primary)]'
               }`}
             >
@@ -493,7 +493,7 @@ export function SurprisePickerView({
                     onClick={() => setUnwatchedOnly((v) => !v)}
                     className={`flex w-full items-center justify-between rounded-[var(--sc-radius-md)] border px-3 py-2 text-xs font-semibold transition cursor-pointer ${
                       unwatchedOnly
-                        ? 'border-[var(--sc-accent)]/60 bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
+                        ? 'border-[var(--sc-accent)]/60 bg-[var(--sc-accent-soft)] text-[var(--sc-accent-text)]'
                         : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)]'
                     }`}
                   >
@@ -535,7 +535,7 @@ export function SurprisePickerView({
                 onClick={() => toggleTheme(theme.id)}
                 className={`inline-flex min-h-9 items-center gap-2 rounded-[var(--sc-radius-sm)] border px-3 text-xs font-semibold transition-colors cursor-pointer ${
                   active
-                    ? 'border-[var(--sc-accent)] border-l-2 bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
+                    ? 'border-[var(--sc-accent)] border-l-2 bg-[var(--sc-accent-soft)] text-[var(--sc-accent-text)]'
                     : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/65 text-[var(--sc-text-secondary)] hover:border-[var(--sc-border-strong)] hover:text-[var(--sc-text-primary)]'
                 }`}
               >
@@ -548,7 +548,7 @@ export function SurprisePickerView({
             <button
               type="button"
               onClick={() => setSelectedThemes([])}
-              className="ml-1 inline-flex h-9 items-center px-2 text-xs font-semibold text-[var(--sc-text-muted)] hover:text-[var(--sc-accent)] cursor-pointer"
+              className="ml-1 inline-flex h-9 items-center px-2 text-xs font-semibold text-[var(--sc-text-muted)] hover:text-[var(--sc-accent-text)] cursor-pointer"
             >
               Limpar
             </button>

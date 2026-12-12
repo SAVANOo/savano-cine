@@ -36,7 +36,7 @@ export function PauseIntermissionOverlay({
           >
             <div className="flex items-center gap-2">
               <span className="h-1.5 w-6 rounded-full bg-[var(--sc-accent)]" />
-              <p className="m-0 text-xs font-bold uppercase tracking-widest text-[var(--sc-accent)]">
+              <p className="m-0 text-xs font-bold uppercase tracking-widest text-[var(--sc-accent-text)]">
                 Intervalo · Você está assistindo a
               </p>
             </div>

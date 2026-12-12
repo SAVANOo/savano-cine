@@ -740,7 +740,7 @@ export function AddonDetailView({
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="m-0 flex items-center gap-2 text-base font-bold text-[var(--sc-text-primary)]">
-                  <Tv className="h-4 w-4 text-[var(--sc-accent)]" />
+                  <Tv className="h-4 w-4 text-[var(--sc-accent-text)]" />
                   Episódios ({visibleVideos.length})
                 </h2>
                 {seasonOptions.length > 1 && activeSeason !== null ? (
@@ -831,7 +831,7 @@ export function AddonDetailView({
                             </p>
                           ) : null}
                         </div>
-                        <Play className="h-4 w-4 shrink-0 text-[var(--sc-accent)]" />
+                        <Play className="h-4 w-4 shrink-0 text-[var(--sc-accent-text)]" />
                       </button>
                     )
                   })}
@@ -842,7 +842,7 @@ export function AddonDetailView({
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="m-0 flex items-center gap-2 text-base font-bold text-[var(--sc-text-primary)]">
-                  <Film className="h-4 w-4 text-[var(--sc-accent)]" />
+                  <Film className="h-4 w-4 text-[var(--sc-accent-text)]" />
                   Informações do Filme
                 </h2>
                 <Button
@@ -918,7 +918,7 @@ export function AddonDetailView({
                       onClick={() => updatePreferredLang(opt.id)}
                       className={`rounded-full border px-2.5 py-0.5 font-semibold transition cursor-pointer ${
                         preferredLang === opt.id
-                          ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
+                          ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent-text)]'
                           : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
                       }`}
                     >
@@ -930,7 +930,7 @@ export function AddonDetailView({
                     onClick={() => setHdOnly((prev) => !prev)}
                     className={`rounded-full border px-2.5 py-0.5 font-semibold transition cursor-pointer ${
                       hdOnly
-                        ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
+                        ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent-text)]'
                         : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
                     }`}
                   >
@@ -965,7 +965,7 @@ export function AddonDetailView({
               <div className="flex flex-wrap items-center gap-4 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-3.5 py-2.5 text-xs">
                 {epg.now && (
                   <span>
-                    <strong className="text-[var(--sc-accent)]">No ar agora ({epg.now.timeLabel}):</strong>{' '}
+                    <strong className="text-[var(--sc-accent-text)]">No ar agora ({epg.now.timeLabel}):</strong>{' '}
                     <span className="text-[var(--sc-text-primary)]">{epg.now.title}</span>
                   </span>
                 )}
@@ -1146,7 +1146,7 @@ export function AddonDetailView({
                 {[...grouped.entries()].map(([groupTitle, groupItems]) => (
                   <div key={groupTitle} className="space-y-2">
                     <div className="sticky top-0 z-10 flex items-center justify-between bg-[var(--sc-bg-elevated)]/95 py-1 backdrop-blur-xs">
-                      <span className="text-xs font-bold uppercase tracking-wider text-[var(--sc-accent)]">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[var(--sc-accent-text)]">
                         {groupTitle}
                       </span>
                       <span className="text-[11px] text-[var(--sc-text-muted)]">{groupItems.length} fonte(s)</span>
@@ -1346,7 +1346,7 @@ export function AddonDetailView({
                 href={`/api/addons/subtitle-proxy?url=${encodeURIComponent(sub.url)}&download=1&filename=${encodeURIComponent(`${detail.name}-${sub.lang}.srt`)}`}
                 className="inline-flex items-center gap-1.5 rounded-full border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--sc-text-primary)] hover:border-[var(--sc-accent)]"
               >
-                <Download className="h-3.5 w-3.5 text-[var(--sc-accent)]" />
+                <Download className="h-3.5 w-3.5 text-[var(--sc-accent-text)]" />
                 {sub.lang.toUpperCase()} · {sub.addonName}
               </a>
             ))}

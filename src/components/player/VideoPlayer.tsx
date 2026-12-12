@@ -1920,7 +1920,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
               <ArrowLeft className="h-5 w-5" />
             </button>
             <div>
-              <p className="m-0 text-[10px] font-bold uppercase tracking-widest text-[var(--sc-accent)]">
+              <p className="m-0 text-[10px] font-bold uppercase tracking-widest text-[var(--sc-accent-text)]">
                 Reproduzindo
               </p>
               <h2 className="m-0 text-base font-bold text-white sm:text-lg">{media.title}</h2>
@@ -1980,7 +1980,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                   className="flex items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-white/10 cursor-pointer"
                 >
                   <span className="flex items-center gap-2">
-                    <Users className="h-4 w-4 text-[var(--sc-accent)]" />
+                    <Users className="h-4 w-4 text-[var(--sc-accent-text)]" />
                     <span>{partyCode ? `Assistir Junto (${partyCode})` : 'Assistir Junto'}</span>
                   </span>
                 </button>
@@ -1995,7 +1995,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                   className="flex items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-white/10 cursor-pointer"
                 >
                   <span className="flex items-center gap-2">
-                    <Smartphone className="h-4 w-4 text-[var(--sc-accent)]" />
+                    <Smartphone className="h-4 w-4 text-[var(--sc-accent-text)]" />
                     <span>Controle no Celular ({remoteSession})</span>
                   </span>
                 </button>
@@ -2013,7 +2013,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                   className="flex items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-white/10 cursor-pointer"
                 >
                   <span className="flex items-center gap-2">
-                    <Moon className="h-4 w-4 text-[var(--sc-accent)]" />
+                    <Moon className="h-4 w-4 text-[var(--sc-accent-text)]" />
                     <span>Modo Noite</span>
                   </span>
                   <span className={`text-[10px] font-bold ${nightMode ? 'text-emerald-400' : 'text-white/50'}`}>
@@ -2035,7 +2035,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                   className="flex items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-white/10 cursor-pointer"
                 >
                   <span className="flex items-center gap-2">
-                    <FastForward className="h-4 w-4 text-[var(--sc-accent)]" />
+                    <FastForward className="h-4 w-4 text-[var(--sc-accent-text)]" />
                     <span>Auto-Pular Abertura</span>
                   </span>
                   <span className={`text-[10px] font-bold ${autoSkipIntro ? 'text-emerald-400' : 'text-white/50'}`}>
@@ -2049,7 +2049,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                     onClick={() => setMoreMenuOpen(false)}
                     className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-white hover:bg-white/10"
                   >
-                    <Play className="h-4 w-4 text-[var(--sc-accent)]" />
+                    <Play className="h-4 w-4 text-[var(--sc-accent-text)]" />
                     <span>Abrir no VLC</span>
                   </a>
                 )}
@@ -2069,7 +2069,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                     }}
                     className="flex items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-white/10 cursor-pointer"
                   >
-                    <PictureInPicture2 className="h-4 w-4 text-[var(--sc-accent)]" />
+                    <PictureInPicture2 className="h-4 w-4 text-[var(--sc-accent-text)]" />
                     <span>Picture-in-Picture</span>
                   </button>
                 )}
@@ -2083,7 +2083,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                     onClick={() => setMoreMenuOpen(false)}
                     className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-white hover:bg-white/10"
                   >
-                    <Download className="h-4 w-4 text-[var(--sc-accent)]" />
+                    <Download className="h-4 w-4 text-[var(--sc-accent-text)]" />
                     <span>Baixar arquivo</span>
                   </a>
                 )}
@@ -2129,7 +2129,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                     }}
                     className="flex items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-white/10 cursor-pointer"
                   >
-                    <Download className="h-4 w-4 text-[var(--sc-accent)]" />
+                    <Download className="h-4 w-4 text-[var(--sc-accent-text)]" />
                     <span>Baixar pro Acervo</span>
                   </button>
                 )}
@@ -2285,7 +2285,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                 )}
               </div>
             )}
-            <p className="m-0 text-[11px] font-bold uppercase tracking-widest text-[var(--sc-accent)]">
+            <p className="m-0 text-[11px] font-bold uppercase tracking-widest text-[var(--sc-accent-text)]">
               Próximo episódio em {nextCountdown}s
             </p>
             <strong className="text-sm text-white">{media.nextEpisode.title}</strong>
@@ -2340,7 +2340,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                   onClick={() => setSourcesLangFilter(pill.id)}
                   className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold cursor-pointer ${
                     sourcesLangFilter === pill.id
-                      ? 'border-[var(--sc-accent)] bg-[var(--sc-accent)]/20 text-[var(--sc-accent)]'
+                      ? 'border-[var(--sc-accent)] bg-[var(--sc-accent)]/20 text-[var(--sc-accent-text)]'
                       : 'border-white/15 bg-white/5 text-white/70 hover:text-white'
                   }`}
                 >
@@ -2444,7 +2444,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
             ) : (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between rounded-lg bg-white/10 px-3 py-2">
-                  <span>Sala: <strong className="text-[var(--sc-accent)]">{partyCode}</strong></span>
+                  <span>Sala: <strong className="text-[var(--sc-accent-text)]">{partyCode}</strong></span>
                   <button
                     type="button"
                     onClick={() => void navigator.clipboard?.writeText(partyCode)}
@@ -2472,7 +2472,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                   ) : (
                     partyMessages.map((m) => (
                       <p key={m.id} className="m-0 text-[11px]">
-                        <strong className="text-[var(--sc-accent)]">{m.sender}:</strong> {m.text}
+                        <strong className="text-[var(--sc-accent-text)]">{m.sender}:</strong> {m.text}
                       </p>
                     ))
                   )}
@@ -2641,7 +2641,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.92 }}
               transition={SPRING_TACTILE}
-              className="sc-mono pointer-events-none absolute top-6 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--sc-accent)]/60 bg-black/85 px-4 py-1 text-xs font-bold text-[var(--sc-accent)] shadow-xl backdrop-blur-md"
+              className="sc-mono pointer-events-none absolute top-6 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--sc-accent)]/60 bg-black/85 px-4 py-1 text-xs font-bold text-[var(--sc-accent-text)] shadow-xl backdrop-blur-md"
             >
               <FastForward className="h-3.5 w-3.5" />
               2.0×
@@ -2813,7 +2813,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                 ].map(([key, desc]) => (
                   <div key={key} className="flex items-center justify-between gap-2 rounded bg-white/5 px-2.5 py-1.5">
                     <span className="text-white/75">{desc}</span>
-                    <kbd className="sc-mono rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-[var(--sc-accent)]">
+                    <kbd className="sc-mono rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-[var(--sc-accent-text)]">
                       {key}
                     </kbd>
                   </div>

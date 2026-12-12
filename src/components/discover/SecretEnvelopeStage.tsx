@@ -66,7 +66,7 @@ export function SecretEnvelopeStage({
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="m-0 flex items-center gap-2 text-lg font-bold text-[var(--sc-text-primary)]">
-            <Sparkles className="h-4 w-4 text-[var(--sc-accent)]" />
+            <Sparkles className="h-4 w-4 text-[var(--sc-accent-text)]" />
             Sessão Secreta — Escolha às Cegas
           </h2>
           <p className="mt-0.5 mb-0 text-xs text-[var(--sc-text-secondary)]">
@@ -153,10 +153,10 @@ export function SecretEnvelopeStage({
                 className="group relative flex min-h-[210px] flex-col justify-between rounded-[var(--sc-radius-lg)] border border-[var(--sc-border-strong)] bg-[var(--sc-bg-surface)] p-4 text-left shadow-[var(--sc-shadow-card)] transition-colors hover:border-[var(--sc-accent)] cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="sc-tabular text-[11px] font-bold text-[var(--sc-accent)]">
+                  <span className="sc-tabular text-[11px] font-bold text-[var(--sc-accent-text)]">
                     Envelope #{idx + 1}
                   </span>
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--sc-accent)]/40 bg-[var(--sc-accent-soft)] text-[var(--sc-accent)] transition group-hover:scale-110">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--sc-accent)]/40 bg-[var(--sc-accent-soft)] text-[var(--sc-accent-text)] transition group-hover:scale-110">
                     <Lock className="h-3.5 w-3.5" />
                   </span>
                 </div>
@@ -175,7 +175,7 @@ export function SecretEnvelopeStage({
                   <span className="truncate">
                     {item.genres.slice(0, 2).map(translateGenre).join(' · ') || item.addonName}
                   </span>
-                  {item.rating ? <span className="sc-tabular text-[var(--sc-accent)]">★ {item.rating.toFixed(1)}</span> : null}
+                  {item.rating ? <span className="sc-tabular text-[var(--sc-accent-text)]">★ {item.rating.toFixed(1)}</span> : null}
                 </div>
               </motion.button>
             ))}

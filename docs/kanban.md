@@ -23,13 +23,19 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 | P1 | **Séries — Nota por episódio na lista de temporadas & opção de ocultar notas (`Issue #1624`, `#2002`)** | Exibir nota individual por episódio nos detalhes e toggle nas Preferências para ocultar notas/spoilers |
 | P1 | **Navegação — Busca por teclado (typeahead) em dropdowns longos (gêneros/idiomas/addons)** | Digitar para filtrar menus longos; `404 NotFound` já entregue |
 | P2 | **Modularização estrutural adicional (`App.tsx`, `VideoPlayer.tsx`, `AdminView.tsx`, `AddonDetailView.tsx`)** | Extração em subarquivos menores sem alteração de comportamento |
-| P2 | **Ciclo 2 Backlog — Seek no Remote, Sessão em Grupo (`Me Surpreenda`), Sagas e `@axe-core/playwright`** | Itens complementares de [backlog-exploratorio.md](file:///C:/Users/savio/Desktop/Geral/Estudos%20S%C3%A1vio/Projetos%20de%20programa%C3%A7%C3%A3o/savano-cine/docs/backlog-exploratorio.md) |
+| P2 | **Me Surpreenda — Modo "Sessão em Grupo"** | Combinar preferências/temas de 2 perfis da casa para achar o meio-termo ideal |
 
 > O plano técnico dos 36 cartões das features Stremio Web (`v5–v6.2.0`) foi integralmente entregue e está consolidado na seção **Concluído**.
 
 ---
 
 ## Concluído
+
+- **Ciclo 6 — Acessibilidade WCAG 2.2 AA (`Rule 5.4` / `Rule 8.4`) (2026-12-11)**:
+  - **Suíte `@axe-core/playwright` (`tests/e2e/accessibility.spec.ts`):** zero violações na Home nos 3 temas (*Noir Âmbar*, *Claro*, *Momolada*) e em `375x812`.
+  - **Contraste (`tokens.css`):** novo token `--sc-accent-text` (âmbar escurecido no tema Claro) e `--sc-text-muted` ajustado; `text-[var(--sc-accent-text)]` substitui `text-[var(--sc-accent)]` em todo o frontend.
+  - **Nome acessível (`MediaCard.tsx`, `Sidebar.tsx`):** rótulos via `sr-only`/`aria-hidden` eliminando `label-content-name-mismatch`; capa com `alt` decorativo e badges ocultos para leitores de tela.
+  - **Verificação:** `oxlint` (0 warnings/errors), `tsc -b && vite build`, `34/34` unit e `26/26` E2E (`critical-flows` + `accessibility`).
 
 - **Ciclo 6 — Preferências de Reprodução, Legendas, Densidade & Atalhos (2026-12-11)**:
   - **Preferências (`ProfileSettingsModal.tsx`, `index.css`, `MediaCarousel.tsx`):** densidade de cards (*Compacto*/*Padrão*/*Conforto*) via `data-density` e variáveis `--sc-card-w-*`; remapeamento de atalhos do player com captura de tecla e **Restaurar padrão** (`domain/playerShortcuts.ts`).

@@ -47,7 +47,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
 
     await page.getByRole('button', { name: /Voltar para biblioteca/i }).click()
 
-    const coverButton = page.locator('article button[aria-label="Assistir South Park"]').first()
+    const coverButton = page.locator('article').getByRole('button', { name: /Assistir South Park/i }).first()
     await coverButton.click()
     await expect(
       page.getByRole('dialog').or(page.getByRole('button', { name: /Voltar para biblioteca/i })),

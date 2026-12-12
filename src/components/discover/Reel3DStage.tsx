@@ -261,7 +261,7 @@ export function Reel3DStage({ candidates, onOpenCandidate, onToggleWatchlist }: 
               initial={{ opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              className="sc-mono pointer-events-none absolute top-3 left-3 z-30 inline-flex items-center gap-1.5 rounded-full border border-[var(--sc-accent)]/60 bg-black/80 px-3 py-1 text-[11px] font-bold text-[var(--sc-accent)] backdrop-blur-md"
+              className="sc-mono pointer-events-none absolute top-3 left-3 z-30 inline-flex items-center gap-1.5 rounded-full border border-[var(--sc-accent)]/60 bg-black/80 px-3 py-1 text-[11px] font-bold text-[var(--sc-accent-text)] backdrop-blur-md"
             >
               <Zap className="h-3 w-3 fill-current" />
               Tensão do tambor · {Math.round(chargePct)}%
@@ -418,7 +418,7 @@ export function Reel3DStage({ candidates, onOpenCandidate, onToggleWatchlist }: 
                 onClick={() => setWinnerCandidate(item)}
                 className={`inline-flex min-h-9 items-center gap-2 rounded-[var(--sc-radius-md)] border px-3 text-xs font-semibold transition cursor-pointer ${
                   winnerCandidate?.key === item.key
-                    ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
+                    ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent-text)]'
                     : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
                 }`}
               >

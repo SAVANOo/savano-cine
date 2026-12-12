@@ -122,7 +122,7 @@ export function CinemaScrubber({
                 {(() => {
                   const ch = chapters.find((c) => hoverPreview.seconds >= c.startSec && hoverPreview.seconds < c.endSec)
                   return ch ? (
-                    <span className="max-w-36 truncate text-[10px] font-semibold text-[var(--sc-accent)]">
+                    <span className="max-w-36 truncate text-[10px] font-semibold text-[var(--sc-accent-text)]">
                       {ch.title}
                     </span>
                   ) : null
@@ -136,7 +136,7 @@ export function CinemaScrubber({
                 {(() => {
                   const ch = chapters.find((c) => hoverPreview.seconds >= c.startSec && hoverPreview.seconds < c.endSec)
                   return ch ? (
-                    <span className="max-w-44 truncate text-[10px] font-semibold text-[var(--sc-accent)]">
+                    <span className="max-w-44 truncate text-[10px] font-semibold text-[var(--sc-accent-text)]">
                       {ch.title}
                     </span>
                   ) : null

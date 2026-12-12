@@ -1476,7 +1476,7 @@ export function App() {
                         localStorage.removeItem(searchHistoryKey)
                         setSearchHistoryRefresh((n) => n + 1)
                       }}
-                      className="text-[var(--sc-accent)] hover:underline cursor-pointer"
+                      className="text-[var(--sc-accent-text)] hover:underline cursor-pointer"
                     >
                       Limpar
                     </button>
@@ -1557,7 +1557,7 @@ export function App() {
                 }}
                 className={`h-10 rounded-full border px-3.5 text-xs font-semibold transition cursor-pointer ${
                   unwatchedOnly
-                    ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
+                    ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent-text)]'
                     : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
                 }`}
               >
@@ -1905,7 +1905,7 @@ export function App() {
                     <button
                       type="button"
                       onClick={() => setActiveKind('Online')}
-                      className="text-xs font-semibold text-[var(--sc-accent)] hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-[var(--sc-accent-text)] hover:underline cursor-pointer"
                     >
                       Explorar tudo no Acervo Online →
                     </button>

@@ -173,7 +173,7 @@ export function SocialFeedView({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="m-0 flex items-center gap-2 text-2xl font-bold tracking-tight text-[var(--sc-text-primary)]">
-            <Users className="h-6 w-6 text-[var(--sc-accent)]" />
+            <Users className="h-6 w-6 text-[var(--sc-accent-text)]" />
             Comunidade &amp; Diário
           </h1>
           <p className="mt-1 mb-0 text-sm text-[var(--sc-text-secondary)]">
@@ -191,7 +191,7 @@ export function SocialFeedView({
               {data.stats.reviewCount} <span className="font-normal text-[var(--sc-text-muted)]">avaliações</span>
             </span>
             <span className="text-[var(--sc-border-strong)]">·</span>
-            <span className="sc-tabular inline-flex items-center gap-1 font-bold text-[var(--sc-accent)]">
+            <span className="sc-tabular inline-flex items-center gap-1 font-bold text-[var(--sc-accent-text)]">
               <Star className="h-3.5 w-3.5 fill-current" />
               {data.stats.avgRating > 0 ? data.stats.avgRating : '—'}
             </span>
@@ -203,7 +203,7 @@ export function SocialFeedView({
       {data && data.recommendedForMe.length > 0 && (
         <div className="space-y-3 rounded-[var(--sc-radius-lg)] border border-[var(--sc-accent)]/40 bg-[var(--sc-accent-soft)] p-5">
           <h2 className="m-0 flex items-center gap-2 text-base font-bold text-[var(--sc-text-primary)]">
-            <HeartHandshake className="h-5 w-5 text-[var(--sc-accent)]" />
+            <HeartHandshake className="h-5 w-5 text-[var(--sc-accent-text)]" />
             Indicados para {activeProfile.name} ({data.recommendedForMe.length})
           </h2>
           <div className="grid gap-3 md:grid-cols-2">
@@ -253,7 +253,7 @@ export function SocialFeedView({
         className="space-y-4 rounded-[var(--sc-radius-lg)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] p-5"
       >
         <h2 className="m-0 flex items-center gap-2 text-base font-bold text-[var(--sc-text-primary)]">
-          <MessageSquareHeart className="h-5 w-5 text-[var(--sc-accent)]" />
+          <MessageSquareHeart className="h-5 w-5 text-[var(--sc-accent-text)]" />
           Compartilhar Avaliação ou Indicação
         </h2>
         <div className="grid gap-3 md:grid-cols-2">
@@ -299,7 +299,7 @@ export function SocialFeedView({
               >
                 <Star
                   className={`h-5 w-5 ${
-                    star <= rating ? 'fill-[var(--sc-accent)] text-[var(--sc-accent)]' : 'text-[var(--sc-text-muted)]'
+                    star <= rating ? 'fill-[var(--sc-accent)] text-[var(--sc-accent-text)]' : 'text-[var(--sc-text-muted)]'
                   }`}
                 />
               </button>
@@ -336,14 +336,14 @@ export function SocialFeedView({
             {posting ? 'Publicando...' : 'Publicar'}
           </Button>
         </div>
-        {feedback && <p className="m-0 text-xs font-medium text-[var(--sc-accent)]">{feedback}</p>}
+        {feedback && <p className="m-0 text-xs font-medium text-[var(--sc-accent-text)]">{feedback}</p>}
       </form>
 
       {/* Community Feed */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="m-0 flex items-center gap-2 text-base font-bold text-[var(--sc-text-primary)]">
-            <Sparkles className="h-4 w-4 text-[var(--sc-accent)]" />
+            <Sparkles className="h-4 w-4 text-[var(--sc-accent-text)]" />
             Avaliações Recentes da Comunidade <span className="sc-tabular text-[var(--sc-text-muted)]">({filteredReviews.length})</span>
           </h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -442,7 +442,7 @@ export function SocialFeedView({
                       <button
                         type="button"
                         onClick={() => openReviewTarget(rev)}
-                        className="border-0 bg-transparent p-0 text-left text-sm font-bold text-[var(--sc-text-primary)] hover:text-[var(--sc-accent)] cursor-pointer"
+                        className="border-0 bg-transparent p-0 text-left text-sm font-bold text-[var(--sc-text-primary)] hover:text-[var(--sc-accent-text)] cursor-pointer"
                       >
                         {rev.title}
                       </button>
