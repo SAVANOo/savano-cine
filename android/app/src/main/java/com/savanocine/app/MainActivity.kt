@@ -64,10 +64,22 @@ class MainActivity : AppCompatActivity() {
 
         if (localMode) {
             val server = LocalServer(applicationContext)
-            server.start(2500, false)
-            localServer = server
-            serverUrl = "http://127.0.0.1:${LocalServer.DEFAULT_PORT}"
-        } else {
+            val activePort = try {
+                server.startLocal()
+            } catch (error: Exception) {
+                localMode = false
+                server.shutdown()
+                LocalServer.DEFAULT_PORT
+            }
+            if (localMode) {
+                localServer = server
+                serverUrl = "http://127.0.0.1:$activePort"
+                Toast.makeText(this, "Modo local ativo (porta $activePort)", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Não foi possível iniciar o modo local.", Toast.LENGTH_LONG).show()
+            }
+        }
+        if (!localMode) {
             serverUrl = intent.getStringExtra(EXTRA_SERVER_URL)
                 ?: prefs.getString(ConnectActivity.KEY_SERVER_URL, ConnectActivity.DEFAULT_SERVER_URL)
                 ?: ConnectActivity.DEFAULT_SERVER_URL
