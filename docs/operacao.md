@@ -59,6 +59,47 @@ A barra lateral oferece três painéis operacionais que atuam somente sobre o ca
 
 > Nunca registre chaves de API ou segredos no repositório ou nos arquivos de documentação.
 
+### 4.1 Como gerar e configurar as chaves opcionais
+
+Nenhuma chave é gerada automaticamente pelo Savano Cine: todas vêm de contas em serviços de terceiros e ficam apenas no `.env` local (que é ignorado pelo git).
+
+1. Copie o modelo de variáveis:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. **TMDB** (`TMDB_API_KEY`) — usada para *backdrops*/candidatos de arte e para a **nota por episódio**:
+
+   1. Crie uma conta em `https://www.themoviedb.org/`.
+   2. Abra *Configurações → API*.
+   3. Solicite uma chave e copie o valor de **API Key (v3 auth)** (32 caracteres).
+   4. No `.env`: `TMDB_API_KEY=<sua_chave>`.
+
+3. **OpenSubtitles** (`OPENSUBTITLES_API_KEY`) — busca/download de legendas já com `moviehash`/`moviebytesize` do arquivo local:
+
+   1. Crie uma conta em `https://www.opensubtitles.com/`.
+   2. Abra *Configurações → API consumers*.
+   3. Registre um aplicativo (nome livre, ex.: `Savano Cine`) e copie a **Api Key**.
+   4. No `.env`: `OPENSUBTITLES_API_KEY=<sua_chave>` e ajuste `OPENSUBTITLES_USER_AGENT` com um contato.
+   5. Restrições do plano gratuito: cota diária de downloads e limite de requisições — o app apenas exibe o erro retornado pela API.
+
+4. Reinicie a API (`npm run api`) e confirme:
+
+   ```bash
+   # TMDB: retorna source "tmdb" na primeira consulta e "cache" depois (se a chave estiver válida)
+   curl -s "http://127.0.0.1:4174/api/episode-ratings?q=South%20Park&season=1"
+
+   # OpenSubtitles: deve retornar "configured": true
+   curl -s -X POST -H "Content-Type: application/json" \
+     -d '{"language":"pt-br"}' \
+     "http://127.0.0.1:4174/api/media/<mediaId>/subtitles/search"
+   ```
+
+   > As rotas `/api/*` exigem o cookie de PIN (`CINE_ACCESS_PIN`); o próprio frontend o obtém ao desbloquear a interface.
+
+5. Sem chave, o app continua funcionando: as rotas respondem com `configured: false`/`ratings: {}` e a interface apenas não exibe esses enriquecimentos.
+
 ## 5. Verificação e diagnóstico
 
 - **Diagnóstico do ambiente (`0` OK, `1` avisos, `2` falha bloqueante):**

@@ -20,7 +20,7 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 
 ## Bloqueado — requer decisão/ambiente (`Rule 1.7`)
 
-Estes cartões não são executáveis neste ambiente (verificado em 2026-12-12) e ficam registrados com o bloqueio explícito:
+Estes cartões ficam registrados com o bloqueio explícito (verificado em 2026-12-12). **O Android não foi alterado nesta rodada**: o APK segue sendo o shell WebView da release `v2.3.0` (`android/app/src/main/assets/` está vazio, ou seja, o `dist/` não está embutido e o app ainda depende do servidor no PC).
 
 | Prioridade | Cartão | Bloqueio verificado |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ Estes cartões não são executáveis neste ambiente (verificado em 2026-12-12) 
 | P1 | **Ciclo 5 (Degrau 1) — Fonte Local do Celular via Android SAF (`ACTION_OPEN_DOCUMENT_TREE`)** | Depende do `SavanoCoreService` acima (scanner, legendas e capas on-device). |
 | P1 | **Ciclo 5 (Degrau 1) — Player Nativo `Media3/ExoPlayer` sem transcode** | Depende de superfície nativa paralela ao WebView atual (hoje `MainActivity` só hospeda a WebView) + validação em aparelho. |
 | P1 | **Ciclo 5 (Degrau 2) — Motor Torrent P2P em Go (`arm64`) embarcado no Android** | Toolchain ausente: `go` não está instalado no ambiente; requer cross-compile `arm64` + integração JNI + cache circular. |
-| P1 | **Release Android incremental (`Rule 1.0` / `Rule 2.0`)** | `adb devices` retorna lista vazia (sem aparelho/emulador), portanto `Rule 1.7` (testar o APK em aparelho/emulador) não pode ser cumprida. SDK (`android-37`, build-tools `36/37`), JDK 17 e `keystore.properties` local estão presentes. |
+| P1 | **Release Android incremental (`Rule 1.0` / `Rule 2.0`)** | Nada nativo foi alterado nesta rodada, portanto não há release a publicar. Para validar em aparelho (`Rule 1.7`) basta iniciar o AVD existente (`Medium_Phone_API_37.0`) — o emulador está instalado; `adb devices` só estava vazio porque nenhum dispositivo estava em execução. SDK `android-37`, build-tools `36/37`, JDK 17 e `keystore.properties` local presentes. |
 
 > O plano técnico dos 36 cartões das features Stremio Web (`v5–v6.2.0`) foi integralmente entregue e está consolidado na seção **Concluído**.
 
