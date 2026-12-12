@@ -36,7 +36,11 @@ Estes cartões não são executáveis neste ambiente (verificado em 2026-12-12) 
 
 ## Concluído
 
-- **Ciclo 6 — Atalhos de Contexto na Home & Pôster no Controle Remoto (2026-12-11)**:
+- **Ciclo 6 — Sagas Enriquecidas (2026-12-11)**:
+  - **Home (`App.tsx`):** coleções automáticas agora em **ordem cronológica** (ano) com legenda `N/M assistidos · ordem cronológica`, sem sair da Home.
+  - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `43/43` unit e `30/30` E2E.
+
+- **Ciclo 6 — Atalhos de Contexto na Home & Pôster no Controle Remoto (2026-12-11)**
   - **Home (`App.tsx`, `api-server.mjs`, `catalog.ts`):** chips **Para ver hoje**, **Curtos** (`<= 100 min`), **Recém-adicionados** e **Clássicos** no Acervo Local, filtrados sem sair da Home; `durationSeconds` passa a vir no payload da biblioteca.
   - **Controle Remoto (`RemoteControlView.tsx`, `realtime-routes.mjs`):** pôster do título em reprodução enviado pelo player e exibido no celular.
   - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `43/43` unit e `30/30` E2E (novo teste dos atalhos de contexto).
