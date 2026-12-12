@@ -183,3 +183,29 @@ test('buildSurprisePool filters out family Christmas movies when Terror & Suspen
   assert.ok(titles.includes('A Christmas Horror Story'))
   assert.ok(!titles.includes('Como o Grinch Roubou o Natal'))
 })
+
+test('parseRuntimeMinutes handles common runtime labels', async () => {
+  const { parseRuntimeMinutes } = await import('../../scripts/discover-surprise.mjs')
+  assert.equal(parseRuntimeMinutes('98 min'), 98)
+  assert.equal(parseRuntimeMinutes('1h 38min'), 98)
+  assert.equal(parseRuntimeMinutes('2h'), 120)
+  assert.equal(parseRuntimeMinutes(95), 95)
+  assert.equal(parseRuntimeMinutes(null), 0)
+  assert.equal(parseRuntimeMinutes('sem dado'), 0)
+})
+
+test('buildSurprisePool honors minRating and maxDurationMin', () => {
+  const online = [
+    { id: 'tt1', type: 'movie', name: 'Longo e nota alta', genres: ['Action'], poster: '/a.jpg', imdbRating: 8.4, runtime: '2h 30min', addonName: 'Cinemeta' },
+    { id: 'tt2', type: 'movie', name: 'Curto e nota media', genres: ['Action'], poster: '/b.jpg', imdbRating: 6.1, runtime: '95 min', addonName: 'Cinemeta' },
+    { id: 'tt3', type: 'movie', name: 'Curto e nota alta', genres: ['Action'], poster: '/c.jpg', imdbRating: 7.9, runtime: '1h 40min', addonName: 'Cinemeta' },
+  ]
+  const byRating = buildSurprisePool({ onlineItems: online, themes: [], scope: 'online', minRating: 7 })
+  assert.deepEqual(byRating.map((i) => i.id).sort(), ['tt1', 'tt3'])
+
+  const byDuration = buildSurprisePool({ onlineItems: online, themes: [], scope: 'online', maxDurationMin: 120 })
+  assert.deepEqual(byDuration.map((i) => i.id).sort(), ['tt2', 'tt3'])
+
+  const both = buildSurprisePool({ onlineItems: online, themes: [], scope: 'online', minRating: 7, maxDurationMin: 120 })
+  assert.deepEqual(both.map((i) => i.id), ['tt3'])
+})

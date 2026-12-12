@@ -919,6 +919,8 @@ function detectHwEncoder(ffmpegAvailable) {
     const era = requestUrl.searchParams.get('era') || 'all'
     const excludeWatched = requestUrl.searchParams.get('excludeWatched') !== '0'
     const query = requestUrl.searchParams.get('q') || ''
+    const minRating = Number(requestUrl.searchParams.get('minRating') || 0) || 0
+    const maxDurationMin = Number(requestUrl.searchParams.get('maxDuration') || 0) || 0
     const seedRaw = Number(requestUrl.searchParams.get('seed'))
     const seed = Number.isFinite(seedRaw) && seedRaw > 0 ? seedRaw : Date.now()
 
@@ -938,6 +940,8 @@ function detectHwEncoder(ffmpegAvailable) {
         era,
         excludeWatched,
         query,
+        minRating,
+        maxDurationMin,
         seed,
       })
       return send(response, 200, { themes: SURPRISE_THEMES, items, seed })

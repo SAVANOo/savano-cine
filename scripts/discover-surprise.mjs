@@ -175,6 +175,21 @@ function isKidsBlocked(genres) {
   return (genres || []).some((g) => KIDS_BLOCKED_GENRES.has(normalize(g)))
 }
 
+/** Parses runtime labels such as `98 min`, `1h 38min` or plain seconds/minutes numbers. */
+export function parseRuntimeMinutes(value) {
+  if (value === null || value === undefined) return 0
+  if (typeof value === 'number' && Number.isFinite(value)) return Math.round(value)
+  const text = String(value).trim().toLowerCase()
+  if (!text) return 0
+  const hoursMatch = text.match(/(\d+)\s*h/)
+  const minutesMatch = text.match(/(\d+)\s*m/)
+  if (hoursMatch || minutesMatch) {
+    return Number(hoursMatch?.[1] || 0) * 60 + Number(minutesMatch?.[1] || 0)
+  }
+  const numeric = Number(text.replace(/[^0-9.]/g, ''))
+  return Number.isFinite(numeric) ? Math.round(numeric) : 0
+}
+
 function parseReleaseYear(value) {
   const match = String(value || '').match(/\d{4}/)
   return match ? Number(match[0]) : 0
@@ -237,6 +252,8 @@ export function buildSurprisePool({
   query = '',
   expandedQueryTerms = [],
   profileAffinityGenres = [],
+  minRating = 0,
+  maxDurationMin = 0,
   seed = Date.now(),
   limit = 24,
 }) {
@@ -261,6 +278,7 @@ export function buildSurprisePool({
       if (isKids && isKidsBlocked(item.genres)) continue
       if (strictAntiFamilyHorror && isFamilyWithoutDarkGenre(item.genres)) continue
       if (excludeWatched && ((item.progress ?? 0) >= 90 || watchedKeys.has(`local:${item.id}`))) continue
+      if (minRating > 0 && Number(item.rating?.score || 0) < minRating) continue
 
       const itemGenres = (item.genres || []).map(normalize)
       const titleNorm = normalize(item.title)
@@ -321,6 +339,11 @@ export function buildSurprisePool({
       if (!matchesEra(item.releaseInfo, era)) continue
       if (isKids && isKidsBlocked(item.genres)) continue
       if (strictAntiFamilyHorror && isFamilyWithoutDarkGenre(item.genres)) continue
+      if (minRating > 0 && Number(item.imdbRating || 0) < minRating) continue
+      if (maxDurationMin > 0) {
+        const minutes = parseRuntimeMinutes(item.runtime)
+        if (minutes > 0 && minutes > maxDurationMin) continue
+      }
 
       const key = `online:${itemType}:${item.id}`
       if (excludeWatched && watchedKeys.has(key)) continue
@@ -456,6 +479,7 @@ async function fetchCinemetaGenreCatalog(type, genre, skip = 0) {
       releaseInfo: meta.releaseInfo ? String(meta.releaseInfo) : null,
       imdbRating: meta.imdbRating ? Number(meta.imdbRating) : null,
       genres: Array.isArray(meta.genres) ? meta.genres.filter((g) => typeof g === 'string') : [genre],
+      runtime: meta.runtime ? String(meta.runtime) : null,
       addonName: 'Cinemeta',
     }))
   } catch {
@@ -469,7 +493,7 @@ async function fetchCinemetaGenreCatalog(type, genre, skip = 0) {
  */
 export async function fetchSurpriseRecommendations(
   database,
-  { localItems, profileId, groupProfileId = '', isKids = false, themes = [], kind = 'all', scope = 'both', era = 'all', excludeWatched = true, query = '', seed = Date.now() },
+  { localItems, profileId, groupProfileId = '', isKids = false, themes = [], kind = 'all', scope = 'both', era = 'all', excludeWatched = true, query = '', minRating = 0, maxDurationMin = 0, seed = Date.now() },
 ) {
   const watchedRows = profileId
     ? database
@@ -580,6 +604,8 @@ export async function fetchSurpriseRecommendations(
     query: cleanQuery,
     expandedQueryTerms: [...queryInfo.expandedTerms, ...extraEnTerms],
     profileAffinityGenres,
+    minRating,
+    maxDurationMin,
     seed,
   })
 }

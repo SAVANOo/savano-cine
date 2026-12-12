@@ -504,13 +504,26 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
   const scheduleHideControls = useCallback(() => {
     if (hideTimer.current) window.clearTimeout(hideTimer.current)
     setControlsVisible(true)
-    hideTimer.current = window.setTimeout(() => {
+    const attemptHide = () => {
       const anyMenuOpen =
         trackMenuOpen || moreMenuOpen || sourcesMenuOpen || episodesMenuOpen || partyOpen || remoteOpen
-      if (!anyMenuOpen && videoRef.current && !videoRef.current.paused) {
+      const active = document.activeElement
+      // Keep controls visible while keyboard/D-pad focus is inside the player chrome.
+      const focusInside = Boolean(
+        active &&
+          active !== document.body &&
+          videoRef.current?.parentElement?.contains(active) &&
+          ['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA'].includes(active.tagName),
+      )
+      if (anyMenuOpen || focusInside) {
+        hideTimer.current = window.setTimeout(attemptHide, 1200)
+        return
+      }
+      if (videoRef.current && !videoRef.current.paused) {
         setControlsVisible(false)
       }
-    }, 2800)
+    }
+    hideTimer.current = window.setTimeout(attemptHide, 2800)
   }, [episodesMenuOpen, moreMenuOpen, partyOpen, remoteOpen, sourcesMenuOpen, trackMenuOpen])
 
   useEffect(() => {

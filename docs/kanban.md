@@ -36,7 +36,13 @@ Estes cartões não são executáveis neste ambiente (verificado em 2026-12-12) 
 
 ## Concluído
 
-- **Ciclo 6 — Modularização do Player & Registro de Bloqueios (2026-12-11)**:
+- **Ciclo 6 — Filtros de Descoberta, Foco e Toque (2026-12-11)**:
+  - **Me Surpreenda (`discover-surprise.mjs`, `api-server.mjs`, `SurprisePickerView.tsx`):** filtros **Nota mínima** (`6+/7+/8+`) e **Duração máxima** (`≤100/120/150 min`) com `parseRuntimeMinutes` (aceita `98 min`, `1h 38min`, `2h`) e `runtime` do Cinemeta.
+  - **Player (`VideoPlayer.tsx`):** auto-hide dos controles é suspenso enquanto o foco de teclado/D-pad está dentro do chrome do player (`Rule 5.4`).
+  - **Toque (`MediaCard.tsx`, `AddonCarouselRow.tsx`):** ações reveladas no hover/foco agora aparecem em `pointer: coarse` (alvos `>= 24px`).
+  - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `43/43` unit e `29/29` E2E.
+
+- **Ciclo 6 — Modularização do Player & Registro de Bloqueios (2026-12-11)**
   - **Modularização (`PlayerShortcutsModal.tsx`, `PlayerRemotePopover.tsx`):** guia de atalhos e popover de controle remoto extraídos do `VideoPlayer.tsx` sem alteração de comportamento.
   - **Kanban:** cartões Android do Ciclo 5 movidos para **Bloqueado** com o bloqueio verificado (toolchain `go` ausente, sem aparelho/emulador via `adb`, escopo nativo de 1,5–2 semanas).
   - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `41/41` unit e `29/29` E2E.
