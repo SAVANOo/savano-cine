@@ -78,6 +78,26 @@
                 android:textColor="#090A0D"
                 android:textStyle="bold" />
 
+            <Button
+                android:id="@+id/localModeButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="10dp"
+                android:backgroundTint="#1F232C"
+                android:text="Abrir sem PC (modo local)"
+                android:textAllCaps="false"
+                android:textColor="#F59E0B"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:text="O modo local abre o app com addons e progresso no próprio aparelho. Acervo do PC, torrents e Assistir Junto exigem o servidor."
+                android:textColor="#7F8596"
+                android:textSize="10sp" />
+
             <ProgressBar
                 android:id="@+id/connectProgress"
                 android:layout_width="28dp"

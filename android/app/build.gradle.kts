@@ -18,6 +18,24 @@ fun resolveSigningValue(propKey: String, envKey: String): String? {
     return if (!fromEnv.isNullOrEmpty()) fromEnv else null
 }
 
+/**
+ * Embeds the built frontend (`../dist`) into the APK so the app boots without a PC.
+ * Run `npm run build` before assembling (the release script already does).
+ */
+val copyWebDist = tasks.register<Copy>("copyWebDist") {
+    val distDir = rootProject.file("../dist")
+    onlyIf { distDir.isDirectory && distDir.resolve("index.html").exists() }
+    from(distDir)
+    into(layout.projectDirectory.dir("src/main/assets/www"))
+    doFirst {
+        delete(layout.projectDirectory.dir("src/main/assets/www"))
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn(copyWebDist)
+}
+
 android {
     namespace = "com.savanocine.app"
     compileSdk = 35
@@ -82,6 +100,7 @@ android {
 }
 
 dependencies {
+    implementation("org.nanohttpd:nanohttpd:2.3.1")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")

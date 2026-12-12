@@ -20,6 +20,7 @@ class ConnectActivity : AppCompatActivity() {
     private lateinit var connectButton: Button
     private lateinit var progressBar: ProgressBar
     private lateinit var statusText: TextView
+    private lateinit var localModeButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,15 +30,22 @@ class ConnectActivity : AppCompatActivity() {
         connectButton = findViewById(R.id.connectButton)
         progressBar = findViewById(R.id.connectProgress)
         statusText = findViewById(R.id.statusText)
+        localModeButton = findViewById(R.id.localModeButton)
 
         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val savedUrl = prefs.getString(KEY_SERVER_URL, DEFAULT_SERVER_URL) ?: DEFAULT_SERVER_URL
         serverUrlInput.setText(savedUrl)
 
         val skipAutoConnect = intent.getBooleanExtra(EXTRA_SKIP_AUTO, false)
+        if (!skipAutoConnect && prefs.getBoolean(KEY_LOCAL_MODE, false)) {
+            openLocalMode()
+            return
+        }
         if (!skipAutoConnect && prefs.contains(KEY_SERVER_URL)) {
             tryConnect(savedUrl, silentAuto = true)
         }
+
+        localModeButton.setOnClickListener { openLocalMode() }
 
         connectButton.setOnClickListener {
             tryConnect(serverUrlInput.text.toString(), silentAuto = false)
@@ -78,6 +86,7 @@ class ConnectActivity : AppCompatActivity() {
                     getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                         .edit()
                         .putString(KEY_SERVER_URL, url)
+                        .putBoolean(KEY_LOCAL_MODE, false)
                         .apply()
                     val intent = Intent(this, MainActivity::class.java)
                     intent.putExtra(MainActivity.EXTRA_SERVER_URL, url)
@@ -115,9 +124,21 @@ class ConnectActivity : AppCompatActivity() {
         statusText.visibility = View.VISIBLE
     }
 
+    private fun openLocalMode() {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_LOCAL_MODE, true)
+            .apply()
+        val intent = Intent(this, MainActivity::class.java)
+        intent.putExtra(MainActivity.EXTRA_LOCAL_MODE, true)
+        startActivity(intent)
+        finish()
+    }
+
     companion object {
         const val PREFS_NAME = "savano_cine_prefs"
         const val KEY_SERVER_URL = "server_url"
+        const val KEY_LOCAL_MODE = "local_mode"
         const val EXTRA_SKIP_AUTO = "skip_auto"
         const val DEFAULT_SERVER_URL = "http://192.168.18.136:4174"
     }

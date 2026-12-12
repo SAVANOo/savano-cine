@@ -24,7 +24,7 @@ Estes cartões ficam registrados com o bloqueio explícito (verificado em 2026-1
 
 | Prioridade | Cartão | Bloqueio verificado |
 | --- | --- | --- |
-| P1 | **Ciclo 5 (Degrau 1) — App Android Autônomo: Frontend embutido + `SavanoCoreService` + SQLite on-device** | Exige reimplementar todo o contrato da API (`/api/library`, progresso, addons, catálogo) em Kotlin com SQLite on-device dentro do APK — o backlog estima 1,5–2 semanas e é uma decisão de arquitetura, não um cartão incremental. |
+| P1 | **Ciclo 5 (Degrau 1) — Frontend embutido + serviço local + SQLite on-device** | **Entregue (Fase 2)** em `LocalServer.kt`/`LocalStore.kt` + `copyWebDist`: o app abre sem PC, com perfis, addons, catálogo online, legendas e progresso no aparelho. Ver `docs/android-modo-local.md`. |
 | P1 | **Ciclo 5 (Degrau 1) — Fonte Local do Celular via Android SAF (`ACTION_OPEN_DOCUMENT_TREE`)** | Depende do `SavanoCoreService` acima (scanner, legendas e capas on-device). |
 | P1 | **Ciclo 5 (Degrau 1) — Player Nativo `Media3/ExoPlayer` sem transcode** | Depende de superfície nativa paralela ao WebView atual (hoje `MainActivity` só hospeda a WebView) + validação em aparelho. |
 | P1 | **Ciclo 5 (Degrau 2) — Motor Torrent P2P em Go (`arm64`) embarcado no Android** | Toolchain ausente: `go` não está instalado no ambiente; requer cross-compile `arm64` + integração JNI + cache circular. |
@@ -36,7 +36,14 @@ Estes cartões ficam registrados com o bloqueio explícito (verificado em 2026-1
 
 ## Concluído
 
-- **Ciclo 6 — Feed de Addons de Referência & Roteiro no App (2026-12-12)**:
+- **Android — Modo Local (Ciclo 5, Fase 2) (2026-12-12)**:
+  - **Build (`android/app/build.gradle.kts`, `.gitignore`):** task `copyWebDist` embute `dist/` em `assets/www` a cada build; dependência `nanohttpd`; assets gerados ficam fora do git.
+  - **Serviço on-device (`LocalServer.kt`, `LocalStore.kt`):** servidor em `127.0.0.1:4174` servindo o frontend (com fallback SPA) + subconjunto da API (perfis, addons, progresso, catálogo/meta/streams/subtitles via proxy, proxy de capas com LRU e bloqueio de host privado); SQLite local para perfis/addons/progresso; streams `infoHash` filtrados (torrent exige PC).
+  - **UX (`ConnectActivity`, `MainActivity`, layout):** novo botão **Abrir sem PC (modo local)**, com aviso do que exige servidor; modo persistido e reversível.
+  - **Docs:** `docs/android-modo-local.md` com arquitetura, endpoints, validação e limites.
+  - **Validação (`Rule 1.7`):** AVD `Medium_Phone_API_37.0` — build `:app:assembleDebug`, instalação, boot **sem PC**, perfil semeado, banner do roteiro, addon de referência instalado, catálogo online com capas e detalhe de série com episódios; `GET /api/health`, `/api/library`, `/api/addons*` e `/api/artwork-proxy` conferidos via `adb forward`.
+
+- **Ciclo 6 — Feed de Addons de Referência & Roteiro no App (2026-12-12)**
   - **Feed curado (`public/addons-referencia.json`, `scripts/addons-referencia.mjs`, `api-server.mjs`):** `GET /api/addons/referencia` com validação estrita (somente `http(s)`, dedupe por id/URL, categorias `metadata|subtitles|stream`, teto de 40) e suporte a feed remoto via `CINE_ADDONS_FEED_URL` (ex.: JSON estático em GitHub Pages/raw) com fallback para o arquivo local e cache de 10 min.
   - **UI (`ReferralAddonsModal.tsx`, `StremioAddonsPanel.tsx`):** botão **Addons de referência** com agrupamento por categoria, selo *Recomendado* e **Instalar recomendados** em 1 clique (apenas os 4 de metadados/legendas são `default`; fontes de vídeo ficam opt-in).
   - **Roteiro no app (`UnlockGuideModal.tsx`, `Sidebar.tsx`, `App.tsx`):** guia de 5 passos para quem só instalou o app (addons → legendas/áudio → endereço do servidor → chaves opcionais com snippet copiável → PIN), acessível pelo Menu de Cabine e por banner de primeira execução dispensável por perfil.
