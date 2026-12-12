@@ -62,6 +62,22 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 
 ---
 
+## Frente Frontend Craft — Adaptação com Referências Externas (`Rule 8.5` / `Rule 3.12`)
+
+> Origem: estudo em `docs/backlog-exploratorio.md` §8. **Nenhum arquivo de UI é alterado antes da aprovação explícita do `docs/design-preview.html` atualizado (`Rule 3.12`).**
+
+| Prioridade | Cartão | Resultado esperado |
+| --- | --- | --- |
+| P0 | **FC-1 — Preview de aprovação:** atualizar `docs/design-preview.html` com variantes de fonte (`fontshare.com`), CTAs (`cta.gallery`), rodapé (`footer.design`), microinterações (`60fps.design`) e hero/splash (`motionsites.ai`) | **Preview entregue (§6 do `design-preview.html`, fontes em `public/fonts/`); aguardando aprovação.** Só então `docs/style-guide.md` é consolidado |
+| P0 | **FC-2 — Tipografia auto-hospedada:** avaliar par Fontshare para display/UI e remover `fonts.googleapis.com` do `index.html`, empacotando `woff2` em `public/fonts/` | Zero requisição externa de fonte (funciona offline no APK autônomo), licença registrada no `style-guide.md`, sem CLS (`font-display`, `size-adjust`), `tabular-nums` preservado nas métricas |
+| P1 | **FC-3 — Auditoria de microinterações:** catalogar hover/press/foco de `Cards`, `HeroCarousel`, `CinemaDock`, `PlayerTrackMenu` e `Sidebar` contra `60fps.design` | Tabela de gaps com timing/easing alvo (`150–300ms`, `transform`/`opacity`), respeitando `prefers-reduced-motion` |
+| P1 | **FC-4 — Sistema de CTA:** hierarquia primário/secundário/fantasma para `Assistir`, `Minha lista`, `Instalar addon` e `Entrar` (`ProfileGate`/`PinGate`) | Componente único em `components/ui` com estados hover/focus/disabled/loading, alvos `>= 44px` no mobile/TV, contraste AA |
+| P1 | **FC-5 — Rodapé funcional:** hoje não existe `<footer>`; projetar área de rodapé (versão, estado do servidor/addons, atalhos de teclado, link de ajuda) em Configurações/Home | Rodapé sem decoração vazia, responsivo, navegável por teclado/D-pad |
+| P2 | **FC-6 — Splash/hero cinematográfico:** protótipo de abertura (seleção de perfil e hero) inspirado em `motionsites.ai`, sem WebGL pesado | Orçamento: sem queda de FPS em Android TV/entrada; fallback estático com `prefers-reduced-motion`; assinatura da marca (`Rule 5.8`) |
+| P2 | **FC-7 — Fase 4 e fechamento:** ciclo de pressão em navegador real (títulos longos, vazio, 100+ itens, 375px, TV 1080p) com screenshots por estado | `npm run lint`, `build`, `test:unit`, `test:e2e` verdes e 0 violações `axe` |
+
+**Dependências:** FC-1 → (FC-2, FC-4, FC-5, FC-6) → FC-3 em paralelo → FC-7. Prompts e templates de terceiros (`MotionSites`) são entrada não confiável (`Rule 8.6`); não enviar capas, perfis ou dados do acervo ao `MotionSites Studio`.
+
 ## Plano Técnico de Implementação (36 Cartões do Próximo Ciclo)
 
 ### Onda 1 — Player, Áudio & Atalhos (P0 + P1 de Reprodução)

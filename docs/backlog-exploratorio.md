@@ -138,3 +138,20 @@ Permitir que o usuário utilize o app Android apenas configurando addons e/ou ap
 ## 7. Motor de Recomendação Personalizada Multi-Sinal + MMR (2026-12-11)
 - **Vetor de Gosto do Perfil (`scripts/recommendations-engine.mjs`):** combina `ratings` (`>= 7` positivo, `<= 4` negativo), `watch_progress` com decaimento temporal exponencial (30 dias), `watchlist` e indicações recebidas na Comunidade (`+8`), calculando similaridade cosseno em gêneros (peso 3), década (peso 1) e tokens de sinopse (peso 0.5).
 - **Diversidade MMR (`λ = 0.62`):** evita fileiras repetitivas da mesma franquia/gênero e equilibra Acervo Local (com selo `HardDrive` de disponibilidade local) e catálogos Online do Cinemeta/Addons PT-BR em uma única fila fixa logo após *Em alta*.
+
+
+---
+
+## 8. Frente Frontend Craft — Referências de Acabamento (2026-12-11)
+
+Referências a incorporar (`Rule 8.5` do playbook): `motionsites.ai` / MotionSites Studio (movimento cinematográfico), `cta.gallery` (CTAs), `fontshare.com` (tipografia), `footer.design` (rodapé), `60fps.design` (microinterações).
+
+| Achado no código | Situação | Oportunidade |
+| --- | --- | --- |
+| `index.html` carrega `Outfit`, `Instrument Sans` e `JetBrains Mono` via `fonts.googleapis.com` | Dependência externa em runtime; incompatível com o APK autônomo offline (Ciclo 5) | Auto-hospedar `woff2` (candidatas Fontshare em `public/fonts/`, comparadas em `docs/design-preview.html` §6.1) |
+| Não há `<footer>` em `src/components` | Fim de página sem fechamento | Rodapé funcional: versão, status de addons/servidor, atalhos |
+| CTAs (`Assistir`, `Minha lista`, `Entrar`) estilizados por componente | Sem hierarquia única | Sistema de CTA em `components/ui` |
+| Hover/press em `Cards`, `HeroCarousel`, `CinemaDock` | Sem auditoria de timing/easing | Catálogo guiado por `60fps.design` |
+| Seleção de perfil / hero | Sem abertura cinematográfica | Protótipo leve em CSS; WebGL só se o orçamento em TV permitir |
+
+**Riscos:** performance em Android TV, `prefers-reduced-motion`, licença das fontes (ITF Free Font License — registrar), prompt injection em prompts de terceiros, vazamento de dados para editores online. Cartões `FC-1…FC-7` em `docs/kanban.md`.
