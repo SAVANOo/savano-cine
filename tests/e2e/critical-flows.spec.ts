@@ -302,6 +302,25 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
     await expect(page.getByRole('button', { name: /Girar de novo/i })).toBeVisible({ timeout: 8000 })
   })
 
+  test('Addons de referência: feed validado e guia de desbloqueio disponível no app', async ({ page, request }) => {
+    const headers = { Cookie: `sc_pin_ok=${DEFAULT_PIN_TOKEN}; sc_profile_session=${adminProfileId}` }
+    const feedRes = await request.get('/api/addons/referencia', { headers })
+    expect(feedRes.ok()).toBeTruthy()
+    const feed = (await feedRes.json()) as { addons: Array<{ id: string; manifestUrl: string; default: boolean }>; source: string }
+    expect(feed.addons.length).toBeGreaterThan(0)
+    for (const addon of feed.addons) {
+      expect(addon.manifestUrl).toMatch(/^https?:\/\//)
+    }
+    expect(feed.addons.some((a) => a.default)).toBe(true)
+
+    await page.goto('/')
+    await expect(page.getByText('Recomendados para você')).toBeVisible({ timeout: 15000 })
+    await page.getByRole('button', { name: 'Menu de Cabine' }).click()
+    await page.getByRole('button', { name: /Como desbloquear recursos/i }).click()
+    await expect(page.getByRole('dialog', { name: /Como desbloquear os recursos/i })).toBeVisible()
+    await expect(page.getByText(/Addons \(catálogos, fontes e legendas\)/i)).toBeVisible()
+  })
+
   test('Miniaturas de timeline online bloqueiam destinos internos e hosts privados', async ({ request }) => {
     const headers = { Cookie: `sc_pin_ok=${DEFAULT_PIN_TOKEN}; sc_profile_session=${adminProfileId}` }
 

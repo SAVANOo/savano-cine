@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url'
 import { findMountedSource, getRootRelativePath, getVolumeInfoForPath } from './volume-info.mjs'
 import { computeOpenSubtitlesHash } from './opensubtitles-hash.mjs'
 import { ensureEpisodeRatingsCache, fetchEpisodeRatings } from './episode-ratings.mjs'
+import { loadReferralFeed } from './addons-referencia.mjs'
 import {
   ALLOWED_ARTWORK_MIME,
   readCachedArtwork,
@@ -947,6 +948,15 @@ function detectHwEncoder(ffmpegAvailable) {
       return send(response, 200, { themes: SURPRISE_THEMES, items, seed })
     } catch (error) {
       return send(response, 400, { error: error instanceof Error ? error.message : 'Falha ao sortear sugestões.' })
+    }
+  }
+
+  if (requestUrl.pathname === '/api/addons/referencia' && request.method === 'GET') {
+    try {
+      const feed = await loadReferralFeed({ projectRoot })
+      return send(response, 200, feed)
+    } catch {
+      return send(response, 200, { version: 1, updatedAt: null, addons: [], source: 'empty' })
     }
   }
 

@@ -8,6 +8,7 @@ import {
   HardDrive,
   HelpCircle,
   Home,
+  KeyRound,
   Lock,
   Menu,
   Palette,
@@ -49,6 +50,7 @@ type SidebarProps = {
   onSelectProfile: (profileId: string) => void
   onOpenProfileEditor: (profile?: Profile) => void
   onOpenPreferences?: () => void
+  onOpenUnlockGuide?: () => void
   onOpenCommandPalette?: () => void
   onGoHome: () => void
   onOpenAdmin: () => void
@@ -85,6 +87,7 @@ export function Sidebar({
   onOpenAdmin,
   onOpenAddons,
   onStartTour,
+  onOpenUnlockGuide,
   adminActive,
   addonsActive,
   onRefreshCatalog,
@@ -368,6 +371,21 @@ export function Sidebar({
           <Tv className="h-3.5 w-3.5" />
           <span>{tvMode ? 'Modo Smart TV: Ativo' : 'Ativar Modo Smart TV'}</span>
         </button>
+
+        {onOpenUnlockGuide && (
+          <button
+            type="button"
+            onClick={() => {
+              setCabinOpen(false)
+              setMobileDrawerOpen(false)
+              onOpenUnlockGuide()
+            }}
+            className="mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-[var(--sc-radius-sm)] border border-[var(--sc-accent)]/40 bg-[var(--sc-accent-soft)] px-2 py-1.5 text-[11px] font-semibold text-[var(--sc-accent-text)] transition hover:border-[var(--sc-accent)] cursor-pointer"
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            Como desbloquear recursos
+          </button>
+        )}
 
         {onOpenPreferences && (
           <button

@@ -19,6 +19,7 @@ import { PinGate } from './components/profile/PinGate'
 import { ProfileGate } from './components/profile/ProfileGate'
 import { ProfileModal } from './components/profile/ProfileModal'
 import { ProfileSettingsModal } from './components/profile/ProfileSettingsModal'
+import { UnlockGuideModal } from './components/onboarding/UnlockGuideModal'
 import { CatalogSkeleton } from './components/ui/CatalogSkeleton'
 import { OnboardingTour } from './components/ui/OnboardingTour'
 import { SavanoLoader } from './components/ui/SavanoLoader'
@@ -172,6 +173,9 @@ export function App() {
   })
   const [activeKind, setActiveKind] = useState<'Todos' | 'Local' | 'Online' | 'Filme' | 'Série' | 'Continuar' | 'Descobrir' | 'Social' | 'Calendário'>(() => getInitialKindFromUrl())
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [unlockGuideOpen, setUnlockGuideOpen] = useState(false)
+  const [installedAddonCount, setInstalledAddonCount] = useState(0)
+  const [guideDismissVersion, setGuideDismissVersion] = useState(0)
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
 
   useEffect(() => {
@@ -770,6 +774,29 @@ export function App() {
   const isFamilyProfile =
     Boolean(activeProfileId) && activeProfile.id === 'profile-family'
   const effectiveTheme = theme === 'momolada' && !isFamilyProfile ? 'dark' : theme
+  useEffect(() => {
+    if (pinLocked || profileGateOpen || !activeProfileId) return
+    let active = true
+    fetch('/api/addons')
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (active && Array.isArray(data)) setInstalledAddonCount(data.length)
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [activeProfileId, pinLocked, profileGateOpen, unlockGuideOpen, adminOpen])
+
+  const guideDismissed = useMemo(() => {
+    void guideDismissVersion
+    if (!activeProfileId) return true
+    try {
+      return localStorage.getItem(`savano-cine-guide-dismissed:${activeProfileId}`) === '1'
+    } catch {
+      return true
+    }
+  }, [activeProfileId, guideDismissVersion])
 
   useEffect(() => {
     document.documentElement.dataset.theme = effectiveTheme
@@ -1386,6 +1413,7 @@ export function App() {
           setAdminOpen(true)
         }}
         onStartTour={() => setTourOpen(true)}
+        onOpenUnlockGuide={() => setUnlockGuideOpen(true)}
         adminActive={adminOpen && isActiveAdmin}
         addonsActive={adminOpen && isActiveAdmin && adminTab === 'addons'}
         onRefreshCatalog={() => void fetch('/api/catalog/refresh', { method: 'POST' })}
@@ -1405,6 +1433,39 @@ export function App() {
       />
 
       <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1640px] min-w-0 flex-1 px-4 py-5 outline-none sm:px-6 sm:py-6">
+        {!guideDismissed && !adminOpen && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--sc-radius-md)] border border-[var(--sc-accent)]/40 bg-[var(--sc-accent-soft)] px-4 py-3">
+            <p className="m-0 text-xs text-[var(--sc-text-primary)]">
+              <strong>Primeira vez por aqui?</strong> Siga o roteiro de 5 passos para instalar addons,
+              ativar legendas e liberar os recursos opcionais.
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setUnlockGuideOpen(true)}
+                className="rounded-[var(--sc-radius-sm)] bg-[var(--sc-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--sc-accent-ink)] cursor-pointer"
+              >
+                Abrir roteiro
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    if (activeProfileId) {
+                      localStorage.setItem(`savano-cine-guide-dismissed:${activeProfileId}`, '1')
+                    }
+                  } catch {
+                    // ignore storage errors
+                  }
+                  setGuideDismissVersion((v) => v + 1)
+                }}
+                className="rounded-[var(--sc-radius-sm)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--sc-text-secondary)] cursor-pointer"
+              >
+                Não mostrar
+              </button>
+            </div>
+          </div>
+        )}
         {/* Top Search & Genre Filter Bar */}
         {!(adminOpen && isActiveAdmin) && activeKind !== 'Online' && activeKind !== 'Descobrir' && activeKind !== 'Social' && (
           <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -2289,6 +2350,25 @@ export function App() {
         }}
       />
 
+      <UnlockGuideModal
+        open={unlockGuideOpen}
+        onClose={() => setUnlockGuideOpen(false)}
+        addonCount={installedAddonCount}
+        serverUrl={typeof window !== 'undefined' ? window.location.origin : undefined}
+        onOpenAddons={() => {
+          setUnlockGuideOpen(false)
+          if (!isActiveAdmin) {
+            setSettingsOpen(true)
+            return
+          }
+          setAdminTab('addons')
+          setAdminOpen(true)
+        }}
+        onOpenPreferences={() => {
+          setUnlockGuideOpen(false)
+          setSettingsOpen(true)
+        }}
+      />
       <ProfileSettingsModal
         open={settingsOpen}
         profileId={activeProfile.id}

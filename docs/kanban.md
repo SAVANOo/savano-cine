@@ -28,7 +28,7 @@ Estes cartões ficam registrados com o bloqueio explícito (verificado em 2026-1
 | P1 | **Ciclo 5 (Degrau 1) — Fonte Local do Celular via Android SAF (`ACTION_OPEN_DOCUMENT_TREE`)** | Depende do `SavanoCoreService` acima (scanner, legendas e capas on-device). |
 | P1 | **Ciclo 5 (Degrau 1) — Player Nativo `Media3/ExoPlayer` sem transcode** | Depende de superfície nativa paralela ao WebView atual (hoje `MainActivity` só hospeda a WebView) + validação em aparelho. |
 | P1 | **Ciclo 5 (Degrau 2) — Motor Torrent P2P em Go (`arm64`) embarcado no Android** | Toolchain ausente: `go` não está instalado no ambiente; requer cross-compile `arm64` + integração JNI + cache circular. |
-| P1 | **Release Android incremental (`Rule 1.0` / `Rule 2.0`)** | Nada nativo foi alterado nesta rodada, portanto não há release a publicar. Para validar em aparelho (`Rule 1.7`) basta iniciar o AVD existente (`Medium_Phone_API_37.0`) — o emulador está instalado; `adb devices` só estava vazio porque nenhum dispositivo estava em execução. SDK `android-37`, build-tools `36/37`, JDK 17 e `keystore.properties` local presentes. |
+| P1 | **Release Android incremental (`Rule 1.0` / `Rule 2.0`)** | **`Rule 1.7` validada no emulador** (2026-12-12): AVD `Medium_Phone_API_37.0` iniciado, `:app:assembleDebug` compilado, APK instalado e aberto, conexão ao servidor (`http://10.0.2.2:4174`), PIN e carregamento de perfis confirmados por screenshot. Falta apenas a decisão de arquitetura do Degrau 1 antes de publicar uma release com novidades nativas. |
 
 > O plano técnico dos 36 cartões das features Stremio Web (`v5–v6.2.0`) foi integralmente entregue e está consolidado na seção **Concluído**.
 
@@ -36,7 +36,14 @@ Estes cartões ficam registrados com o bloqueio explícito (verificado em 2026-1
 
 ## Concluído
 
-- **Ciclo 6 — Áudio/Legenda Inteligente por Perfil (2026-12-11)**:
+- **Ciclo 6 — Feed de Addons de Referência & Roteiro no App (2026-12-12)**:
+  - **Feed curado (`public/addons-referencia.json`, `scripts/addons-referencia.mjs`, `api-server.mjs`):** `GET /api/addons/referencia` com validação estrita (somente `http(s)`, dedupe por id/URL, categorias `metadata|subtitles|stream`, teto de 40) e suporte a feed remoto via `CINE_ADDONS_FEED_URL` (ex.: JSON estático em GitHub Pages/raw) com fallback para o arquivo local e cache de 10 min.
+  - **UI (`ReferralAddonsModal.tsx`, `StremioAddonsPanel.tsx`):** botão **Addons de referência** com agrupamento por categoria, selo *Recomendado* e **Instalar recomendados** em 1 clique (apenas os 4 de metadados/legendas são `default`; fontes de vídeo ficam opt-in).
+  - **Roteiro no app (`UnlockGuideModal.tsx`, `Sidebar.tsx`, `App.tsx`):** guia de 5 passos para quem só instalou o app (addons → legendas/áudio → endereço do servidor → chaves opcionais com snippet copiável → PIN), acessível pelo Menu de Cabine e por banner de primeira execução dispensável por perfil.
+  - **Docs:** `.env.example` + `docs/operacao.md` §4.1 (como gerar TMDB/OpenSubtitles e verificar).
+  - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `48/48` unit (novos testes de `normalizeReferralFeed`/fallback) e `30/30` E2E.
+
+- **Ciclo 6 — Áudio/Legenda Inteligente por Perfil (2026-12-11)**
   - **Player (`VideoPlayer.tsx`, `App.tsx`):** pré-seleção automática quando não há preferência salva — perfis Kids priorizam áudio PT-BR (dublado); demais perfis mantêm a faixa original e ativam legenda PT-BR automaticamente quando o áudio não é português.
   - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `43/43` unit e `30/30` E2E.
 

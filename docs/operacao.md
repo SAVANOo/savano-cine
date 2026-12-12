@@ -100,6 +100,15 @@ Nenhuma chave é gerada automaticamente pelo Savano Cine: todas vêm de contas e
 
 5. Sem chave, o app continua funcionando: as rotas respondem com `configured: false`/`ratings: {}` e a interface apenas não exibe esses enriquecimentos.
 
+### 4.2 Addons de referência (`CINE_ADDONS_FEED_URL`)
+
+O app expõe `GET /api/addons/referencia`, consumido pelo botão **Addons de referência** na aba *Addons*.
+
+- **Sem configuração:** usa o arquivo versionado `public/addons-referencia.json`.
+- **Com feed remoto:** defina `CINE_ADDONS_FEED_URL` (ex.: um JSON estático em GitHub Pages ou `raw.githubusercontent.com`) para atualizar a lista **sem publicar nova versão do app**. O feed é validado (somente `http(s)`, dedupe por id/URL, categorias `metadata|subtitles|stream`, teto de 40 entradas), passa por `assertSafeExternalUrl`/`fetchSafeWithRedirects` (bloqueio de rede privada) e fica em cache por 10 minutos; se o remoto falhar, cai no arquivo local.
+- **Padrão recomendado:** mantêm `default: true` apenas addons de metadados/legendas (Cinemeta, OpenSubtitles v3, Streaming Catalogs, Anime Kitsu); fontes de vídeo ficam como opt-in de 1 clique.
+- **Formato:** `{ "version": 1, "updatedAt": "AAAA-MM-DD", "addons": [{ "id", "name", "manifestUrl", "category", "language", "description", "default" }] }`.
+
 ## 5. Verificação e diagnóstico
 
 - **Diagnóstico do ambiente (`0` OK, `1` avisos, `2` falha bloqueante):**
