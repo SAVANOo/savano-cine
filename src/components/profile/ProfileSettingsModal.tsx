@@ -1,6 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
+import {
+  DEFAULT_PLAYER_SHORTCUTS,
+  PLAYER_SHORTCUT_LABELS,
+  formatShortcutKey,
+  loadPlayerShortcuts,
+  savePlayerShortcuts,
+  type PlayerShortcuts,
+} from '../../domain/playerShortcuts'
 
 type ProfileSettingsModalProps = {
   open: boolean
@@ -76,6 +84,16 @@ export function ProfileSettingsModal({ open, profileId, profileName, onClose }: 
       return 'contain'
     }
   })
+  const [shortcuts, setShortcuts] = useState<PlayerShortcuts>(() => loadPlayerShortcuts(profileId))
+  const [capturingKey, setCapturingKey] = useState<keyof PlayerShortcuts | null>(null)
+  const [density, setDensity] = useState<'compact' | 'padrao' | 'comfortable'>(() => {
+    try {
+      const val = localStorage.getItem(`savano-cine-density:${profileId}`)
+      return val === 'compact' || val === 'comfortable' ? val : 'padrao'
+    } catch {
+      return 'padrao'
+    }
+  })
   const [sourceLang, setSourceLang] = useState<'pt-any' | 'pt-br' | 'en' | 'all'>(() => {
     try {
       const val = localStorage.getItem(`savano-cine-source-lang:${profileId}`)
@@ -84,6 +102,24 @@ export function ProfileSettingsModal({ open, profileId, profileName, onClose }: 
       return 'pt-any'
     }
   })
+
+  useEffect(() => {
+    if (!capturingKey) return
+    const onKey = (event: KeyboardEvent) => {
+      event.preventDefault()
+      event.stopPropagation()
+      if (event.key === 'Escape') {
+        setCapturingKey(null)
+        return
+      }
+      const next = { ...shortcuts, [capturingKey]: event.key.toLowerCase() }
+      setShortcuts(next)
+      savePlayerShortcuts(profileId, next)
+      setCapturingKey(null)
+    }
+    window.addEventListener('keydown', onKey, { capture: true })
+    return () => window.removeEventListener('keydown', onKey, { capture: true })
+  }, [capturingKey, profileId, shortcuts])
 
   function saveFlag(key: string, value: boolean, setter: (v: boolean) => void) {
     setter(value)
@@ -243,6 +279,37 @@ export function ProfileSettingsModal({ open, profileId, profileName, onClose }: 
         </div>
 
         <div className="rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] p-3.5">
+          <strong className="block text-[var(--sc-text-primary)]">Densidade dos cards</strong>
+          <span className="text-xs text-[var(--sc-text-secondary)]">Tamanho das capas nos carrosséis da Home</span>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {(
+              [
+                { id: 'compact', label: 'Compacto' },
+                { id: 'padrao', label: 'Padrão' },
+                { id: 'comfortable', label: 'Conforto' },
+              ] as const
+            ).map((opt) => (
+              <Button
+                key={opt.id}
+                size="sm"
+                variant={density === opt.id ? 'primary' : 'secondary'}
+                onClick={() => {
+                  setDensity(opt.id)
+                  try {
+                    localStorage.setItem(`savano-cine-density:${profileId}`, opt.id)
+                  } catch {
+                    // ignore
+                  }
+                  document.documentElement.setAttribute('data-density', opt.id)
+                }}
+              >
+                {opt.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] p-3.5">
           <strong className="block text-[var(--sc-text-primary)]">Idioma preferido das fontes online</strong>
           <span className="text-xs text-[var(--sc-text-secondary)]">Prioriza e segrega automaticamente streams deste idioma</span>
           <div className="mt-2 grid grid-cols-2 gap-2">
@@ -270,6 +337,39 @@ export function ProfileSettingsModal({ open, profileId, profileName, onClose }: 
                 {opt.label}
               </Button>
             ))}
+          </div>
+        </div>
+
+        <div className="rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] p-3.5">
+          <strong className="block text-[var(--sc-text-primary)]">Atalhos do player</strong>
+          <span className="text-xs text-[var(--sc-text-secondary)]">
+            Clique em uma tecla e pressione a nova combinação. {capturingKey ? 'Aguardando tecla...' : ''}
+          </span>
+          <div className="mt-2 space-y-2">
+            {(Object.keys(DEFAULT_PLAYER_SHORTCUTS) as Array<keyof PlayerShortcuts>).map((key) => (
+              <div key={key} className="flex items-center justify-between gap-3">
+                <span className="text-xs text-[var(--sc-text-secondary)]">{PLAYER_SHORTCUT_LABELS[key]}</span>
+                <Button
+                  size="sm"
+                  variant={capturingKey === key ? 'primary' : 'secondary'}
+                  onClick={() => setCapturingKey(key)}
+                >
+                  {capturingKey === key ? 'Pressione...' : formatShortcutKey(shortcuts[key])}
+                </Button>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 flex justify-end">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setShortcuts(DEFAULT_PLAYER_SHORTCUTS)
+                savePlayerShortcuts(profileId, DEFAULT_PLAYER_SHORTCUTS)
+              }}
+            >
+              Restaurar padrão
+            </Button>
           </div>
         </div>
 

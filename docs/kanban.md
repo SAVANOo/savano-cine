@@ -22,8 +22,6 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 | P1 | **Ciclo 5 (Degrau 2) — Motor Torrent P2P em Go (`arm64`) embarcado no Android** | Streaming P2P direto no celular com cache circular `2–4 GB` e modo híbrido opcional com PC |
 | P1 | **Séries — Nota por episódio na lista de temporadas & opção de ocultar notas (`Issue #1624`, `#2002`)** | Exibir nota individual por episódio nos detalhes e toggle nas Preferências para ocultar notas/spoilers |
 | P1 | **Navegação — Busca por teclado (typeahead) em dropdowns longos (gêneros/idiomas/addons)** | Digitar para filtrar menus longos; `404 NotFound` já entregue |
-| P2 | **Home & UX — Densidade de cards configurável & perfil padrão na Smart TV (`Issue #1394`, `#2028`)** | Escolher densidade (*Compacto*/*Padrão*/*Conforto*) e auto-entrar no perfil na Smart TV (`document.title` dinâmico já entregue) |
-| P2 | **Player — Remapeamento de atalhos de teclado nas Preferências (`Issue #1332`)** | Permitir personalizar teclas de play/pause, seek, legenda e tela cheia por perfil |
 | P2 | **Modularização estrutural adicional (`App.tsx`, `VideoPlayer.tsx`, `AdminView.tsx`, `AddonDetailView.tsx`)** | Extração em subarquivos menores sem alteração de comportamento |
 | P2 | **Ciclo 2 Backlog — Seek no Remote, Sessão em Grupo (`Me Surpreenda`), Sagas e `@axe-core/playwright`** | Itens complementares de [backlog-exploratorio.md](file:///C:/Users/savio/Desktop/Geral/Estudos%20S%C3%A1vio/Projetos%20de%20programa%C3%A7%C3%A3o/savano-cine/docs/backlog-exploratorio.md) |
 
@@ -32,6 +30,11 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 ---
 
 ## Concluído
+
+- **Ciclo 6 — Preferências de Reprodução, Legendas, Densidade & Atalhos (2026-12-11)**:
+  - **Preferências (`ProfileSettingsModal.tsx`, `index.css`, `MediaCarousel.tsx`):** densidade de cards (*Compacto*/*Padrão*/*Conforto*) via `data-density` e variáveis `--sc-card-w-*`; remapeamento de atalhos do player com captura de tecla e **Restaurar padrão** (`domain/playerShortcuts.ts`).
+  - **App (`App.tsx`):** auto-entrada no último perfil quando `savano-cine-tv-mode` está ativo, aplicação da densidade por perfil e rota `404` amigável (`NotFoundView.tsx`).
+  - **Player (`VideoPlayer.tsx`):** atalhos do player agora respeitam o mapa do perfil e o guia reflete as teclas customizadas.
 
 - **Ciclo 6 — Preferências de Reprodução, Legendas & Navegação (2026-12-11)**:
   - **Player (`VideoPlayer.tsx`, `ProfileSettingsModal.tsx`):** popup de próximo episódio respeita `savano-cine-next-ep-sec` (`15/30/60/90s`); preferência **Priorizar legendas externas (addons)** com auto-seleção da faixa embutida PT-BR; persistência de idioma de áudio/legenda e offset por série entre episódios (binge-watching).

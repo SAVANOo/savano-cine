@@ -26,6 +26,43 @@
   color-scheme: dark;
 }
 
+/* Card density (per-profile, applied via data-density on <html>). */
+:root {
+  --sc-card-w-poster: 164px;
+  --sc-card-w-landscape: 260px;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --sc-card-w-poster: 190px;
+    --sc-card-w-landscape: 300px;
+  }
+}
+
+:root[data-density='compact'] {
+  --sc-card-w-poster: 140px;
+  --sc-card-w-landscape: 216px;
+}
+
+@media (min-width: 640px) {
+  :root[data-density='compact'] {
+    --sc-card-w-poster: 158px;
+    --sc-card-w-landscape: 250px;
+  }
+}
+
+:root[data-density='comfortable'] {
+  --sc-card-w-poster: 186px;
+  --sc-card-w-landscape: 300px;
+}
+
+@media (min-width: 640px) {
+  :root[data-density='comfortable'] {
+    --sc-card-w-poster: 224px;
+    --sc-card-w-landscape: 348px;
+  }
+}
+
 h1,
 h2,
 h3,

@@ -257,17 +257,40 @@ export function App() {
   }
 
   const initialCookieProfile = getProfileSessionCookie()
+  const initialTvProfile = (() => {
+    if (typeof window === 'undefined') return ''
+    try {
+      if (localStorage.getItem('savano-cine-tv-mode') === '1') {
+        return localStorage.getItem('savano-cine-last-profile') || ''
+      }
+    } catch {
+      // ignore
+    }
+    return ''
+  })()
   const [theme, setTheme] = useState<'dark' | 'light' | 'momolada'>(() => {
     const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('sc_theme') : null
     return saved === 'light' || saved === 'momolada' ? saved : 'dark'
   })
   const [pinLocked, setPinLocked] = useState(false)
-  const [profileGateOpen, setProfileGateOpen] = useState(() => !initialCookieProfile)
+  const [profileGateOpen, setProfileGateOpen] = useState(() => !initialCookieProfile && !initialTvProfile)
   const [pendingUnlockProfile, setPendingUnlockProfile] = useState<Profile | null>(null)
   const [unlockPassword, setUnlockPassword] = useState('')
   const [unlockError, setUnlockError] = useState('')
   const [unlockedProfiles, setUnlockedProfiles] = useState<Set<string>>(() => new Set())
-  const [activeProfileId, setActiveProfileId] = useState(() => initialCookieProfile)
+  const [activeProfileId, setActiveProfileId] = useState(() => initialCookieProfile || initialTvProfile)
+
+  useEffect(() => {
+    const density = (() => {
+      try {
+        const val = localStorage.getItem(`savano-cine-density:${activeProfileId}`)
+        return val === 'compact' || val === 'comfortable' ? val : 'padrao'
+      } catch {
+        return 'padrao'
+      }
+    })()
+    document.documentElement.setAttribute('data-density', density)
+  }, [activeProfileId, settingsOpen])
   const { addonSearchResults, addonSearching, homeTrendingOnline } = useOnlineCatalogDiscovery(
     query,
     !pinLocked && !profileGateOpen && Boolean(activeProfileId),
@@ -341,6 +364,11 @@ export function App() {
   const completeProfileSwitch = useCallback(
     (nextId: string) => {
       setProfileSessionCookie(nextId)
+      try {
+        localStorage.setItem('savano-cine-last-profile', nextId)
+      } catch {
+        // ignore
+      }
       setProfileGateOpen(false)
       if (nextId === activeProfileId) return
       setProfileFading(true)

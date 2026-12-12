@@ -84,8 +84,8 @@ export function MediaCarousel({
                 key={item.id}
                 className={
                   variant === 'landscape'
-                    ? 'w-[260px] shrink-0 sm:w-[300px]'
-                    : 'w-[164px] shrink-0 sm:w-[190px]'
+                    ? 'w-[var(--sc-card-w-landscape)] shrink-0'
+                    : 'w-[var(--sc-card-w-poster)] shrink-0'
                 }
               >
                 <MediaCard
