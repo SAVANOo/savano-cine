@@ -43,6 +43,7 @@ type VideoPlayerProps = {
   media: PlayableMedia
   profileId: string
   isAdmin?: boolean
+  isKids?: boolean
   capabilities: { ffmpeg: boolean; transcoding?: boolean; ffprobe: boolean; vlc: boolean } | null
   onPlayNext?: (next: PlayableMedia) => void
   onClose: () => void
@@ -79,7 +80,15 @@ function shiftTextTrackCues(tracks: TextTrackList, appliedDelta: number) {
 }
 
 /** Netflix-style immersive player with auto-hiding overlays, paused screen, and Idioma | Legendas popover. */
-export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, onPlayNext, onClose }: VideoPlayerProps) {
+export function VideoPlayer({
+  media,
+  profileId,
+  isAdmin = false,
+  isKids = false,
+  capabilities,
+  onPlayNext,
+  onClose,
+}: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const lastSavedPosition = useRef(0)
   const pendingPosition = useRef<number | null>(media.startPosition ?? null)
@@ -756,6 +765,27 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
             const match = info.audio.find((a) => a.language === savedTrackPrefs.audioLang)
             if (match) setAudioStream(String(match.index))
           }
+          if (info && !savedTrackPrefs.audioLang && info.audio.length > 0) {
+            // Smart defaults: Kids profiles prefer Portuguese dubbing; other profiles keep the original track.
+            const portuguese = info.audio.find((a) => /^pt/i.test(a.language || ''))
+            if (isKids) {
+              if (portuguese) setAudioStream(String(portuguese.index))
+            } else {
+              const original = info.audio.find((a) => !/^pt/i.test(a.language || ''))
+              if (original) setAudioStream(String(original.index))
+            }
+          }
+          if (
+            info &&
+            !savedTrackPrefs.subLang &&
+            !selectedSubtitleUrlRef.current &&
+            !isKids &&
+            !/^pt/i.test(info.audio.find((a) => String(a.index) === audioStream)?.language || '')
+          ) {
+            // Non-Portuguese audio for non-Kids profiles: surface PT-BR subtitles right away.
+            const ptSub = info.subtitles.find((s) => /\b(pt|por|pob|pt-br|portugu)/i.test(`${s.language} ${s.title}`))
+            if (ptSub) setSubtitleStream(String(ptSub.index))
+          }
           if (info && savedTrackPrefs.subLang && !selectedSubtitleUrlRef.current) {
             const match = info.subtitles.find((s) => s.language === savedTrackPrefs.subLang)
             if (match) setSubtitleStream(String(match.index))
@@ -792,7 +822,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
         }
       })
       .catch(() => undefined)
-  }, [media.mediaId, media.url, preferExternalSubs, savedTrackPrefs])
+  }, [audioStream, isKids, media.mediaId, media.url, preferExternalSubs, savedTrackPrefs])
 
   const buildTorrentTranscodeUrl = useCallback(
     (streamIdx: string, startSec: number) => {
