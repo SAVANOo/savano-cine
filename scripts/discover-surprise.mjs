@@ -397,6 +397,21 @@ export function buildSurprisePool({
   return finalPool.slice(0, limit).map(({ tie: _tie, matchesIntersection: _mi, ...rest }) => rest)
 }
 
+/** Interleave two profiles' affinity genres so each contributes equally (group session). */
+export function mergeAffinityGenres(primary, secondary, limit = 6) {
+  const merged = []
+  const seen = new Set()
+  for (let i = 0; i < Math.max(primary.length, secondary.length); i += 1) {
+    for (const genre of [primary[i], secondary[i]]) {
+      if (genre && !seen.has(genre)) {
+        seen.add(genre)
+        merged.push(genre)
+      }
+    }
+  }
+  return merged.slice(0, limit)
+}
+
 function getProfileAffinityGenres(database, profileId, localItems) {
   if (!database || !profileId) return []
   try {
@@ -454,7 +469,7 @@ async function fetchCinemetaGenreCatalog(type, genre, skip = 0) {
  */
 export async function fetchSurpriseRecommendations(
   database,
-  { localItems, profileId, isKids = false, themes = [], kind = 'all', scope = 'both', era = 'all', excludeWatched = true, query = '', seed = Date.now() },
+  { localItems, profileId, groupProfileId = '', isKids = false, themes = [], kind = 'all', scope = 'both', era = 'all', excludeWatched = true, query = '', seed = Date.now() },
 ) {
   const watchedRows = profileId
     ? database
@@ -462,7 +477,12 @@ export async function fetchSurpriseRecommendations(
         .all(profileId)
     : []
   const watchedKeys = new Set(watchedRows.map((r) => `local:${r.mediaId}`))
-  const profileAffinityGenres = getProfileAffinityGenres(database, profileId, localItems)
+  const profileAffinityGenres = (() => {
+    const primary = getProfileAffinityGenres(database, profileId, localItems)
+    if (!groupProfileId || groupProfileId === profileId) return primary
+    const secondary = getProfileAffinityGenres(database, groupProfileId, localItems)
+    return mergeAffinityGenres(primary, secondary)
+  })()
 
   const cleanQuery = String(query || '').trim()
   const extraEnTerms = []

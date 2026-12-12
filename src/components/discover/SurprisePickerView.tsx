@@ -15,7 +15,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AddonMetaSummary } from '../../domain/addonTypes'
-import type { LibraryItem } from '../../domain/catalog'
+import type { LibraryItem, Profile } from '../../domain/catalog'
 import { SPRING_TACTILE } from '../../domain/motionPresets'
 import { isSoundEnabled, setSoundEnabled } from '../../domain/soundFx'
 import type { OnlineMetaDiscoveryItem } from '../../hooks/useOnlineCatalogDiscovery'
@@ -28,6 +28,7 @@ import { normalizeText, THEME_CHIPS, type SurpriseCandidate } from './surpriseTy
 
 type SurprisePickerViewProps = {
   profileId?: string
+  profiles?: Profile[]
   localCatalog: LibraryItem[]
   onlineTrending: OnlineMetaDiscoveryItem[]
   onPlayLocal: (item: LibraryItem) => void
@@ -46,6 +47,7 @@ type DiscoveryMode = 'roulette' | 'swipe' | 'battle' | 'secret'
  */
 export function SurprisePickerView({
   profileId = '',
+  profiles = [],
   localCatalog,
   onlineTrending,
   onPlayLocal,
@@ -64,6 +66,7 @@ export function SurprisePickerView({
   const [soundOn, setSoundOn] = useState(() => isSoundEnabled())
   const [arenaOverridePool, setArenaOverridePool] = useState<SurpriseCandidate[] | null>(null)
   const [arenaKey, setArenaKey] = useState(0)
+  const [groupProfileId, setGroupProfileId] = useState('')
 
   const [apiItems, setApiItems] = useState<SurpriseCandidate[] | null>(null)
   const [loadingPool, setLoadingPool] = useState(false)
@@ -93,7 +96,8 @@ export function SurprisePickerView({
     (kindFilter !== 'all' ? 1 : 0) +
     (eraFilter !== 'all' ? 1 : 0) +
     (sourceScope !== 'both' ? 1 : 0) +
-    (!unwatchedOnly ? 1 : 0)
+    (!unwatchedOnly ? 1 : 0) +
+    (groupProfileId ? 1 : 0)
 
   const localMap = useMemo(() => {
     const map = new Map<string, LibraryItem>()
@@ -106,6 +110,7 @@ export function SurprisePickerView({
       setLoadingPool(true)
       const params = new URLSearchParams()
       if (profileId) params.set('profileId', profileId)
+      if (groupProfileId) params.set('groupProfileId', groupProfileId)
       if (selectedThemes.length > 0) params.set('themes', selectedThemes.join(','))
       params.set('kind', kindFilter)
       params.set('scope', sourceScope)
@@ -154,7 +159,7 @@ export function SurprisePickerView({
         setLoadingPool(false)
       }
     },
-    [eraFilter, kindFilter, localMap, profileId, promptText, selectedThemes, sourceScope, unwatchedOnly],
+    [eraFilter, groupProfileId, kindFilter, localMap, profileId, promptText, selectedThemes, sourceScope, unwatchedOnly],
   )
 
   useEffect(() => {
@@ -500,6 +505,53 @@ export function SurprisePickerView({
                     <span>Apenas não assistidos</span>
                     {unwatchedOnly && <Check className="h-3.5 w-3.5" />}
                   </button>
+
+                  {profiles.filter((p) => p.id !== profileId).length > 0 && (
+                    <div>
+                      <p className="mt-0 mb-1.5 text-[11px] font-semibold text-[var(--sc-text-muted)]">Sessão em Grupo</p>
+                      <button
+                        type="button"
+                        aria-pressed={Boolean(groupProfileId)}
+                        onClick={() => {
+                          if (groupProfileId) {
+                            setGroupProfileId('')
+                          } else {
+                            const first = profiles.find((p) => p.id !== profileId)
+                            setGroupProfileId(first?.id ?? '')
+                          }
+                        }}
+                        className={`flex w-full items-center justify-between rounded-[var(--sc-radius-md)] border px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                          groupProfileId
+                            ? 'border-[var(--sc-accent)]/60 bg-[var(--sc-accent-soft)] text-[var(--sc-accent-text)]'
+                            : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)]'
+                        }`}
+                      >
+                        <span>Combinar gostos com outro perfil</span>
+                        {groupProfileId && <Check className="h-3.5 w-3.5" />}
+                      </button>
+                      {groupProfileId && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {profiles
+                            .filter((p) => p.id !== profileId)
+                            .map((p) => (
+                              <button
+                                key={p.id}
+                                type="button"
+                                aria-pressed={groupProfileId === p.id}
+                                onClick={() => setGroupProfileId(p.id)}
+                                className={`rounded-[var(--sc-radius-sm)] border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                                  groupProfileId === p.id
+                                    ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent-text)]'
+                                    : 'border-[var(--sc-border-subtle)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
+                                }`}
+                              >
+                                {p.name}
+                              </button>
+                            ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>

@@ -23,13 +23,17 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 | P1 | **Séries — Nota por episódio na lista de temporadas & opção de ocultar notas (`Issue #1624`, `#2002`)** | Exibir nota individual por episódio nos detalhes e toggle nas Preferências para ocultar notas/spoilers |
 | P1 | **Navegação — Busca por teclado (typeahead) em dropdowns longos (gêneros/idiomas/addons)** | Digitar para filtrar menus longos; `404 NotFound` já entregue |
 | P2 | **Modularização estrutural adicional (`App.tsx`, `VideoPlayer.tsx`, `AdminView.tsx`, `AddonDetailView.tsx`)** | Extração em subarquivos menores sem alteração de comportamento |
-| P2 | **Me Surpreenda — Modo "Sessão em Grupo"** | Combinar preferências/temas de 2 perfis da casa para achar o meio-termo ideal |
 
 > O plano técnico dos 36 cartões das features Stremio Web (`v5–v6.2.0`) foi integralmente entregue e está consolidado na seção **Concluído**.
 
 ---
 
 ## Concluído
+
+- **Ciclo 6 — Sessão em Grupo no Me Surpreenda (2026-12-11)**:
+  - **Backend (`discover-surprise.mjs`, `api-server.mjs`):** novo parâmetro `groupProfileId` em `GET /api/discover/surprise`; `mergeAffinityGenres` intercala os gêneros favoritos de 2 perfis (com teste unitário).
+  - **UI (`SurprisePickerView.tsx`, `App.tsx`):** seção **Sessão em Grupo** no popover de Filtros com seleção do segundo perfil da casa.
+  - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `35/35` unit e `26/26` E2E.
 
 - **Ciclo 6 — Acessibilidade WCAG 2.2 AA (`Rule 5.4` / `Rule 8.4`) (2026-12-11)**:
   - **Suíte `@axe-core/playwright` (`tests/e2e/accessibility.spec.ts`):** zero violações na Home nos 3 temas (*Noir Âmbar*, *Claro*, *Momolada*) e em `375x812`.

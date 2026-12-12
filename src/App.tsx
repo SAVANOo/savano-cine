@@ -1654,6 +1654,7 @@ export function App() {
           <Suspense fallback={<CatalogSkeleton />}>
             <SurprisePickerView
               profileId={activeProfile.id}
+              profiles={profiles}
               localCatalog={catalog}
               onlineTrending={homeTrendingOnline}
               onPlayLocal={playLibraryItem}
