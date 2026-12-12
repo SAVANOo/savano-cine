@@ -7,6 +7,24 @@ function generateRoomCode() {
   return Math.random().toString(36).slice(2, 8).toUpperCase()
 }
 
+const PARTY_REACTIONS = new Set(['heart', 'clap', 'laugh', 'fire', 'wow'])
+
+/** Tracks who is currently in a party room (name → last seen timestamp). */
+function addParticipant(room, name) {
+  const clean = String(name || '').trim().slice(0, 32)
+  if (!clean) return
+  room.participants.set(clean, Date.now())
+}
+
+function participantNames(room) {
+  // 30s grace period so brief reconnects don't flicker the participant list.
+  const cutoff = Date.now() - 1000 * 30
+  return [...room.participants.entries()]
+    .filter(([, at]) => at >= cutoff)
+    .map(([name]) => name)
+    .slice(0, 12)
+}
+
 function broadcastSse(clients, eventName, payload) {
   const frame = `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`
   for (const res of clients) {
@@ -32,6 +50,8 @@ export async function handleRealtimeRoutes({ request, response, requestUrl, read
       paused: Boolean(body?.paused),
       updatedAt: Date.now(),
       messages: [],
+      reactions: [],
+      participants: new Map(),
       clients: new Set(),
     }
     PARTY_ROOMS.set(code, room)
@@ -52,6 +72,8 @@ export async function handleRealtimeRoutes({ request, response, requestUrl, read
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
     })
+    const viewerName = String(requestUrl.searchParams.get('name') || '').trim()
+    addParticipant(room, viewerName)
     room.clients.add(response)
     response.write(
       `event: state\ndata: ${JSON.stringify({
@@ -60,10 +82,22 @@ export async function handleRealtimeRoutes({ request, response, requestUrl, read
         positionSec: room.positionSec,
         paused: room.paused,
         messages: room.messages,
+        participants: participantNames(room),
       })}\n\n`,
     )
+    broadcastSse(room.clients, 'presence', { participants: participantNames(room) })
+    const heartbeat = setInterval(() => {
+      if (viewerName) addParticipant(room, viewerName)
+      try {
+        response.write(': ping\n\n')
+      } catch {
+        clearInterval(heartbeat)
+      }
+    }, 20_000)
     request.on('close', () => {
+      clearInterval(heartbeat)
       room.clients.delete(response)
+      broadcastSse(room.clients, 'presence', { participants: participantNames(room) })
     })
     return true
   }
@@ -116,6 +150,28 @@ export async function handleRealtimeRoutes({ request, response, requestUrl, read
     return true
   }
 
+  const partyReactionMatch = requestUrl.pathname.match(/^\/api\/party\/([A-Za-z0-9_-]+)\/reaction$/)
+  if (partyReactionMatch && request.method === 'POST') {
+    const code = partyReactionMatch[1].toUpperCase()
+    const room = PARTY_ROOMS.get(code)
+    if (!room) {
+      send(response, 404, { error: 'Sala Watch Party não encontrada.' })
+      return true
+    }
+    const body = await readBody(request).catch(() => null)
+    const kind = String(body?.kind || '').trim().toLowerCase()
+    if (!PARTY_REACTIONS.has(kind)) {
+      send(response, 400, { error: 'Reação inválida.' })
+      return true
+    }
+    const sender = String(body?.sender || 'Participante').slice(0, 32)
+    const reaction = { id: randomUUID().slice(0, 8), kind, sender, at: Date.now() }
+    room.reactions = [...room.reactions, reaction].slice(-40)
+    broadcastSse(room.clients, 'reaction', reaction)
+    send(response, 200, reaction)
+    return true
+  }
+
   const partyGetMatch = requestUrl.pathname.match(/^\/api\/party\/([A-Za-z0-9_-]+)$/)
   if (partyGetMatch && request.method === 'GET') {
     const code = partyGetMatch[1].toUpperCase()
@@ -131,6 +187,8 @@ export async function handleRealtimeRoutes({ request, response, requestUrl, read
       positionSec: room.positionSec,
       paused: room.paused,
       messages: room.messages,
+      participants: participantNames(room),
+      reactions: room.reactions.slice(-10),
     })
     return true
   }
