@@ -37,42 +37,6 @@
       "language": "multi",
       "description": "Catálogo de animes com metadados e temporadas.",
       "default": true
-    },
-    {
-      "id": "fenixflix",
-      "name": "FenixFlix (PT-BR HTTP)",
-      "manifestUrl": "https://fenixflix.fenixhub.online/manifest.json",
-      "category": "stream",
-      "language": "pt-br",
-      "description": "Fontes HTTP em português (1080p/4K). Requer teste de disponibilidade no seu provedor.",
-      "default": false
-    },
-    {
-      "id": "king-cine",
-      "name": "King Cine (PT-BR HTTP)",
-      "manifestUrl": "https://cf2d369ae40b-ivadz-piloto.baby-beamup.club/manifest.json",
-      "category": "stream",
-      "language": "pt-br",
-      "description": "Fontes HTTP em português com áudio dublado.",
-      "default": false
-    },
-    {
-      "id": "mico-leao",
-      "name": "Mico-Leão Dublado (PT-BR Torrent)",
-      "manifestUrl": "https://27a5b2bfe3c0-stremio-brazilian-addon.baby-beamup.club/manifest.json",
-      "category": "stream",
-      "language": "pt-br",
-      "description": "Fontes torrent dubladas em PT-BR. Usa o cache em disco do Savano Cine.",
-      "default": false
-    },
-    {
-      "id": "torrentsdb",
-      "name": "TorrentsDB (Global 4K/Séries)",
-      "manifestUrl": "https://torrentsdb.com/manifest.json",
-      "category": "stream",
-      "language": "multi",
-      "description": "Fontes torrent globais, incluindo 4K e temporadas completas.",
-      "default": false
     }
   ]
 }

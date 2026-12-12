@@ -82,21 +82,53 @@ export function normalizeReferralFeed(raw) {
   }
 }
 
-/** Reads the feed shipped with the repository (`public/addons-referencia.json`). */
+/**
+ * Reads an optional owner-only feed at `data/addons-referencia.local.json`.
+ * `data/` is git-ignored, so personal lists (e.g. sources the owner chose) are never distributed.
+ */
+export function readPersonalReferralFeed(projectRoot) {
+  const filePath = path.resolve(projectRoot, 'data', 'addons-referencia.local.json')
+  if (!existsSync(filePath)) return null
+  try {
+    return normalizeReferralFeed(JSON.parse(readFileSync(filePath, 'utf8')))
+  } catch {
+    return null
+  }
+}
+
+function mergeFeeds(base, extra) {
+  if (!extra || extra.addons.length === 0) return base
+  const seen = new Set(base.addons.map((a) => a.manifestUrl.toLowerCase()))
+  const merged = [...base.addons]
+  for (const addon of extra.addons) {
+    if (seen.has(addon.manifestUrl.toLowerCase())) continue
+    seen.add(addon.manifestUrl.toLowerCase())
+    merged.push(addon)
+  }
+  return {
+    version: Math.max(base.version, extra.version),
+    updatedAt: extra.updatedAt || base.updatedAt,
+    addons: merged.slice(0, MAX_ADDONS),
+  }
+}
+
+/** Reads the feed shipped with the repository (`public/addons-referencia.json`) plus the personal one. */
 export function readLocalReferralFeed(projectRoot) {
   const candidates = [
     path.resolve(projectRoot, 'public', 'addons-referencia.json'),
     path.resolve(projectRoot, 'dist', 'addons-referencia.json'),
   ]
+  let base = { version: 1, updatedAt: null, addons: [] }
   for (const filePath of candidates) {
     if (!existsSync(filePath)) continue
     try {
-      return normalizeReferralFeed(JSON.parse(readFileSync(filePath, 'utf8')))
+      base = normalizeReferralFeed(JSON.parse(readFileSync(filePath, 'utf8')))
+      break
     } catch {
       // try next candidate
     }
   }
-  return { version: 1, updatedAt: null, addons: [] }
+  return mergeFeeds(base, readPersonalReferralFeed(projectRoot))
 }
 
 async function fetchRemoteFeed(remoteUrl) {

@@ -201,8 +201,9 @@ export function ReferralAddonsModal({ open, installed, onClose, onInstalled }: R
         ))}
 
         <p className="m-0 text-[11px] text-[var(--sc-text-muted)]">
-          Addons são serviços de terceiros: podem ficar indisponíveis ou mudar de endereço. O Savano Cine
-          mostra o estado de saúde de cada fonte e permite desativar/remover a qualquer momento.
+          Esta lista traz apenas <strong>catálogo e legendas</strong>. Addons são serviços de terceiros:
+          o Savano Cine não hospeda conteúdo e não contorna DRM. Ao adicionar fontes de vídeo, use apenas
+          conteúdo que você tem direito de acessar. Você pode desativar/remover qualquer addon na aba Addons.
         </p>
       </div>
     </Modal>

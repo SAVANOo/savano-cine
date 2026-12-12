@@ -109,6 +109,12 @@ O app expõe `GET /api/addons/referencia`, consumido pelo botão **Addons de ref
 - **Padrão recomendado:** mantêm `default: true` apenas addons de metadados/legendas (Cinemeta, OpenSubtitles v3, Streaming Catalogs, Anime Kitsu); fontes de vídeo ficam como opt-in de 1 clique.
 - **Formato:** `{ "version": 1, "updatedAt": "AAAA-MM-DD", "addons": [{ "id", "name", "manifestUrl", "category", "language", "description", "default" }] }`.
 
+### 4.3 Lista pessoal (não distribuída) e política
+
+- Curadoria pessoal fica em `data/addons-referencia.local.json` (ignorado pelo git) e é **somada** à lista pública sem substituí-la.
+- O repositório distribui apenas addons de **catálogo e legendas**; fontes de vídeo são escolha de quem instala.
+- Regras completas em [`addons-politica.md`](addons-politica.md) (o que o projeto distribui, responsabilidades e diretrizes para PRs).
+
 ## 5. Verificação e diagnóstico
 
 - **Diagnóstico do ambiente (`0` OK, `1` avisos, `2` falha bloqueante):**
