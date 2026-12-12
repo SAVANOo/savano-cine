@@ -50,16 +50,28 @@ class MainActivity : AppCompatActivity() {
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private var serverUrl: String = ConnectActivity.DEFAULT_SERVER_URL
+    private var localMode: Boolean = false
+    private var localServer: LocalServer? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        serverUrl = intent.getStringExtra(EXTRA_SERVER_URL)
-            ?: getSharedPreferences(ConnectActivity.PREFS_NAME, MODE_PRIVATE)
-                .getString(ConnectActivity.KEY_SERVER_URL, ConnectActivity.DEFAULT_SERVER_URL)
-            ?: ConnectActivity.DEFAULT_SERVER_URL
+        val prefs = getSharedPreferences(ConnectActivity.PREFS_NAME, MODE_PRIVATE)
+        localMode = intent.getBooleanExtra(EXTRA_LOCAL_MODE, false) ||
+            (intent.getStringExtra(EXTRA_SERVER_URL).isNullOrBlank() && prefs.getBoolean(ConnectActivity.KEY_LOCAL_MODE, false))
+
+        if (localMode) {
+            val server = LocalServer(applicationContext)
+            server.start(2500, false)
+            localServer = server
+            serverUrl = "http://127.0.0.1:${LocalServer.DEFAULT_PORT}"
+        } else {
+            serverUrl = intent.getStringExtra(EXTRA_SERVER_URL)
+                ?: prefs.getString(ConnectActivity.KEY_SERVER_URL, ConnectActivity.DEFAULT_SERVER_URL)
+                ?: ConnectActivity.DEFAULT_SERVER_URL
+        }
 
         webView = findViewById(R.id.webView)
         swipeRefresh = findViewById(R.id.swipeRefresh)
@@ -157,6 +169,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         changeServerButton.setOnClickListener {
+            getSharedPreferences(ConnectActivity.PREFS_NAME, MODE_PRIVATE)
+                .edit()
+                .putBoolean(ConnectActivity.KEY_LOCAL_MODE, false)
+                .apply()
             val intent = Intent(this, ConnectActivity::class.java)
             intent.putExtra(ConnectActivity.EXTRA_SKIP_AUTO, true)
             startActivity(intent)
@@ -188,7 +204,14 @@ class MainActivity : AppCompatActivity() {
         })
 
         webView.loadUrl(serverUrl)
-        checkAppUpdate()
+        if (!localMode) checkAppUpdate()
+    }
+
+    override fun onDestroy() {
+        localServer?.shutdown()
+        localServer = null
+        executor.shutdownNow()
+        super.onDestroy()
     }
 
     private fun checkAppUpdate() {
@@ -245,5 +268,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_SERVER_URL = "server_url"
+        const val EXTRA_LOCAL_MODE = "local_mode"
     }
 }

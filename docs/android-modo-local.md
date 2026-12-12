@@ -1,0 +1,55 @@
+# Android — Modo Local (sem PC)
+
+A partir desta versão o APK tem dois modos de operação, escolhidos na tela inicial:
+
+| Modo | O que abre | O que **não** tem |
+| --- | --- | --- |
+| **Servidor no PC** (padrão anterior) | Tudo: acervo do PC/HD, torrents, transcode, Assistir Junto, Controle Remoto, Admin | Depende de PC ligado e mesma rede/túnel |
+| **Modo local** (novo) | App completo de navegação: addons (catálogo, metadados, legendas), perfis, progresso, Me Surpreenda online, Comunidade (leitura) | Acervo do PC, torrents (`infoHash`), transcode FFmpeg, Assistir Junto, Controle Remoto, Admin |
+
+## Como funciona
+
+1. **Frontend embutido:** a task Gradle `copyWebDist` copia `../dist` para `android/app/src/main/assets/www` a cada build. Rode `npm run build` antes de montar o APK (o `release-android.ps1` já faz isso).
+2. **Servidor local em Kotlin** (`LocalServer.kt`, NanoHTTPD em `127.0.0.1:4174`):
+   - serve o frontend dos assets (com fallback SPA para rotas como `/series/...`);
+   - responde o subconjunto da API que não depende do PC;
+   - faz **proxy** dos addons (`/catalog`, `/meta`, `/stream`, `/subtitles`) resolvendo CORS e passando User-Agent;
+   - filtra streams que só têm `infoHash` (torrent) para não oferecer fonte que o modo local não reproduz.
+3. **Persistência on-device** (`LocalStore.kt`, SQLite): perfis, addons instalados e progresso de reprodução.
+4. **Cache de capas** (`/api/artwork-proxy`): LRU em memória (64 itens, 4 MB/item) com bloqueio de hosts privados.
+
+## Endpoints implementados no modo local
+
+`/api/health`, `/api/auth/pin`, `/api/android/version`, `/api/player/capabilities`,
+`/api/sources`, `/api/library` (array vazio), `/api/review`, `/api/artwork/candidates`,
+`/api/artwork-proxy`, `/api/catalog/history`, `/api/catalog/refresh`, `/api/telemetry/events`,
+`/api/recommendations`, `/api/discover/surprise`, `/api/social/feed`, `/api/episode-ratings`,
+`/api/profiles` (+`/:id`, `/:id/tour`, `/:id/unlock`), `/api/watchlist` (+`toggle`, `seen-episodes`),
+`/api/progress`, `/api/addons` (+`/:id`, `/:id/upgrade`, `/:id/catalog`, `/:id/meta`),
+`/api/addons/referencia`, `/api/addons/search`, `/api/addons/fallback-meta`,
+`/api/addons/streams`, `/api/addons/subtitles`, `/api/addons/progress`, `/api/addons/downloads`.
+
+Endpoints que exigem PC respondem `501` com mensagem explicativa (Admin, Assistir Junto,
+Controle Remoto, download para o acervo).
+
+## Validação (Rule 1.7)
+
+```bash
+npm run build
+cd android
+"C:/Users/<voce>/.gradle/wrapper/dists/gradle-9.2.1-bin/<hash>/gradle-9.2.1/bin/gradle.bat" :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n com.savanocine.app/.ConnectActivity
+# na tela: "Abrir sem PC (modo local)"
+```
+
+Verificado no AVD `Medium_Phone_API_37.0`: boot sem PC, perfil semeado no SQLite,
+banner do roteiro, instalação de addon de referência, catálogo online com capas e
+páginas de detalhe com episódios.
+
+## Limites conhecidos (próximas fases)
+
+- **Sem catálogo local**: pasta do celular exige Android SAF (Fase 3).
+- **Sem torrent on-device**: motor P2P (Fase 5) ou usar o PC.
+- **Codecs**: reprodução depende do WebView; MKV/HEVC/AC3 pesados pedem ExoPlayer (Fase 4).
+- **Assistir Junto / Controle Remoto**: exigem o servidor Node.
