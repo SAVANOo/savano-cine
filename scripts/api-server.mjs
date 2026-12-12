@@ -12,6 +12,7 @@ import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { findMountedSource, getRootRelativePath, getVolumeInfoForPath } from './volume-info.mjs'
+import { computeOpenSubtitlesHash } from './opensubtitles-hash.mjs'
 import { getAdapterForSource } from './source-adapters.mjs'
 import {
   assertSafeExternalUrl,
@@ -3154,8 +3155,11 @@ async function searchOpenSubtitles(mediaId, body, response) {
   const languages = typeof body?.language === 'string' && body.language.trim() ? body.language.trim() : 'pt-br,pt,en'
   const userAgent = process.env.OPENSUBTITLES_USER_AGENT?.trim() || 'SavanoCine v1.0'
 
+  const fileMeta = existsSync(resolved.filePath) ? computeOpenSubtitlesHash(resolved.filePath) : null
+  const hashParams = fileMeta ? `&moviehash=${fileMeta.hash}&moviebytesize=${fileMeta.size}` : ''
+
   try {
-    const searchUrl = `https://api.opensubtitles.com/api/v1/subtitles?query=${encodeURIComponent(query)}&languages=${encodeURIComponent(languages)}`
+    const searchUrl = `https://api.opensubtitles.com/api/v1/subtitles?query=${encodeURIComponent(query)}&languages=${encodeURIComponent(languages)}${hashParams}`
     const apiResponse = await fetch(searchUrl, {
       headers: {
         'Api-Key': apiKey,
