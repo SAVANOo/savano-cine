@@ -47,10 +47,12 @@ try {
 
     if (
       repoName !== 'savano-playbook' &&
-      (/(^|\/)\.savano-playbook\//i.test(normalized) || /(^|\/)\.claude\/skills\/savano-/i.test(normalized))
+      (/(^|\/)\.savano-playbook\//i.test(normalized) ||
+        /(^|\/)\.(claude|agents)\/skills\/savano-/i.test(normalized) ||
+        /(^|\/)\.agents\/hooks(\.json|\/)/i.test(normalized))
     ) {
       deny(
-        'Rule 0.2: Arquivos em .savano-playbook/ e .claude/skills/savano-* são gerados pelo sync automático de savano-playbook. Edite a origem em savano-playbook.'
+        'Rule 0.2: Arquivos gerados pelo sync automático de savano-playbook (.savano-playbook/, .claude/skills/savano-*, .agents/skills/savano-*, .agents/hooks*) não podem ser editados nos repositórios consumidores. Edite a origem em savano-playbook e deixe o sync propagar.'
       );
       process.exit(0);
     }

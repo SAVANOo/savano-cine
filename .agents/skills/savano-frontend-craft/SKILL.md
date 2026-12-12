@@ -1,6 +1,6 @@
 ---
 name: savano-frontend-craft
-description: Sistema completo de UI/UX em 4 fases para entregar interfaces com acabamento manual e zero visual genérico de IA (Rule 8.0): extração de DNA visual, blocos reais de componentes, engenharia de design, lista de proibições anti-AI-slop e ciclo de refinamento em navegador real.
+description: "Sistema completo de UI/UX em 4 fases para entregar interfaces com acabamento manual e zero visual genérico de IA (Rule 8.0): extração de DNA visual, blocos reais de componentes, engenharia de design, lista de proibições anti-AI-slop e ciclo de refinamento em navegador real."
 ---
 
 # Savano Frontend Craft Skill
