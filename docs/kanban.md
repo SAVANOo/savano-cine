@@ -28,7 +28,12 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 
 ## Concluído
 
-- **Ciclo 6 — Watch Party com Presença e Reações (2026-12-11)**:
+- **Ciclo 6 — Estatísticas Visuais de Perfil (2026-12-11)**:
+  - **Backend (`scripts/routes/social-routes.mjs`):** `stats` do feed agora inclui `watchedHours` (soma real de `watch_progress` + `stremio_progress`), `favoriteGenre` (gênero mais bem avaliado via `json_each(genres_json)`) e `achievements` (conquistas da casa).
+  - **UI (`SocialFeedView.tsx`):** barra de estatísticas com horas em `tabular-nums`, gênero favorito traduzido e chips de conquistas com ícones Lucide (sem emoji).
+  - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `41/41` unit e `28/28` E2E.
+
+- **Ciclo 6 — Watch Party com Presença e Reações (2026-12-11)**
   - **Backend (`scripts/routes/realtime-routes.mjs`):** `POST /api/party/:code/reaction` (allowlist `heart|clap|laugh|fire|wow`), evento SSE `reaction`, `participants` com heartbeat e janela de graça de 30s, e `GET /api/party/:code` retornando `participants`/`reactions`.
   - **Player (`VideoPlayer.tsx`):** lista de quem está na sala, barra de reações rápidas (ícones Lucide, sem emoji) e bolhas flutuantes animadas com `SPRING_TACTILE`.
   - **Testes (`critical-flows.spec.ts`):** E2E de presença via `EventSource`, reação válida, reação inválida (`400`) e estado da sala; cookies de sessão/E2E agora usam `BASE_ORIGIN` (porta real do runner).

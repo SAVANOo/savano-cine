@@ -104,6 +104,46 @@ export async function handleSocialRoutes({ request, response, requestUrl, databa
         ? Number((myReviews.reduce((acc, r) => acc + Number(r.rating || 0), 0) / myReviews.length).toFixed(1))
         : 0
 
+    // Visual profile stats: watch time, favorite genre and latest achievement.
+    const hoursRows = database
+      .prepare(`
+        SELECT COALESCE(SUM(MIN(position_seconds, COALESCE(duration_seconds, position_seconds))), 0) AS seconds
+        FROM watch_progress
+        WHERE profile_id = ?
+      `)
+      .get(activeProfileId)
+    const onlineHoursRows = database
+      .prepare(`
+        SELECT COALESCE(SUM(MIN(position_sec, COALESCE(duration_sec, position_sec))), 0) AS seconds
+        FROM stremio_progress
+        WHERE profile_id = ?
+      `)
+      .get(activeProfileId)
+    const watchedHours = Number(
+      ((Number(hoursRows?.seconds || 0) + Number(onlineHoursRows?.seconds || 0)) / 3600).toFixed(1),
+    )
+
+    const favoriteGenreRow = database
+      .prepare(`
+        SELECT g.value AS genre, COUNT(*) AS cnt
+        FROM ratings rt
+        JOIN media_items mi ON mi.id = rt.media_item_id
+        JOIN json_each(mi.genres_json) g
+        WHERE rt.profile_id = ? AND rt.score >= 7
+        GROUP BY g.value
+        ORDER BY cnt DESC
+        LIMIT 1
+      `)
+      .get(activeProfileId)
+
+    const achievements = []
+    if (Number(localWatched) + Number(onlineWatched) >= 1) achievements.push('Primeira sessão')
+    if (Number(localWatched) + Number(onlineWatched) >= 10) achievements.push('10 títulos assistidos')
+    if (watchedHours >= 10) achievements.push('10 horas de cabine')
+    if (myReviews.length >= 5) achievements.push('Crítico da casa')
+    if (myReviews.some((r) => Number(r.rating) === 5)) achievements.push('Cinco estrelas')
+    if (favoriteGenreRow?.genre) achievements.push(`Fã de ${favoriteGenreRow.genre}`)
+
     send(response, 200, {
       reviews: allReviews,
       recommendedForMe,
@@ -111,6 +151,9 @@ export async function handleSocialRoutes({ request, response, requestUrl, databa
         watchedCount: Number(localWatched) + Number(onlineWatched),
         reviewCount: myReviews.length,
         avgRating,
+        watchedHours,
+        favoriteGenre: favoriteGenreRow?.genre || null,
+        achievements: achievements.slice(-4),
       },
     })
     return true
