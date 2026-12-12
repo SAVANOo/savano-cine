@@ -2,6 +2,7 @@ import { Calendar, Film, Globe, Puzzle, Search, Tv } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { LibraryItem } from '../../domain/catalog'
 import { extractEpgNowNext } from '../../domain/epgHelper'
+import { proxiedArtwork } from '../../domain/artworkProxy'
 import type { PlayableMedia } from '../../domain/uiHelpers'
 import { Button } from '../ui/Button'
 import { SearchableSelect } from '../ui/SearchableSelect'
@@ -328,7 +329,7 @@ export function OnlineCatalogView({
                 >
                   <div className="relative aspect-[2/3] w-full bg-black/45">
                     {entry.poster ? (
-                      <img src={entry.poster} alt={entry.title} className="h-full w-full object-cover transition group-hover:scale-105" />
+                      <img src={proxiedArtwork(entry.poster)} alt={entry.title} className="h-full w-full object-cover transition group-hover:scale-105" />
                     ) : (
                       <div className="flex h-full items-center justify-center text-[var(--sc-text-muted)]">
                         <Film className="h-8 w-8" />
@@ -380,7 +381,7 @@ export function OnlineCatalogView({
               <div className="aspect-[2/3] w-full bg-[var(--sc-bg-elevated)]">
                 {item.poster && !brokenPosters.has(item.poster) ? (
                   <img
-                    src={item.poster}
+                    src={proxiedArtwork(item.poster)}
                     alt={item.name}
                     loading="lazy"
                     onError={() =>

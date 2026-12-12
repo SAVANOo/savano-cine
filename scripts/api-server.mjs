@@ -14,6 +14,11 @@ import { fileURLToPath } from 'node:url'
 import { findMountedSource, getRootRelativePath, getVolumeInfoForPath } from './volume-info.mjs'
 import { computeOpenSubtitlesHash } from './opensubtitles-hash.mjs'
 import { ensureEpisodeRatingsCache, fetchEpisodeRatings } from './episode-ratings.mjs'
+import {
+  ALLOWED_ARTWORK_MIME,
+  readCachedArtwork,
+  storeArtwork,
+} from './artwork-cache.mjs'
 import { getAdapterForSource } from './source-adapters.mjs'
 import {
   assertSafeExternalUrl,
@@ -93,6 +98,7 @@ const accessPin =
     : process.env.CINE_ACCESS_PIN?.trim() || '4321'
 const pinToken = accessPin ? createHash('sha256').update(`savano-cine:${accessPin}`).digest('hex') : ''
 const root = path.dirname(fileURLToPath(import.meta.url))
+const projectRoot = path.resolve(root, '..')
 const distDir = path.resolve(root, '..', 'dist')
 const databasePath = process.env.CINE_DB_PATH?.trim()
   ? path.resolve(process.env.CINE_DB_PATH.trim())
@@ -1730,6 +1736,53 @@ function detectHwEncoder(ffmpegAvailable) {
     }
   }
 
+  if (requestUrl.pathname === '/api/artwork-proxy' && request.method === 'GET') {
+    const rawUrl = requestUrl.searchParams.get('url') || ''
+    if (!rawUrl) return send(response, 400, { error: 'Parâmetro url é obrigatório.' })
+
+    const cached = readCachedArtwork(projectRoot, rawUrl)
+    if (cached) {
+      response.writeHead(200, {
+        'Content-Type': artworkMimeForPath(cached),
+        'Cache-Control': 'public, max-age=86400, immutable',
+        'X-Content-Type-Options': 'nosniff',
+      })
+      return createReadStream(cached).pipe(response)
+    }
+
+    try {
+      const safeUrl = await assertSafeExternalUrl(rawUrl)
+      const remote = await fetchSafeWithRedirects(safeUrl.toString(), {
+        signal: AbortSignal.timeout(12_000),
+        headers: { 'User-Agent': 'SavanoCine/1.0 (+artwork-cache)' },
+      })
+      if (!remote.ok) return send(response, 502, { error: `Fonte de arte respondeu HTTP ${remote.status}.` })
+      const mime = (remote.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
+      if (!ALLOWED_ARTWORK_MIME.has(mime)) {
+        return send(response, 415, { error: 'Formato de imagem não suportado.' })
+      }
+      const buffer = Buffer.from(await remote.arrayBuffer())
+      if (buffer.byteLength === 0) return send(response, 502, { error: 'Imagem vazia.' })
+      if (buffer.byteLength > 12 * 1024 * 1024) {
+        return send(response, 413, { error: 'Imagem acima do limite de 12 MB.' })
+      }
+      try {
+        storeArtwork(projectRoot, rawUrl, buffer)
+      } catch {
+        // serving still succeeds without a cache write
+      }
+      response.writeHead(200, {
+        'Content-Type': mime,
+        'Content-Length': String(buffer.byteLength),
+        'Cache-Control': 'public, max-age=86400, immutable',
+        'X-Content-Type-Options': 'nosniff',
+      })
+      return response.end(buffer)
+    } catch (error) {
+      return send(response, 400, { error: error instanceof Error ? error.message : 'URL inválida.' })
+    }
+  }
+
   if (requestUrl.pathname === '/api/library') {
     const payload = await buildLibrary(requestUrl.searchParams.get('profileId'))
     const json = JSON.stringify(payload)
@@ -3081,6 +3134,15 @@ function decodeSubtitleBuffer(buffer) {
 
 function srtToVtt(content) {
   return `WEBVTT\n\n${content.replace(/\r?\n/g, '\n').replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2')}`
+}
+
+function artworkMimeForPath(filePath) {
+  const ext = path.extname(String(filePath || '')).toLowerCase()
+  if (ext === '.png') return 'image/png'
+  if (ext === '.webp') return 'image/webp'
+  if (ext === '.gif') return 'image/gif'
+  if (ext === '.avif') return 'image/avif'
+  return 'image/jpeg'
 }
 
 function resolveMediaFile(mediaId) {

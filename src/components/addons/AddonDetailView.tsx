@@ -2,6 +2,7 @@ import { ArrowLeft, Download, ExternalLink, Film, HardDrive, HeartHandshake, Pla
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { LibraryItem, Profile } from '../../domain/catalog'
 import { extractEpgNowNext } from '../../domain/epgHelper'
+import { proxiedArtwork } from '../../domain/artworkProxy'
 import {
   classifyStreamLanguage,
   extractStreamLanguages,
@@ -654,7 +655,7 @@ export function AddonDetailView({
       >
         {backdrop ? (
           <img
-            src={backdrop}
+            src={proxiedArtwork(backdrop)}
             alt={detail.name}
             className="absolute inset-0 h-full w-full object-cover opacity-35"
           />
@@ -662,7 +663,7 @@ export function AddonDetailView({
         <div className="relative z-10 flex flex-col gap-6 bg-gradient-to-t from-black/95 via-black/75 to-black/45 p-6 sm:flex-row sm:items-end sm:p-8">
           {detail.poster ? (
             <img
-              src={detail.poster}
+              src={proxiedArtwork(detail.poster)}
               alt={detail.name}
               className="hidden h-52 w-36 shrink-0 rounded-[var(--sc-radius-lg)] border border-white/15 object-cover shadow-2xl sm:block"
             />
@@ -787,7 +788,7 @@ export function AddonDetailView({
                       >
                         {hasThumb ? (
                           <img
-                            src={video.thumbnail!}
+                            src={proxiedArtwork(video.thumbnail)!}
                             alt=""
                             onError={() =>
                               setBrokenThumbs((prev) => {

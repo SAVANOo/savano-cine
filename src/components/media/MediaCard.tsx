@@ -5,6 +5,7 @@ import type { LibraryItem } from '../../domain/catalog'
 import { SPRING_TACTILE } from '../../domain/motionPresets'
 import { resolvePlayableMedia, translateGenre } from '../../domain/uiHelpers'
 import { Badge } from '../ui/Badge'
+import { proxiedArtwork } from '../../domain/artworkProxy'
 
 type MediaCardProps = {
   item: LibraryItem
@@ -37,10 +38,11 @@ export function MediaCard({
     Boolean(item.subtitleUrl) ||
     Boolean(item.subtitles?.some((sub) => sub.available)) ||
     Boolean(item.seasons?.some((s) => s.episodes.some((ep) => ep.subtitles.some((sub) => sub.available))))
-  const imageUrl =
+  const imageUrl = proxiedArtwork(
     variant === 'landscape'
       ? item.artwork.bannerUrl || item.artwork.posterUrl
-      : item.artwork.posterUrl || item.artwork.bannerUrl
+      : item.artwork.posterUrl || item.artwork.bannerUrl,
+  )
   const stars = item.rating?.score ? Math.max(1, Math.min(5, Math.round(item.rating.score / 2))) : 0
   const progress = Math.max(0, Math.min(100, item.progress ?? 0))
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
