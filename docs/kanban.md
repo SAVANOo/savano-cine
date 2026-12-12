@@ -20,7 +20,6 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 | P1 | **Ciclo 5 (Degrau 1) — Fonte Local do Celular via Android SAF (`ACTION_OPEN_DOCUMENT_TREE`)** | Selecionar pasta do aparelho/cartão SD, escanear vídeos/legendas e buscar capas em PT-BR |
 | P1 | **Ciclo 5 (Degrau 1) — Player Nativo `Media3/ExoPlayer` sem transcode** | Reprodução nativa em hardware de `MKV`, `H.265/HEVC`, `AC3/EAC3` e legendas |
 | P1 | **Ciclo 5 (Degrau 2) — Motor Torrent P2P em Go (`arm64`) embarcado no Android** | Streaming P2P direto no celular com cache circular `2–4 GB` e modo híbrido opcional com PC |
-| P1 | **Séries — Nota por episódio na lista de temporadas & opção de ocultar notas (`Issue #1624`, `#2002`)** | Exibir nota individual por episódio nos detalhes e toggle nas Preferências para ocultar notas/spoilers |
 | P1 | **Navegação — Busca por teclado (typeahead) em dropdowns longos (gêneros/idiomas/addons)** | Digitar para filtrar menus longos; `404 NotFound` já entregue |
 | P2 | **Modularização estrutural adicional (`App.tsx`, `VideoPlayer.tsx`, `AdminView.tsx`, `AddonDetailView.tsx`)** | Extração em subarquivos menores sem alteração de comportamento |
 
@@ -29,6 +28,11 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 ---
 
 ## Concluído
+
+- **Ciclo 6 — Nota por Episódio & Modularização do Player (2026-12-11)**:
+  - **Notas (`scripts/episode-ratings.mjs`, `api-server.mjs`, `ShowDetailView.tsx`):** novo `GET /api/episode-ratings?q=&season=` com cache SQLite (`episode_ratings_cache`, TTL 7 dias) e TMDB opcional (`TMDB_API_KEY`); badge de nota por episódio com `sc-tabular`, oculto quando a preferência **Ocultar notas (anti-spoiler)** está ativa.
+  - **Modularização (`PlayerShortcutsModal.tsx`):** guia de atalhos extraído do `VideoPlayer.tsx` para componente próprio.
+  - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `37/37` unit e `26/26` E2E.
 
 - **Ciclo 6 — Sessão em Grupo no Me Surpreenda (2026-12-11)**:
   - **Backend (`discover-surprise.mjs`, `api-server.mjs`):** novo parâmetro `groupProfileId` em `GET /api/discover/surprise`; `mergeAffinityGenres` intercala os gêneros favoritos de 2 perfis (com teste unitário).

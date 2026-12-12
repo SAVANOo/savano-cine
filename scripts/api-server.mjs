@@ -13,6 +13,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { findMountedSource, getRootRelativePath, getVolumeInfoForPath } from './volume-info.mjs'
 import { computeOpenSubtitlesHash } from './opensubtitles-hash.mjs'
+import { ensureEpisodeRatingsCache, fetchEpisodeRatings } from './episode-ratings.mjs'
 import { getAdapterForSource } from './source-adapters.mjs'
 import {
   assertSafeExternalUrl,
@@ -121,6 +122,7 @@ ensureColumn('profiles', 'is_admin', 'INTEGER NOT NULL DEFAULT 0')
 ensureArtworkCandidatesTable()
 ensureWatchlistTable()
 ensureStremioAddonsTable(database)
+ensureEpisodeRatingsCache(database)
 database.exec(`
   CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,
@@ -1712,6 +1714,20 @@ function detectHwEncoder(ffmpegAvailable) {
     const deleted = deleteStremioAddon(database, addonId)
     if (!deleted) return send(response, 404, { error: 'Addon não encontrado.' })
     return send(response, 200, { deleted: true, id: addonId })
+  }
+
+  if (requestUrl.pathname === '/api/episode-ratings' && request.method === 'GET') {
+    const query = requestUrl.searchParams.get('q') || requestUrl.searchParams.get('title') || ''
+    const season = Number(requestUrl.searchParams.get('season'))
+    if (!query.trim() || !Number.isInteger(season)) {
+      return send(response, 400, { error: 'Parâmetros q e season são obrigatórios.' })
+    }
+    try {
+      const payload = await fetchEpisodeRatings(database, { query, season })
+      return send(response, 200, { season, ...payload })
+    } catch {
+      return send(response, 200, { season, ratings: {}, source: 'none' })
+    }
   }
 
   if (requestUrl.pathname === '/api/library') {
