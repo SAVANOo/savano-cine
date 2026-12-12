@@ -5,6 +5,7 @@ import type { StremioAddonDescriptor } from '../../domain/sourceAdapter'
 import type { PlayableMedia } from '../../domain/uiHelpers'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
+import { ReferralAddonsModal } from './ReferralAddonsModal'
 
 type StremioAddonsPanelProps = {
   onPlayStream?: (media: PlayableMedia) => void
@@ -22,6 +23,7 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
   const [debridToken, setDebridToken] = useState('')
   const [debridConfigured, setDebridConfigured] = useState(false)
   const [debridStatusMsg, setDebridStatusMsg] = useState('')
+  const [referralOpen, setReferralOpen] = useState(false)
 
   const loadAddons = useCallback(async () => {
     try {
@@ -187,9 +189,13 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="primary" size="sm" onClick={() => setReferralOpen(true)}>
+              <Globe className="h-3.5 w-3.5" />
+              Addons de referência
+            </Button>
             <Button
               type="button"
-              variant="primary"
+              variant="secondary"
               size="sm"
               disabled={installingPack}
               onClick={() => void installPtBrPack()}
@@ -450,6 +456,13 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
           <p className="mt-2 mb-0 text-xs text-emerald-400">{debridStatusMsg}</p>
         )}
       </div>
+
+      <ReferralAddonsModal
+        open={referralOpen}
+        installed={addons}
+        onClose={() => setReferralOpen(false)}
+        onInstalled={loadAddons}
+      />
     </div>
   )
 }
