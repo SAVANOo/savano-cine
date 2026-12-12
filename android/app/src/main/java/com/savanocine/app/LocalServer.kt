@@ -9,7 +9,6 @@ import java.io.ByteArrayInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.util.concurrent.Executors
 
 /**
  * Autonomous ("modo local") HTTP server: serves the embedded frontend from `assets/www`
@@ -23,7 +22,6 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
 
     private val appContext = context.applicationContext
     private val store = LocalStore(appContext)
-    private val io = Executors.newFixedThreadPool(3)
     private val assets = appContext.assets
 
     override fun serve(session: IHTTPSession): Response {
@@ -613,8 +611,23 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
         return newFixedLengthResponse(status, "application/json; charset=utf-8", text)
     }
 
+    /** Starts the server, retrying on the next port if the default one is busy. */
+    fun startLocal(): Int {
+        var candidate = DEFAULT_PORT
+        var lastError: Exception? = null
+        while (candidate < DEFAULT_PORT + 5) {
+            try {
+                start(2500, false)
+                return candidate
+            } catch (error: Exception) {
+                lastError = error
+                candidate += 1
+            }
+        }
+        throw lastError ?: IllegalStateException("Não foi possível iniciar o servidor local.")
+    }
+
     fun shutdown() {
-        io.shutdownNow()
         store.close()
         stop()
     }

@@ -115,6 +115,13 @@ O app expõe `GET /api/addons/referencia`, consumido pelo botão **Addons de ref
 - O repositório distribui apenas addons de **catálogo e legendas**; fontes de vídeo são escolha de quem instala.
 - Regras completas em [`addons-politica.md`](addons-politica.md) (o que o projeto distribui, responsabilidades e diretrizes para PRs).
 
+## 4.4 Android — modo local (sem PC)
+
+O APK embute o frontend e sobe um servidor Kotlin em `127.0.0.1:4174` quando se escolhe **Abrir sem PC (modo local)** na tela inicial. Detalhes de arquitetura, endpoints suportados, validação em emulador e limites (acervo do PC, torrents, transcode) em [`android-modo-local.md`](android-modo-local.md).
+
+- **Build:** `npm run build` antes de montar o APK (a task `copyWebDist` copia `dist/` para `android/app/src/main/assets/www`).
+- **Remoto vs local:** o modo antigo (servidor no PC) continua sendo o padrão e é o único que expõe acervo local, torrents e painel Admin.
+
 ## 5. Verificação e diagnóstico
 
 - **Diagnóstico do ambiente (`0` OK, `1` avisos, `2` falha bloqueante):**
