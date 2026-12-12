@@ -1,8 +1,8 @@
-import { Check, HeartHandshake, MessageSquareHeart, Plus, Send, Sparkles, Star, Trash2, Users } from 'lucide-react'
+import { Check, Clock, HeartHandshake, MessageSquareHeart, Plus, Send, Sparkles, Star, Trash2, Trophy, Users } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { LibraryItem, Profile } from '../../domain/catalog'
-import { getAvatarStyle } from '../../domain/uiHelpers'
+import { getAvatarStyle, translateGenre } from '../../domain/uiHelpers'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { SavanoLoader } from '../ui/SavanoLoader'
@@ -30,6 +30,9 @@ type SocialFeedPayload = {
     watchedCount: number
     reviewCount: number
     avgRating: number
+    watchedHours?: number
+    favoriteGenre?: string | null
+    achievements?: string[]
   }
 }
 
@@ -182,9 +185,18 @@ export function SocialFeedView({
         </div>
 
         {data && (
-          <div className="flex flex-wrap items-center gap-2 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] px-3.5 py-2 text-xs">
+          <div
+            aria-label="Estatísticas do perfil"
+            className="flex flex-wrap items-center gap-2 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] px-3.5 py-2 text-xs"
+          >
             <span className="sc-tabular font-semibold text-[var(--sc-text-primary)]">
               {data.stats.watchedCount} <span className="font-normal text-[var(--sc-text-muted)]">assistido(s)</span>
+            </span>
+            <span className="text-[var(--sc-border-strong)]">·</span>
+            <span className="sc-tabular inline-flex items-center gap-1 font-semibold text-[var(--sc-text-primary)]">
+              <Clock className="h-3.5 w-3.5 text-[var(--sc-accent-text)]" aria-hidden="true" />
+              {(data.stats.watchedHours ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+              <span className="font-normal text-[var(--sc-text-muted)]">h</span>
             </span>
             <span className="text-[var(--sc-border-strong)]">·</span>
             <span className="sc-tabular font-semibold text-[var(--sc-text-primary)]">
@@ -195,7 +207,30 @@ export function SocialFeedView({
               <Star className="h-3.5 w-3.5 fill-current" />
               {data.stats.avgRating > 0 ? data.stats.avgRating : '—'}
             </span>
+            {data.stats.favoriteGenre && (
+              <>
+                <span className="text-[var(--sc-border-strong)]">·</span>
+                <span className="inline-flex items-center gap-1 font-semibold text-[var(--sc-text-secondary)]">
+                  <Sparkles className="h-3.5 w-3.5 text-[var(--sc-accent-text)]" aria-hidden="true" />
+                  {translateGenre(data.stats.favoriteGenre)}
+                </span>
+              </>
+            )}
           </div>
+        )}
+
+        {data && (data.stats.achievements?.length ?? 0) > 0 && (
+          <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0" aria-label="Últimas conquistas">
+            {data.stats.achievements!.map((achievement) => (
+              <li
+                key={achievement}
+                className="inline-flex items-center gap-1 rounded-[var(--sc-radius-sm)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-2 py-1 text-[11px] font-semibold text-[var(--sc-text-secondary)]"
+              >
+                <Trophy className="h-3 w-3 text-[var(--sc-accent-text)]" aria-hidden="true" />
+                {achievement}
+              </li>
+            ))}
+          </ul>
         )}
       </div>
 

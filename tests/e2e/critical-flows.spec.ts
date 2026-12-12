@@ -294,6 +294,8 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
       await expect(page.getByText('Recomendados para você')).toBeVisible({ timeout: 15000 })
       await page.getByRole('navigation').getByRole('button', { name: 'Comunidade', exact: true }).click()
       await expect(page.getByRole('heading', { name: /Comunidade & Diário/i })).toBeVisible()
+      // Visual profile stats (watch hours + favorite genre) are rendered.
+      await expect(page.getByLabel('Estatísticas do perfil')).toBeVisible({ timeout: 10000 })
       await page.getByPlaceholder(/Nome do filme ou série/i).fill(uniqueTitle)
       await page.getByPlaceholder(/O que você achou/i).fill('Excelente filme para testar!')
       await page.getByRole('button', { name: 'Publicar', exact: true }).click()
