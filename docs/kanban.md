@@ -28,7 +28,12 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 
 ## Concluído
 
-- **Ciclo 6 — Typeahead em Dropdowns Longos (2026-12-11)**:
+- **Ciclo 6 — Cache em Disco de Capas Externas (2026-12-11)**:
+  - **Backend (`scripts/artwork-cache.mjs`, `api-server.mjs`):** `GET /api/artwork-proxy?url=` com `assertSafeExternalUrl`/`fetchSafeWithRedirects` (bloqueio de rede privada e redirect-SSRF), allowlist de MIME de imagem, limite de 12 MB, cache LRU em `data/artwork-cache/` (TTL 30 dias, teto 512 MB) e `Cache-Control: public, max-age=86400, immutable`.
+  - **Frontend (`domain/artworkProxy.ts`):** capas externas de `MediaCard`, `AddonCarouselRow`, `UnifiedCarouselRow`, `OnlineCatalogView` e `AddonDetailView` passam pelo proxy; URLs locais seguem diretas.
+  - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `41/41` unit (cache determinístico, TTL, evicção LRU e helper) e `27/27` E2E; teste manual do proxy (200 + cache hit + host privado bloqueado).
+
+- **Ciclo 6 — Typeahead em Dropdowns Longos (2026-12-11)**
   - **Novo primitivo (`ui/SearchableSelect.tsx`):** dropdown acessível (`aria-haspopup`/`role="listbox"`) com filtro por texto, navegação `↑`/`↓`/`Enter` e `Escape`.
   - **Aplicação (`App.tsx`, `OnlineCatalogView.tsx`):** filtro de gênero do Acervo Local e seletor de catálogo online passam a aceitar digitação.
   - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `37/37` unit e `27/27` E2E (novo teste de typeahead).

@@ -2,6 +2,7 @@ import useEmblaCarousel from 'embla-carousel-react'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { AddonMetaSummary } from '../../domain/addonTypes'
+import { proxiedArtwork } from '../../domain/artworkProxy'
 
 type AddonCarouselRowProps = {
   title: string
@@ -102,7 +103,7 @@ export function AddonCarouselRow({
                     <div className="relative aspect-[2/3] w-full bg-gradient-to-br from-neutral-900 via-neutral-950 to-black">
                       {showPoster ? (
                         <img
-                          src={item.poster!}
+                          src={proxiedArtwork(item.poster)!}
                           alt={item.name}
                           loading="lazy"
                           onError={() =>
