@@ -83,9 +83,9 @@ $Manifest = [ordered]@{
   targetSdk   = 35
   releasedAt  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
   changelog   = @(
-    "Release v$VersionName ($Abi): motor de recomendacao MMR + Home unificada Local e Online com badge local",
-    "Topbar enxuta arquitetural, Arena 1v1 2:3, Calendario integrado nas abas e Torrent P2P otimizado (150 conexoes)",
-    "Player Pro com capitulos, Force Stereo 2.0, delay de audio, legendas configuraveis, Downloads offline com play direto, EPG e selo Novo Episodio"
+    "Modo local no Android: o app abre sem PC, com frontend embutido, servidor Kotlin on-device, perfis, addons, progresso e catalogo online",
+    "Addons de referencia com 1 clique (catalogo e legendas) e roteiro 'Como desbloquear os recursos' dentro do app",
+    "Nota por episodio com cache, acessibilidade WCAG 2.2 AA nos 3 temas, busca por texto em dropdowns longos e reacoes no Assistir Junto"
   )
 }
 if ($SignerSha256) { $Manifest.signerSha256 = $SignerSha256 }
