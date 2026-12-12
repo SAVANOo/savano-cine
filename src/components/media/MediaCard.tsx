@@ -91,20 +91,20 @@ export function MediaCard({
       <button
         type="button"
         onClick={handleCoverClick}
-        aria-label={playable ? `Assistir ${item.title}` : `Abrir detalhes de ${item.title}`}
         className={`sc-clickable-card relative w-full overflow-hidden border-0 bg-[var(--sc-bg-elevated)] p-0 text-left ${
           variant === 'landscape' ? 'aspect-video' : 'aspect-[2/3]'
         }`}
       >
+        <span className="sr-only">{playable ? `Assistir ${item.title}` : `Abrir detalhes de ${item.title}`}</span>
         {imageUrl ? (
           <img
             src={imageUrl}
-            alt={item.title}
+            alt=""
             loading="lazy"
             className="h-full w-full animate-none bg-[var(--sc-bg-surface-hover)] object-cover transition-transform duration-300 group-hover:scale-105"
           />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#1b1f2a] via-[#12141a] to-[#090a0d] p-4 text-center">
+          <div aria-hidden="true" className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#1b1f2a] via-[#12141a] to-[#090a0d] p-4 text-center">
             <span className="line-clamp-3 text-sm font-bold text-white/95">{item.title}</span>
             {item.year && <span className="sc-tabular mt-1 text-xs text-white/65">{item.year}</span>}
           </div>
@@ -112,7 +112,7 @@ export function MediaCard({
 
         {/* Top badges */}
         <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-1.5">
-          <div className="flex items-center gap-1">
+          <div aria-hidden="true" className="flex items-center gap-1">
             <Badge tone="dark">{item.kind}</Badge>
             {item.hasNewEpisode && (
               <Badge tone="accent">
@@ -127,7 +127,11 @@ export function MediaCard({
             >
               <HardDrive className="h-3 w-3" />
             </span>
-            {hasSubtitles && <Badge tone="dark">CC</Badge>}
+            {hasSubtitles && (
+              <span aria-hidden="true">
+                <Badge tone="dark">CC</Badge>
+              </span>
+            )}
             {onRemoveFromContinue && (
               <span
                 role="button"
@@ -195,7 +199,7 @@ export function MediaCard({
                 title={item.inWatchlist ? 'Na minha lista' : 'Adicionar à minha lista'}
                 className={`flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-full border transition cursor-pointer ${
                   item.inWatchlist
-                    ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
+                    ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent-text)]'
                     : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] text-[var(--sc-text-secondary)] hover:border-[var(--sc-border-strong)] hover:bg-[var(--sc-bg-surface-hover)] hover:text-[var(--sc-text-primary)]'
                 }`}
               >
@@ -219,7 +223,7 @@ export function MediaCard({
             {(item.genres ?? []).slice(0, 2).map(translateGenre).join(' · ') || item.detail}
           </span>
           {stars > 0 && (
-            <span className="sc-tabular inline-flex shrink-0 items-center gap-0.5 font-semibold text-[var(--sc-accent)]">
+            <span className="sc-tabular inline-flex shrink-0 items-center gap-0.5 font-semibold text-[var(--sc-accent-text)]">
               <Star className="h-3 w-3 fill-current" />
               {stars}
             </span>
@@ -249,7 +253,7 @@ export function MediaCard({
                 }}
                 className="flex w-full items-center gap-2 rounded-[var(--sc-radius-sm)] px-2.5 py-2 text-left hover:bg-[var(--sc-bg-surface)] cursor-pointer"
               >
-                <Play className="h-3.5 w-3.5 text-[var(--sc-accent)]" />
+                <Play className="h-3.5 w-3.5 text-[var(--sc-accent-text)]" />
                 Assistir agora
               </button>
             )}
@@ -275,7 +279,7 @@ export function MediaCard({
                 }}
                 className="flex w-full items-center gap-2 rounded-[var(--sc-radius-sm)] px-2.5 py-2 text-left hover:bg-[var(--sc-bg-surface)] cursor-pointer"
               >
-                {item.inWatchlist ? <Check className="h-3.5 w-3.5 text-[var(--sc-accent)]" /> : <Plus className="h-3.5 w-3.5" />}
+                {item.inWatchlist ? <Check className="h-3.5 w-3.5 text-[var(--sc-accent-text)]" /> : <Plus className="h-3.5 w-3.5" />}
                 {item.inWatchlist ? 'Remover da lista' : 'Minha lista'}
               </button>
             )}

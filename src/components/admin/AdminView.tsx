@@ -343,7 +343,7 @@ export function AdminView({
             {tunnelUrl && (
               <span className="text-[var(--sc-text-secondary)]">
                 Internet pública (4G/externo):{' '}
-                <strong className="text-[var(--sc-accent)]">{tunnelUrl}</strong>
+                <strong className="text-[var(--sc-accent-text)]">{tunnelUrl}</strong>
               </span>
             )}
           </div>
@@ -407,7 +407,7 @@ export function AdminView({
                   </a>
                   <a
                     href={`intent://connect?server=${encodeURIComponent(tunnelUrl || networkUrls[0])}#Intent;scheme=savanocine;package=com.savanocine.app;S.browser_fallback_url=${encodeURIComponent(tunnelUrl || networkUrls[0])};end`}
-                    className="inline-flex items-center gap-1 rounded-full border border-[var(--sc-accent)]/40 bg-[var(--sc-accent-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--sc-accent)] hover:bg-[var(--sc-accent)]/20"
+                    className="inline-flex items-center gap-1 rounded-full border border-[var(--sc-accent)]/40 bg-[var(--sc-accent-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--sc-accent-text)] hover:bg-[var(--sc-accent)]/20"
                   >
                     Abrir no App / Baixar APK
                   </a>
@@ -422,7 +422,7 @@ export function AdminView({
         <div className="space-y-2 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] px-4 py-3 text-xs">
           <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 font-semibold text-[var(--sc-text-primary)]">
-              <Download className="h-3.5 w-3.5 text-[var(--sc-accent)]" />
+              <Download className="h-3.5 w-3.5 text-[var(--sc-accent-text)]" />
               Downloads Offline ({downloads.length})
             </span>
             <Button type="button" size="sm" variant="ghost" onClick={onRefreshAll}>
@@ -448,7 +448,7 @@ export function AdminView({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="m-0 flex items-center gap-2 text-lg font-bold text-[var(--sc-text-primary)]">
-                  <Globe className="h-5 w-5 text-[var(--sc-accent)]" />
+                  <Globe className="h-5 w-5 text-[var(--sc-accent-text)]" />
                   Controle do Servidor &amp; Túnel Público
                 </h2>
                 <p className="mt-1 mb-0 text-xs text-[var(--sc-text-secondary)]">
@@ -523,7 +523,7 @@ export function AdminView({
                     <p className="m-0 font-semibold text-[var(--sc-text-muted)]">{endpoint.label}</p>
                     <p
                       className={`mt-1 mb-0 truncate font-bold ${
-                        endpoint.accent ? 'text-[var(--sc-accent)]' : 'text-[var(--sc-text-primary)]'
+                        endpoint.accent ? 'text-[var(--sc-accent-text)]' : 'text-[var(--sc-text-primary)]'
                       }`}
                     >
                       {endpoint.value || (endpoint.label === 'Internet Pública' ? 'Desligado' : 'Indisponível')}
@@ -538,7 +538,7 @@ export function AdminView({
                         void navigator.clipboard?.writeText(endpoint.value)
                         setFeedback(`Link "${endpoint.label}" copiado: ${endpoint.value}`)
                       }}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--sc-radius-sm)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] text-[var(--sc-text-secondary)] hover:border-[var(--sc-accent)] hover:text-[var(--sc-accent)] cursor-pointer"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--sc-radius-sm)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] text-[var(--sc-text-secondary)] hover:border-[var(--sc-accent)] hover:text-[var(--sc-accent-text)] cursor-pointer"
                     >
                       <Copy className="h-3.5 w-3.5" />
                     </button>
@@ -727,7 +727,7 @@ export function AdminView({
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-[var(--sc-text-primary)]">{conn.ip}</span>
                         {conn.origin && (
-                          <span className="rounded-full bg-[var(--sc-accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--sc-accent)]">
+                          <span className="rounded-full bg-[var(--sc-accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--sc-accent-text)]">
                             {conn.origin}
                           </span>
                         )}

@@ -610,7 +610,7 @@ export function ShowDetailView({
                           )}
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="sc-tabular text-xs font-bold text-[var(--sc-accent)]">
+                              <span className="sc-tabular text-xs font-bold text-[var(--sc-accent-text)]">
                                 E{ep.number}
                               </span>
                               <strong className="truncate text-sm text-[var(--sc-text-primary)]">{ep.title}</strong>

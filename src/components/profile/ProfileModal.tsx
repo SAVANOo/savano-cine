@@ -158,7 +158,7 @@ export function ProfileModal({ open, profile, canDelete = false, onClose, onSave
                       <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[var(--sc-text-primary)]">
                         {option.label}
                       </span>
-                      {selected && <Check className="h-4 w-4 shrink-0 text-[var(--sc-accent)]" />}
+                      {selected && <Check className="h-4 w-4 shrink-0 text-[var(--sc-accent-text)]" />}
                     </button>
                   )
                 })}

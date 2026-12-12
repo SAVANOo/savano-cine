@@ -85,7 +85,7 @@ export function SocialRecommendModal({
             >
               <Star
                 className={`h-5 w-5 ${
-                  star <= rating ? 'fill-[var(--sc-accent)] text-[var(--sc-accent)]' : 'text-[var(--sc-text-muted)]'
+                  star <= rating ? 'fill-[var(--sc-accent)] text-[var(--sc-accent-text)]' : 'text-[var(--sc-text-muted)]'
                 }`}
               />
             </button>
@@ -122,7 +122,7 @@ export function SocialRecommendModal({
           />
         </label>
 
-        {status && <p className="m-0 text-xs font-semibold text-[var(--sc-accent)]">{status}</p>}
+        {status && <p className="m-0 text-xs font-semibold text-[var(--sc-accent-text)]">{status}</p>}
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>

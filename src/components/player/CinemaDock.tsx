@@ -175,7 +175,7 @@ export function CinemaDock({
 
           <span
             className={`sc-mono min-w-[3.1rem] text-[11px] font-semibold ${
-              isBoosted ? 'text-[var(--sc-accent)]' : 'text-white/75'
+              isBoosted ? 'text-[var(--sc-accent-text)]' : 'text-white/75'
             }`}
           >
             {muted ? '0%' : `${Math.round(volume * 100)}%`}
@@ -194,7 +194,7 @@ export function CinemaDock({
             title="Pular abertura (+85s)"
             className="flex h-9 items-center gap-1.5 rounded-full border border-[var(--sc-accent)]/60 bg-[var(--sc-accent)]/20 px-3 text-xs font-bold text-white hover:bg-[var(--sc-accent)]/35 cursor-pointer"
           >
-            <FastForward className="h-3.5 w-3.5 text-[var(--sc-accent)]" />
+            <FastForward className="h-3.5 w-3.5 text-[var(--sc-accent-text)]" />
             <span>Pular abertura</span>
           </motion.button>
         )}
@@ -248,7 +248,7 @@ export function CinemaDock({
                 : 'border-white/15 bg-white/10 hover:bg-white/20'
             }`}
           >
-            <Layers className="h-4 w-4 text-[var(--sc-accent)]" />
+            <Layers className="h-4 w-4 text-[var(--sc-accent-text)]" />
             <span className="hidden sm:inline">Fontes ({alternativeSourcesCount})</span>
           </button>
         )}

@@ -79,7 +79,7 @@ export function UnifiedCarouselRow({
           <button
             type="button"
             onClick={onAction}
-            className="text-xs font-semibold text-[var(--sc-accent)] hover:underline cursor-pointer"
+            className="text-xs font-semibold text-[var(--sc-accent-text)] hover:underline cursor-pointer"
           >
             {actionLabel}
           </button>

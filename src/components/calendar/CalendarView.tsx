@@ -28,7 +28,7 @@ export function CalendarView({ profileId, catalog, onOpenShow, onPlayShow }: Cal
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="m-0 flex items-center gap-2 text-2xl font-bold tracking-tight text-[var(--sc-text-primary)]">
-            <Calendar className="h-6 w-6 text-[var(--sc-accent)]" />
+            <Calendar className="h-6 w-6 text-[var(--sc-accent-text)]" />
             Calendário de Séries
           </h1>
           <p className="mt-1 mb-0 text-sm text-[var(--sc-text-secondary)]">
@@ -41,7 +41,7 @@ export function CalendarView({ profileId, catalog, onOpenShow, onPlayShow }: Cal
           download="savano-cine-calendario.ics"
           className="inline-flex min-h-10 items-center gap-2 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-strong)] bg-[var(--sc-bg-elevated)] px-4 text-xs font-semibold text-[var(--sc-text-primary)] hover:bg-[var(--sc-bg-surface-hover)]"
         >
-          <Download className="h-4 w-4 text-[var(--sc-accent)]" />
+          <Download className="h-4 w-4 text-[var(--sc-accent-text)]" />
           Assinar / Baixar (.ics)
         </a>
       </div>

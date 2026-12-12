@@ -277,13 +277,13 @@ export function Sidebar({
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1 truncate">
                         <span className="truncate">{profile.name}</span>
-                        {profile.hasPassword && <Lock className="h-3 w-3 shrink-0 text-[var(--sc-accent)]" />}
+                        {profile.hasPassword && <Lock className="h-3 w-3 shrink-0 text-[var(--sc-accent-text)]" />}
                       </span>
                       <span className="sc-tabular block text-[10px] text-[var(--sc-text-muted)]">
                         {profile.watchedCount ?? 0} assistido(s)
                       </span>
                     </span>
-                    {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--sc-accent)]" />}
+                    {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--sc-accent-text)]" />}
                   </button>
                   {(profile.id === activeProfile.id || (!profile.hasPassword && !profile.isAdmin)) && (
                     <button
@@ -361,7 +361,7 @@ export function Sidebar({
           }}
           className={`mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-[var(--sc-radius-sm)] border px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
             tvMode
-              ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]'
+              ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent-text)]'
               : 'border-transparent bg-[var(--sc-bg-elevated)] text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
           }`}
         >
@@ -390,7 +390,7 @@ export function Sidebar({
             onClick={() => {
               void installPrompt.prompt().then(() => setInstallPrompt(null))
             }}
-            className="mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-[var(--sc-radius-sm)] border border-[var(--sc-accent)]/40 bg-[var(--sc-accent-soft)] px-2 py-1.5 text-[11px] font-semibold text-[var(--sc-accent)] transition hover:opacity-90 cursor-pointer"
+            className="mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-[var(--sc-radius-sm)] border border-[var(--sc-accent)]/40 bg-[var(--sc-accent-soft)] px-2 py-1.5 text-[11px] font-semibold text-[var(--sc-accent-text)] transition hover:opacity-90 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Instalar App</span>
@@ -456,7 +456,7 @@ export function Sidebar({
               onStartTour()
             }}
             title="Rever tutorial passo a passo"
-            className="flex items-center gap-1 rounded-[var(--sc-radius-sm)] px-2 py-1.5 text-xs text-[var(--sc-text-secondary)] hover:bg-[var(--sc-bg-surface)] hover:text-[var(--sc-accent)] cursor-pointer"
+            className="flex items-center gap-1 rounded-[var(--sc-radius-sm)] px-2 py-1.5 text-xs text-[var(--sc-text-secondary)] hover:bg-[var(--sc-bg-surface)] hover:text-[var(--sc-accent-text)] cursor-pointer"
           >
             <HelpCircle className="h-3.5 w-3.5" />
             Tutorial
@@ -580,7 +580,7 @@ export function Sidebar({
             </span>
             <span className="inline-flex items-center gap-1.5 text-base font-bold tracking-tight text-[var(--sc-text-primary)]">
               Savano Cine
-              {theme === 'momolada' && <Sparkles className="h-3.5 w-3.5 text-[var(--sc-accent)]" />}
+              {theme === 'momolada' && <Sparkles className="h-3.5 w-3.5 text-[var(--sc-accent-text)]" />}
             </span>
           </button>
 
@@ -612,7 +612,7 @@ export function Sidebar({
                       : 'text-[var(--sc-text-secondary)] hover:bg-[var(--sc-bg-surface)]/70 hover:text-[var(--sc-text-primary)]'
                   }`}
                 >
-                  <Icon className={`relative z-10 h-3.5 w-3.5 shrink-0 ${active ? 'text-[var(--sc-accent)]' : ''}`} />
+                  <Icon className={`relative z-10 h-3.5 w-3.5 shrink-0 ${active ? 'text-[var(--sc-accent-text)]' : ''}`} />
                   <span className="relative z-10 whitespace-nowrap">{shortLabel}</span>
                   {active && (
                     <motion.span
@@ -637,7 +637,7 @@ export function Sidebar({
                       : 'text-[var(--sc-text-secondary)] hover:bg-[var(--sc-bg-surface)]/70 hover:text-[var(--sc-text-primary)]'
                   }`}
                 >
-                  <Puzzle className={`relative z-10 h-3.5 w-3.5 shrink-0 ${addonsActive ? 'text-[var(--sc-accent)]' : ''}`} />
+                  <Puzzle className={`relative z-10 h-3.5 w-3.5 shrink-0 ${addonsActive ? 'text-[var(--sc-accent-text)]' : ''}`} />
                   <span className="relative z-10 whitespace-nowrap">Addons</span>
                   {addonsActive && (
                     <motion.span
@@ -658,7 +658,7 @@ export function Sidebar({
                       : 'text-[var(--sc-text-secondary)] hover:bg-[var(--sc-bg-surface)]/70 hover:text-[var(--sc-text-primary)]'
                   }`}
                 >
-                  <ShieldCheck className={`relative z-10 h-3.5 w-3.5 shrink-0 ${adminActive && !addonsActive ? 'text-[var(--sc-accent)]' : ''}`} />
+                  <ShieldCheck className={`relative z-10 h-3.5 w-3.5 shrink-0 ${adminActive && !addonsActive ? 'text-[var(--sc-accent-text)]' : ''}`} />
                   <span className="relative z-10 whitespace-nowrap">Admin</span>
                   {adminBadgeCount > 0 && (
                     <span className="sc-tabular relative z-10 rounded-[var(--sc-radius-sm)] bg-[var(--sc-accent)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--sc-accent-ink)]">
@@ -683,11 +683,11 @@ export function Sidebar({
               <button
                 type="button"
                 onClick={onOpenCommandPalette}
-                aria-label="Abrir busca rápida"
                 title="Busca e comandos (Ctrl+K)"
                 className="flex h-10 items-center gap-2 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)]/90 px-3 text-xs font-semibold text-[var(--sc-text-secondary)] transition hover:border-[var(--sc-accent)] hover:text-[var(--sc-text-primary)] cursor-pointer"
               >
-                <Search className="h-3.5 w-3.5 text-[var(--sc-accent)]" />
+                <span className="sr-only">Buscar e comandos</span>
+                <Search className="h-3.5 w-3.5 text-[var(--sc-accent-text)]" />
                 <span className="hidden 2xl:inline">Buscar</span>
                 <kbd className="sc-mono rounded bg-[var(--sc-bg-surface)] px-1.5 py-0.5 text-[10px] text-[var(--sc-text-muted)]">
                   Ctrl+K
@@ -863,7 +863,7 @@ export function Sidebar({
                         <span>Admin</span>
                       </span>
                       {adminBadgeCount > 0 && (
-                        <span className="sc-tabular rounded-full bg-[var(--sc-accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--sc-accent)]">
+                        <span className="sc-tabular rounded-full bg-[var(--sc-accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--sc-accent-text)]">
                           {adminBadgeCount}
                         </span>
                       )}

@@ -153,7 +153,7 @@ export function OnboardingTour({ open, onClose }: OnboardingTourProps) {
         style={{ top: cardTop, left: cardLeft }}
       >
         <div className="flex items-start justify-between gap-3">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--sc-accent-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--sc-accent)]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--sc-accent-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--sc-accent-text)]">
             <Sparkles className="h-3 w-3" />
             Passo {stepIndex + 1} de {SAVANO_TOUR_STEPS.length}
           </span>

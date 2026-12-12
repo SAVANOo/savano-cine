@@ -172,7 +172,7 @@ export function MagneticDeckStage({ candidates, onOpenCandidate, onSendToArena }
                                 {card.year && <Badge tone="neutral" className="sc-tabular">{card.year}</Badge>}
                                 {card.rating ? (
                                   <Badge tone="neutral" className="sc-tabular">
-                                    <Star className="mr-1 h-3 w-3 fill-current text-[var(--sc-accent)]" />
+                                    <Star className="mr-1 h-3 w-3 fill-current text-[var(--sc-accent-text)]" />
                                     {card.rating.toFixed(1)}
                                   </Badge>
                                 ) : null}
@@ -254,7 +254,7 @@ export function MagneticDeckStage({ candidates, onOpenCandidate, onSendToArena }
         <div>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="m-0 flex items-center gap-2 text-base font-bold text-[var(--sc-text-primary)]">
-              <Heart className="h-4 w-4 text-[var(--sc-accent)]" />
+              <Heart className="h-4 w-4 text-[var(--sc-accent-text)]" />
               Matches da Sessão
             </h2>
             <span className="sc-tabular text-xs font-semibold text-[var(--sc-text-muted)]">{likedPicks.length}</span>
@@ -280,7 +280,7 @@ export function MagneticDeckStage({ candidates, onOpenCandidate, onSendToArena }
                       <p className="m-0 truncate text-sm font-semibold text-[var(--sc-text-primary)]">{item.title}</p>
                       <p className="sc-tabular m-0 text-[11px] text-[var(--sc-text-muted)]">{item.addonName}</p>
                     </div>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-[var(--sc-accent)]" />
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[var(--sc-accent-text)]" />
                   </motion.button>
                 ))}
               </AnimatePresence>

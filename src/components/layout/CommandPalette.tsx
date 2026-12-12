@@ -96,7 +96,7 @@ export function CommandPalette({
           >
             <Command label="Paleta de comandos Savano Cine" className="flex flex-col">
               <div className="flex items-center gap-3 border-b border-[var(--sc-border-subtle)] px-4 py-3">
-                <Search className="h-4 w-4 shrink-0 text-[var(--sc-accent)]" />
+                <Search className="h-4 w-4 shrink-0 text-[var(--sc-accent-text)]" />
                 <Command.Input
                   autoFocus
                   placeholder="Buscar filmes, séries ou comandos..."
@@ -138,7 +138,7 @@ export function CommandPalette({
                         onClose()
                         action()
                       }}
-                      className="flex items-center gap-3 rounded-[var(--sc-radius-md)] px-3 py-2 text-xs font-semibold text-[var(--sc-text-primary)] aria-selected:bg-[var(--sc-accent-soft)] aria-selected:text-[var(--sc-accent)] cursor-pointer"
+                      className="flex items-center gap-3 rounded-[var(--sc-radius-md)] px-3 py-2 text-xs font-semibold text-[var(--sc-text-primary)] aria-selected:bg-[var(--sc-accent-soft)] aria-selected:text-[var(--sc-accent-text)] cursor-pointer"
                     >
                       <Icon className="h-4 w-4 shrink-0" />
                       <span>{label}</span>
@@ -162,7 +162,7 @@ export function CommandPalette({
                         className="flex items-center justify-between gap-3 rounded-[var(--sc-radius-md)] px-3 py-2 text-xs text-[var(--sc-text-primary)] aria-selected:bg-[var(--sc-bg-surface)] cursor-pointer"
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
-                          <Play className="h-3.5 w-3.5 shrink-0 text-[var(--sc-accent)]" />
+                          <Play className="h-3.5 w-3.5 shrink-0 text-[var(--sc-accent-text)]" />
                           <span className="truncate font-semibold">{item.title}</span>
                           {item.year && <span className="sc-tabular text-[11px] text-[var(--sc-text-muted)]">{item.year}</span>}
                         </div>
@@ -192,7 +192,7 @@ export function CommandPalette({
                       onClose()
                       onToggleTheme()
                     }}
-                    className="flex items-center gap-3 rounded-[var(--sc-radius-md)] px-3 py-2 text-xs font-semibold text-[var(--sc-text-primary)] aria-selected:bg-[var(--sc-accent-soft)] aria-selected:text-[var(--sc-accent)] cursor-pointer"
+                    className="flex items-center gap-3 rounded-[var(--sc-radius-md)] px-3 py-2 text-xs font-semibold text-[var(--sc-text-primary)] aria-selected:bg-[var(--sc-accent-soft)] aria-selected:text-[var(--sc-accent-text)] cursor-pointer"
                   >
                     <Palette className="h-4 w-4 shrink-0" />
                     <span>Alternar tema ({theme === 'dark' ? 'ir para Claro' : 'ir para Escuro'})</span>
@@ -203,7 +203,7 @@ export function CommandPalette({
                       onClose()
                       onToggleTvMode()
                     }}
-                    className="flex items-center gap-3 rounded-[var(--sc-radius-md)] px-3 py-2 text-xs font-semibold text-[var(--sc-text-primary)] aria-selected:bg-[var(--sc-accent-soft)] aria-selected:text-[var(--sc-accent)] cursor-pointer"
+                    className="flex items-center gap-3 rounded-[var(--sc-radius-md)] px-3 py-2 text-xs font-semibold text-[var(--sc-text-primary)] aria-selected:bg-[var(--sc-accent-soft)] aria-selected:text-[var(--sc-accent-text)] cursor-pointer"
                   >
                     <Tv className="h-4 w-4 shrink-0" />
                     <span>Alternar Modo Smart TV</span>
@@ -214,7 +214,7 @@ export function CommandPalette({
                       onClose()
                       onOpenPreferences()
                     }}
-                    className="flex items-center gap-3 rounded-[var(--sc-radius-md)] px-3 py-2 text-xs font-semibold text-[var(--sc-text-primary)] aria-selected:bg-[var(--sc-accent-soft)] aria-selected:text-[var(--sc-accent)] cursor-pointer"
+                    className="flex items-center gap-3 rounded-[var(--sc-radius-md)] px-3 py-2 text-xs font-semibold text-[var(--sc-text-primary)] aria-selected:bg-[var(--sc-accent-soft)] aria-selected:text-[var(--sc-accent-text)] cursor-pointer"
                   >
                     <SlidersHorizontal className="h-4 w-4 shrink-0" />
                     <span>Preferências do perfil</span>
@@ -225,7 +225,7 @@ export function CommandPalette({
                       onClose()
                       onRefreshCatalog()
                     }}
-                    className="flex items-center gap-3 rounded-[var(--sc-radius-md)] px-3 py-2 text-xs font-semibold text-[var(--sc-text-primary)] aria-selected:bg-[var(--sc-accent-soft)] aria-selected:text-[var(--sc-accent)] cursor-pointer"
+                    className="flex items-center gap-3 rounded-[var(--sc-radius-md)] px-3 py-2 text-xs font-semibold text-[var(--sc-text-primary)] aria-selected:bg-[var(--sc-accent-soft)] aria-selected:text-[var(--sc-accent-text)] cursor-pointer"
                   >
                     <RefreshCw className="h-4 w-4 shrink-0" />
                     <span>Atualizar catálogo</span>
@@ -236,7 +236,7 @@ export function CommandPalette({
                       onClose()
                       onStartTour()
                     }}
-                    className="flex items-center gap-3 rounded-[var(--sc-radius-md)] px-3 py-2 text-xs font-semibold text-[var(--sc-text-primary)] aria-selected:bg-[var(--sc-accent-soft)] aria-selected:text-[var(--sc-accent)] cursor-pointer"
+                    className="flex items-center gap-3 rounded-[var(--sc-radius-md)] px-3 py-2 text-xs font-semibold text-[var(--sc-text-primary)] aria-selected:bg-[var(--sc-accent-soft)] aria-selected:text-[var(--sc-accent-text)] cursor-pointer"
                   >
                     <HelpCircle className="h-4 w-4 shrink-0" />
                     <span>Rever tutorial passo a passo</span>

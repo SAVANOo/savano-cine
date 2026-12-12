@@ -146,7 +146,7 @@ export function ProfileGate({
             onClick={onAddProfile}
             className="group flex w-28 flex-col items-center gap-3 border-0 bg-transparent p-0 text-center cursor-pointer sm:w-32"
           >
-            <div className="flex h-28 w-28 items-center justify-center rounded-[var(--sc-radius-lg)] border-2 border-dashed border-[var(--sc-border-strong)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)] transition-colors duration-200 group-hover:border-[var(--sc-accent)] group-hover:text-[var(--sc-accent)] sm:h-32 sm:w-32">
+            <div className="flex h-28 w-28 items-center justify-center rounded-[var(--sc-radius-lg)] border-2 border-dashed border-[var(--sc-border-strong)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)] transition-colors duration-200 group-hover:border-[var(--sc-accent)] group-hover:text-[var(--sc-accent-text)] sm:h-32 sm:w-32">
               <Plus className="h-10 w-10" />
             </div>
             <span className="text-sm font-semibold text-[var(--sc-text-secondary)] transition group-hover:text-[var(--sc-text-primary)]">

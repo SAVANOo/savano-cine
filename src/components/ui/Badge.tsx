@@ -12,7 +12,7 @@ const TONE_CLASSES: Record<BadgeTone, string> = {
   neutral: 'bg-[var(--sc-bg-surface)] text-[var(--sc-text-secondary)] border-[var(--sc-border-subtle)]',
   accent: 'bg-[var(--sc-accent-soft)] text-[var(--sc-accent-hover)] border-[var(--sc-accent)]/35',
   dark: 'bg-black/75 text-white border-white/15 backdrop-blur-sm',
-  gold: 'bg-[var(--sc-accent-soft)] text-[var(--sc-accent)] border-[var(--sc-accent)]/35',
+  gold: 'bg-[var(--sc-accent-soft)] text-[var(--sc-accent-text)] border-[var(--sc-accent)]/35',
 }
 
 /** Compact metadata or status pill following Design System tokens. */

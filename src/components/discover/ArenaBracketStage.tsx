@@ -75,7 +75,7 @@ export function ArenaBracketStage({
             aria-hidden="true"
             className="pointer-events-none absolute top-0 left-1/2 h-56 w-80 -translate-x-1/2 rounded-full bg-[var(--sc-accent)]/20 blur-3xl"
           />
-          <Trophy className="relative z-10 h-10 w-10 text-[var(--sc-accent)]" />
+          <Trophy className="relative z-10 h-10 w-10 text-[var(--sc-accent-text)]" />
           {champion.poster && !brokenPosters.has(champion.poster) && (
             <img
               src={champion.poster}
@@ -109,7 +109,7 @@ export function ArenaBracketStage({
           {/* Live Bracket Progress Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="m-0 flex items-center gap-2 text-base font-bold text-[var(--sc-text-primary)]">
-              <Flame className="h-4 w-4 text-[var(--sc-accent)]" />
+              <Flame className="h-4 w-4 text-[var(--sc-accent-text)]" />
               Arena 1v1 — {stageLabel}
             </h2>
             <div className="flex items-center gap-1.5">
@@ -198,7 +198,7 @@ export function ArenaBracketStage({
                           </p>
                         )}
                       </div>
-                      <span className="mt-3 text-xs font-bold text-[var(--sc-accent)] opacity-85 group-hover:opacity-100">
+                      <span className="mt-3 text-xs font-bold text-[var(--sc-accent-text)] opacity-85 group-hover:opacity-100">
                         Escolher este →
                       </span>
                     </div>

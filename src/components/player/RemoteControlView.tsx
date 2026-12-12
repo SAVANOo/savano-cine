@@ -74,7 +74,7 @@ export function RemoteControlView({ sessionCode, onExit }: RemoteControlViewProp
           <SavanoLogo size={32} />
           <div>
             <p className="m-0 text-sm font-bold">Controle Remoto</p>
-            <p className="sc-tabular m-0 text-[11px] text-[var(--sc-accent)]">Sessão {sessionCode}</p>
+            <p className="sc-tabular m-0 text-[11px] text-[var(--sc-accent-text)]">Sessão {sessionCode}</p>
           </div>
         </div>
         <button
@@ -89,7 +89,7 @@ export function RemoteControlView({ sessionCode, onExit }: RemoteControlViewProp
 
       <div className="w-full max-w-sm space-y-6 rounded-[var(--sc-radius-xl)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] p-6 text-center shadow-[var(--sc-shadow-card)]">
         <div className="space-y-1">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--sc-accent-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--sc-accent)]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--sc-accent-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--sc-accent-text)]">
             <Smartphone className="h-3.5 w-3.5" />
             Reproduzindo agora
           </span>
@@ -189,7 +189,7 @@ export function RemoteControlView({ sessionCode, onExit }: RemoteControlViewProp
           </button>
         </div>
 
-        {status && <p className="m-0 text-[11px] text-[var(--sc-accent)]">{status}</p>}
+        {status && <p className="m-0 text-[11px] text-[var(--sc-accent-text)]">{status}</p>}
       </div>
 
       <p className="m-0 text-[11px] text-[var(--sc-text-muted)]">Savano Cine · Controle Remoto Local</p>

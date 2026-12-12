@@ -48,7 +48,7 @@ export function PinGate({ onUnlocked }: PinGateProps) {
         onSubmit={handleSubmit}
         className="w-full max-w-sm space-y-5 rounded-[var(--sc-radius-xl)] border border-[var(--sc-border-strong)] bg-[var(--sc-bg-elevated)] p-7 text-center shadow-2xl"
       >
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--sc-accent-soft)] text-[var(--sc-accent)]">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--sc-accent-soft)] text-[var(--sc-accent-text)]">
           <Lock className="h-6 w-6" />
         </div>
         <div>
