@@ -107,6 +107,25 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
   })
   const [subtitleOffsetSec, setSubtitleOffsetSec] = useState(0)
   const [subtitleSize, setSubtitleSize] = useState<'sm' | 'md' | 'lg'>('md')
+  const selectedSubtitleUrlRef = useRef(selectedSubtitleUrl)
+  useEffect(() => {
+    selectedSubtitleUrlRef.current = selectedSubtitleUrl
+  }, [selectedSubtitleUrl])
+  const [nextEpTriggerSec] = useState<number>(() => {
+    try {
+      const val = Number(localStorage.getItem(`savano-cine-next-ep-sec:${profileId}`) || 30)
+      return val === 15 || val === 60 || val === 90 ? val : 30
+    } catch {
+      return 30
+    }
+  })
+  const [preferExternalSubs] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(`savano-cine-prefer-external-subs:${profileId}`) !== '0'
+    } catch {
+      return true
+    }
+  })
   const [secondarySubtitleUrl, setSecondarySubtitleUrl] = useState('')
   const [dualSubLayout, setDualSubLayout] = useState<'native-larger' | 'study-larger'>(() => {
     try {
@@ -678,6 +697,11 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
             totalDurationRef.current = info.duration
             setDuration(info.duration)
           }
+          if (info && !preferExternalSubs && !selectedSubtitleUrlRef.current) {
+            const pt = info.subtitles.find((s) => /\b(pt|por|pob|pt-br|portugu)/i.test(`${s.language} ${s.title}`))
+            const chosen = pt ?? info.subtitles[0]
+            if (chosen) setSubtitleStream(String(chosen.index))
+          }
         })
         .catch(() => setStreamInfo(null))
       return
@@ -695,13 +719,18 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
         if (typeof info.needsTranscode === 'boolean') {
           torrentNeedsTranscodeRef.current = info.needsTranscode
         }
+        if (!preferExternalSubs && !selectedSubtitleUrlRef.current && info.subtitles.length > 0) {
+          const pt = info.subtitles.find((s) => /\b(pt|por|pob|pt-br|portugu)/i.test(`${s.language} ${s.title}`))
+          const chosen = pt ?? info.subtitles[0]
+          if (chosen) setSubtitleStream(String(chosen.index))
+        }
         if (info.duration && info.duration > 2 && totalDurationRef.current <= 2) {
           totalDurationRef.current = info.duration
           setDuration(info.duration)
         }
       })
       .catch(() => undefined)
-  }, [media.mediaId, media.url])
+  }, [media.mediaId, media.url, preferExternalSubs])
 
   const buildTorrentTranscodeUrl = useCallback(
     (streamIdx: string, startSec: number) => {
@@ -1595,6 +1624,16 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
               setCurrentTime(eff)
               if (eff > 1) lastKnownTimeRef.current = eff
               syncMeasuredDuration(videoRef.current)
+              if (
+                media.nextEpisode &&
+                onPlayNext &&
+                nextCountdown === null &&
+                totalDurationRef.current > 0 &&
+                totalDurationRef.current - eff <= nextEpTriggerSec &&
+                totalDurationRef.current - eff > 0.75
+              ) {
+                setNextCountdown(Math.max(1, Math.round(totalDurationRef.current - eff)))
+              }
               if (
                 autoSkipIntro &&
                 !autoSkippedRef.current &&

@@ -46,6 +46,13 @@ export function ProfileSettingsModal({ open, profileId, profileName, onClose }: 
       return false
     }
   })
+  const [preferExternalSubs, setPreferExternalSubs] = useState(() => {
+    try {
+      return localStorage.getItem(`savano-cine-prefer-external-subs:${profileId}`) !== '0'
+    } catch {
+      return true
+    }
+  })
   const [autoPlayBest, setAutoPlayBest] = useState(() => {
     try {
       return localStorage.getItem(`savano-cine-autoplay-best:${profileId}`) === '1'
@@ -151,6 +158,21 @@ export function ProfileSettingsModal({ open, profileId, profileName, onClose }: 
             type="checkbox"
             checked={forceStereo}
             onChange={(e) => saveFlag('savano-cine-force-stereo', e.target.checked, setForceStereo)}
+            className="h-4 w-4 accent-[var(--sc-accent)]"
+          />
+        </label>
+
+        <label className="flex items-center justify-between gap-4 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] p-3.5 cursor-pointer">
+          <div>
+            <strong className="block text-[var(--sc-text-primary)]">Priorizar legendas externas (addons)</strong>
+            <span className="text-xs text-[var(--sc-text-secondary)]">
+              Desative para usar primeiro as faixas de legenda embutidas no arquivo
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            checked={preferExternalSubs}
+            onChange={(e) => saveFlag('savano-cine-prefer-external-subs', e.target.checked, setPreferExternalSubs)}
             className="h-4 w-4 accent-[var(--sc-accent)]"
           />
         </label>
