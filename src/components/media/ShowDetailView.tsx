@@ -1,4 +1,4 @@
-import { ArrowLeft, Archive, Check, Download, HeartHandshake, Image, Pencil, Play, Plus, Puzzle, RotateCcw, Subtitles } from 'lucide-react'
+import { ArrowLeft, Archive, Check, Download, HeartHandshake, Image, Pencil, Play, Plus, Puzzle, RotateCcw, Star, Subtitles } from 'lucide-react'
 import { motion, useScroll, useTransform } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -147,6 +147,29 @@ export function ShowDetailView({
   const episodeListRef = useRef<HTMLDivElement | null>(null)
   const resumeEpisodeRef = useRef<HTMLDivElement | null>(null)
   const [markingSeason, setMarkingSeason] = useState(false)
+  const [hideRatings] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(`savano-cine-hide-ratings:${profileId}`) === '1'
+    } catch {
+      return false
+    }
+  })
+  const [episodeRatings, setEpisodeRatings] = useState<Record<string, number>>({})
+
+  useEffect(() => {
+    if (hideRatings || !activeSeason || seasons.length === 0) return
+    const controller = new AbortController()
+    const params = new URLSearchParams({ q: show.title, season: String(activeSeason.number) })
+    fetch(`/api/episode-ratings?${params.toString()}`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.ratings && typeof data.ratings === 'object') {
+          setEpisodeRatings(data.ratings as Record<string, number>)
+        }
+      })
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [activeSeason, hideRatings, seasons.length, show.title])
 
   useEffect(() => {
     resumeEpisodeRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
@@ -630,6 +653,12 @@ export function ShowDetailView({
                               )}
                               {!epOffline && epProgress === 0 && !isResumeEpisode && (
                                 <span className="text-[11px] text-[var(--sc-text-muted)]">Não assistido</span>
+                              )}
+                              {!hideRatings && episodeRatings[`${ep.season}:${ep.number}`] !== undefined && (
+                                <span className="inline-flex items-center gap-1 rounded-[var(--sc-radius-sm)] bg-[var(--sc-bg-elevated)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--sc-text-secondary)]">
+                                  <Star className="h-3 w-3 fill-[var(--sc-accent)] text-[var(--sc-accent-text)]" aria-hidden="true" />
+                                  <span className="sc-tabular">{episodeRatings[`${ep.season}:${ep.number}`].toFixed(1)}</span>
+                                </span>
                               )}
                             </div>
                             <p className="mt-1 mb-0 truncate text-xs text-[var(--sc-text-muted)]">
