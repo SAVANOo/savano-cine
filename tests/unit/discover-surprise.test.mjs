@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildSurprisePool, expandDiscoveryQuery, SURPRISE_THEMES } from '../../scripts/discover-surprise.mjs'
+import { buildSurprisePool, expandDiscoveryQuery, mergeAffinityGenres, SURPRISE_THEMES } from '../../scripts/discover-surprise.mjs'
 
 const LOCAL_SAMPLE = [
   {
@@ -54,6 +54,12 @@ const ONLINE_SAMPLE = [
   { id: 'tt2', type: 'movie', name: 'Se Beber, Não Case', genres: ['Comedy'], poster: '/hangover.jpg', addonName: 'Cinemeta' },
   { id: 'tt3', type: 'series', name: 'Dark', genres: ['Mystery', 'Science Fiction'], poster: '/dark.jpg', addonName: 'Cinemeta' },
 ]
+
+test('mergeAffinityGenres interleaves two profiles and de-duplicates', () => {
+  assert.deepEqual(mergeAffinityGenres(['Acao', 'Comedia'], ['Terror', 'Acao']), ['Acao', 'Terror', 'Comedia'])
+  assert.deepEqual(mergeAffinityGenres([], []), [])
+  assert.deepEqual(mergeAffinityGenres(['A', 'B', 'C', 'D'], [], 2), ['A', 'B'])
+})
 
 test('buildSurprisePool supports multi-theme selection without returning unrelated genres', () => {
   const result = buildSurprisePool({

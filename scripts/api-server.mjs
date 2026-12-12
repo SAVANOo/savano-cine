@@ -900,6 +900,7 @@ function detectHwEncoder(ffmpegAvailable) {
 
   if (requestUrl.pathname === '/api/discover/surprise' && request.method === 'GET') {
     const profileId = requestUrl.searchParams.get('profileId') || ''
+    const groupProfileId = requestUrl.searchParams.get('groupProfileId') || ''
     const themesParam = requestUrl.searchParams.get('themes') || ''
     const themes = themesParam
       .split(',')
@@ -921,6 +922,7 @@ function detectHwEncoder(ffmpegAvailable) {
       const items = await fetchSurpriseRecommendations(database, {
         localItems: payload.items || [],
         profileId,
+        groupProfileId,
         isKids: Boolean(profileRow?.isKids),
         themes,
         kind,
