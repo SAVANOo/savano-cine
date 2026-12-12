@@ -20,11 +20,18 @@ function formatRemoteTime(totalSeconds: number): string {
 
 /** Mobile-first remote control UI accessed via QR code (/remote?session=CODE) to control the PC/TV player. */
 export function RemoteControlView({ sessionCode, onExit }: RemoteControlViewProps) {
-  const [state, setState] = useState<{ title: string; paused: boolean; currentTime: number; duration: number }>({
+  const [state, setState] = useState<{
+    title: string
+    paused: boolean
+    currentTime: number
+    duration: number
+    poster: string
+  }>({
     title: 'Aguardando player...',
     paused: false,
     currentTime: 0,
     duration: 0,
+    poster: '',
   })
   const [status, setStatus] = useState('')
 
@@ -40,6 +47,7 @@ export function RemoteControlView({ sessionCode, onExit }: RemoteControlViewProp
               paused: Boolean(data.paused),
               currentTime: Number(data.currentTime || 0),
               duration: Number(data.duration || 0),
+              poster: typeof data.poster === 'string' ? data.poster : '',
             })
           }
         })
@@ -93,6 +101,17 @@ export function RemoteControlView({ sessionCode, onExit }: RemoteControlViewProp
             <Smartphone className="h-3.5 w-3.5" />
             Reproduzindo agora
           </span>
+          {state.poster && (
+            <img
+              src={state.poster}
+              alt=""
+              aria-hidden="true"
+              className="mx-auto mt-2 h-40 w-28 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] object-cover shadow-[var(--sc-shadow-card)]"
+              onError={(event) => {
+                event.currentTarget.style.display = 'none'
+              }}
+            />
+          )}
           <h1 className="m-0 truncate pt-2 text-lg font-bold text-[var(--sc-text-primary)]">{state.title}</h1>
         </div>
 

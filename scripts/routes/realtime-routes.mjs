@@ -203,6 +203,7 @@ export async function handleRealtimeRoutes({ request, response, requestUrl, read
         paused: false,
         currentTime: 0,
         duration: 0,
+        poster: '',
         clients: new Set(),
       })
     }
@@ -248,6 +249,7 @@ export async function handleRealtimeRoutes({ request, response, requestUrl, read
       if (typeof body?.paused === 'boolean') session.paused = body.paused
       if (typeof body?.currentTime === 'number') session.currentTime = body.currentTime
       if (typeof body?.duration === 'number') session.duration = body.duration
+      if (typeof body?.poster === 'string') session.poster = body.poster.slice(0, 500)
       send(response, 200, { ok: true })
       return true
     }
@@ -258,6 +260,7 @@ export async function handleRealtimeRoutes({ request, response, requestUrl, read
         paused: session.paused,
         currentTime: session.currentTime,
         duration: session.duration,
+        poster: session.poster || '',
       })
       return true
     }

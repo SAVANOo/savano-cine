@@ -1342,11 +1342,12 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
           paused: isPaused,
           currentTime,
           duration: effectiveDuration,
+          poster: media.poster || '',
         }),
       }).catch(() => undefined)
     }, 3000)
     return () => window.clearInterval(timer)
-  }, [currentTime, effectiveDuration, isPaused, media.title, remoteActive, remoteOpen, remoteSession])
+  }, [currentTime, effectiveDuration, isPaused, media.poster, media.title, remoteActive, remoteOpen, remoteSession])
 
   // Watch Party SSE listener
   useEffect(() => {
