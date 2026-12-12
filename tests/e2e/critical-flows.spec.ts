@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 
 const DEFAULT_PIN_TOKEN = createHash('sha256').update('savano-cine:4321').digest('hex')
+const BASE_ORIGIN = new URL(process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:4173').origin
 
 test.describe('Savano Cine - Fluxos Críticos E2E', () => {
   let adminProfileId = 'profile-admin'
@@ -14,12 +15,12 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
       {
         name: 'sc_pin_ok',
         value: DEFAULT_PIN_TOKEN,
-        url: 'http://127.0.0.1:4173',
+        url: BASE_ORIGIN,
       },
       {
         name: 'sc_profile_session',
         value: adminProfileId,
-        url: 'http://127.0.0.1:4173',
+        url: BASE_ORIGIN,
       },
     ])
   })
@@ -132,7 +133,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
       {
         name: 'sc_pin_ok',
         value: DEFAULT_PIN_TOKEN,
-        url: 'http://127.0.0.1:4173',
+        url: BASE_ORIGIN,
       },
     ])
     await page.goto('/')
@@ -175,7 +176,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
       {
         name: 'sc_profile_session',
         value: 'profile-family',
-        url: 'http://127.0.0.1:4173',
+        url: BASE_ORIGIN,
       },
     ])
     await page.goto('/')
@@ -212,12 +213,12 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
         {
           name: 'sc_pin_ok',
           value: DEFAULT_PIN_TOKEN,
-          url: 'http://127.0.0.1:4173',
+          url: BASE_ORIGIN,
         },
         {
           name: 'sc_profile_session',
           value: nonAdmin.id,
-          url: 'http://127.0.0.1:4173',
+          url: BASE_ORIGIN,
         },
       ])
       await page.goto('/?tab=server')
@@ -305,6 +306,59 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
         await page.request.delete(`/api/social/reviews/${encodeURIComponent(created.id)}`).catch(() => undefined)
       }
     }
+  })
+
+  test('Watch Party sincroniza presença, reações e chat via SSE', async ({ page, request }) => {
+    await page.goto('/')
+    await expect(page.getByText('Recomendados para você')).toBeVisible({ timeout: 15000 })
+
+    const cookie = `sc_pin_ok=${DEFAULT_PIN_TOKEN}; sc_profile_session=${adminProfileId}`
+    const headers = { Cookie: cookie }
+
+    const created = await request.post('/api/party/create', {
+      headers,
+      data: { title: 'Sessão de Teste', mediaUrl: '/api/media/x/stream', positionSec: 0, paused: true },
+    })
+    expect(created.ok()).toBeTruthy()
+    const { code } = (await created.json()) as { code: string }
+    expect(code).toMatch(/^[A-Z0-9]{6}$/)
+
+    const presence = await page.evaluate(async (roomCode) => {
+      return new Promise<string[]>((resolve) => {
+        const es = new EventSource(`/api/party/${roomCode}/events?name=Testador`)
+        const finish = (names: string[]) => {
+          es.close()
+          resolve(names)
+        }
+        es.addEventListener('presence', (event) => {
+          try {
+            finish(JSON.parse((event as MessageEvent).data || '{}').participants ?? [])
+          } catch {
+            finish([])
+          }
+        })
+        window.setTimeout(() => finish([]), 5000)
+      })
+    }, code)
+    expect(presence).toContain('Testador')
+
+    const reaction = await request.post(`/api/party/${code}/reaction`, {
+      headers,
+      data: { kind: 'heart', sender: 'Testador' },
+    })
+    expect(reaction.ok()).toBeTruthy()
+    expect(((await reaction.json()) as { kind: string }).kind).toBe('heart')
+
+    const invalid = await request.post(`/api/party/${code}/reaction`, {
+      headers,
+      data: { kind: 'nao-existe', sender: 'Testador' },
+    })
+    expect(invalid.status()).toBe(400)
+
+    const state = await request.get(`/api/party/${code}`, { headers })
+    const payload = (await state.json()) as { participants: string[]; reactions: Array<{ kind: string }> }
+    expect(payload.participants).toContain('Testador')
+    expect(payload.reactions.some((r) => r.kind === 'heart')).toBe(true)
   })
 
   test('Tutorial interativo abre pelo Menu de Cabine e avança passos', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { ArrowLeft, Copy, Download, FastForward, Maximize2, Minimize2, Moon, PictureInPicture2, Play, Send, Settings, Smartphone, Users, X } from 'lucide-react'
+import { ArrowLeft, Copy, Download, FastForward, Flame, Heart, Laugh, Maximize2, Minimize2, Moon, PictureInPicture2, Play, Send, Settings, Smartphone, Sparkles, ThumbsUp, Users, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import QRCode from 'qrcode'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -284,6 +284,8 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
   const [partyCode, setPartyCode] = useState('')
   const [partyJoinInput, setPartyJoinInput] = useState('')
   const [partyMessages, setPartyMessages] = useState<Array<{ id: string; sender: string; text: string }>>([])
+  const [partyParticipants, setPartyParticipants] = useState<string[]>([])
+  const [partyReactions, setPartyReactions] = useState<Array<{ id: string; kind: string; sender: string; at: number }>>([])
   const [partyChatInput, setPartyChatInput] = useState('')
   const [remoteOpen, setRemoteOpen] = useState(false)
   const [remoteActive, setRemoteActive] = useState(false)
@@ -1335,7 +1337,31 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
   // Watch Party SSE listener
   useEffect(() => {
     if (!partyCode) return
-    const es = new EventSource(`/api/party/${encodeURIComponent(partyCode)}/events`)
+    const viewerName = profileId.replace(/^profile-/, '')
+    const es = new EventSource(
+      `/api/party/${encodeURIComponent(partyCode)}/events?name=${encodeURIComponent(viewerName)}`,
+    )
+    es.addEventListener('presence', (ev) => {
+      try {
+        const data = JSON.parse((ev as MessageEvent).data || '{}')
+        if (Array.isArray(data.participants)) setPartyParticipants(data.participants)
+      } catch {
+        // ignore
+      }
+    })
+    es.addEventListener('reaction', (ev) => {
+      try {
+        const data = JSON.parse((ev as MessageEvent).data || '{}')
+        if (data?.id) {
+          setPartyReactions((prev) => [...prev, data].slice(-12))
+          window.setTimeout(() => {
+            setPartyReactions((prev) => prev.filter((r) => r.id !== data.id))
+          }, 4000)
+        }
+      } catch {
+        // ignore
+      }
+    })
     es.addEventListener('sync', (ev) => {
       try {
         const data = JSON.parse((ev as MessageEvent).data || '{}')
@@ -1358,8 +1384,12 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
         // ignore
       }
     })
-    return () => es.close()
-  }, [partyCode])
+    return () => {
+      es.close()
+      setPartyParticipants([])
+      setPartyReactions([])
+    }
+  }, [partyCode, profileId])
 
   const miniPositionClass =
     miniCorner === 'tl'
@@ -2454,6 +2484,47 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                     <Copy className="h-3 w-3" /> Copiar
                   </button>
                 </div>
+                {partyParticipants.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5" aria-label="Participantes na sala">
+                    <Users className="h-3 w-3 shrink-0 text-white/50" aria-hidden="true" />
+                    {partyParticipants.map((name) => (
+                      <span
+                        key={name}
+                        className="rounded-[var(--sc-radius-sm)] border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-white/85"
+                      >
+                        {name}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="grid grid-cols-5 gap-1" role="group" aria-label="Reações rápidas">
+                  {(
+                    [
+                      { kind: 'heart', label: 'Amei', Icon: Heart },
+                      { kind: 'clap', label: 'Aplausos', Icon: ThumbsUp },
+                      { kind: 'laugh', label: 'Rir', Icon: Laugh },
+                      { kind: 'fire', label: 'Demais', Icon: Flame },
+                      { kind: 'wow', label: 'Uau', Icon: Sparkles },
+                    ] as const
+                  ).map(({ kind, label, Icon }) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      aria-label={label}
+                      title={label}
+                      onClick={() => {
+                        void fetch(`/api/party/${encodeURIComponent(partyCode)}/reaction`, {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ kind, sender: profileId.replace(/^profile-/, '') }),
+                        })
+                      }}
+                      className="flex h-9 items-center justify-center rounded-[var(--sc-radius-sm)] border border-white/15 bg-white/5 text-[var(--sc-accent-text)] transition hover:bg-white/15 cursor-pointer"
+                    >
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
                 <button
                   type="button"
                   onClick={() => {
@@ -2503,6 +2574,37 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
                 </form>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Floating Watch Party Reactions */}
+        {partyCode && partyReactions.length > 0 && (
+          <div className="pointer-events-none absolute right-6 bottom-28 z-30 flex flex-col items-end gap-1.5" aria-live="polite">
+            {partyReactions.map((reaction) => {
+              const Icon =
+                reaction.kind === 'heart'
+                  ? Heart
+                  : reaction.kind === 'clap'
+                    ? ThumbsUp
+                    : reaction.kind === 'laugh'
+                      ? Laugh
+                      : reaction.kind === 'fire'
+                        ? Flame
+                        : Sparkles
+              return (
+                <motion.div
+                  key={reaction.id}
+                  initial={{ opacity: 0, x: 24, scale: 0.85 }}
+                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                  exit={{ opacity: 0, x: -18 }}
+                  transition={SPRING_TACTILE}
+                  className="flex items-center gap-1.5 rounded-full border border-white/20 bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white shadow-xl backdrop-blur-md"
+                >
+                  <Icon className="h-3.5 w-3.5 text-[var(--sc-accent-text)]" aria-hidden="true" />
+                  <span className="text-white/80">{reaction.sender}</span>
+                </motion.div>
+              )
+            })}
           </div>
         )}
 
