@@ -2166,6 +2166,7 @@ export function App() {
             media={selectedMedia}
             profileId={activeProfile.id}
             isAdmin={isActiveAdmin}
+            isKids={Boolean(activeProfile.isKids)}
             capabilities={playerCapabilities}
             onPlayNext={(next) => setSelectedMedia(next)}
             onClose={() => {

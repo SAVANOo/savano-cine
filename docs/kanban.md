@@ -36,7 +36,11 @@ Estes cartões não são executáveis neste ambiente (verificado em 2026-12-12) 
 
 ## Concluído
 
-- **Ciclo 6 — Sagas Enriquecidas (2026-12-11)**:
+- **Ciclo 6 — Áudio/Legenda Inteligente por Perfil (2026-12-11)**:
+  - **Player (`VideoPlayer.tsx`, `App.tsx`):** pré-seleção automática quando não há preferência salva — perfis Kids priorizam áudio PT-BR (dublado); demais perfis mantêm a faixa original e ativam legenda PT-BR automaticamente quando o áudio não é português.
+  - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `43/43` unit e `30/30` E2E.
+
+- **Ciclo 6 — Sagas Enriquecidas (2026-12-11)**
   - **Home (`App.tsx`):** coleções automáticas agora em **ordem cronológica** (ano) com legenda `N/M assistidos · ordem cronológica`, sem sair da Home.
   - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `43/43` unit e `30/30` E2E.
 
