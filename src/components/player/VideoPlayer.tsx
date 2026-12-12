@@ -105,7 +105,22 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
     const pt = ext.find((t) => /\b(pob|por|pt|pt-br|portugu)/i.test(t.label))
     return pt?.url ?? ''
   })
-  const [subtitleOffsetSec, setSubtitleOffsetSec] = useState(0)
+  const trackPrefsKey = `savano-cine-track-prefs:${profileId}:${(media.showTitle || media.title)
+    .replace(/\s*[—-]\s*T\d+:E\d+.*$/i, '')
+    .trim()
+    .slice(0, 120)}`
+  const [savedTrackPrefs] = useState<{ audioLang?: string; subLang?: string; subOffset?: number }>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(trackPrefsKey) || '{}')
+    } catch {
+      return {}
+    }
+  })
+  const [subtitleOffsetSec, setSubtitleOffsetSec] = useState(() =>
+    typeof savedTrackPrefs.subOffset === 'number' && Number.isFinite(savedTrackPrefs.subOffset)
+      ? savedTrackPrefs.subOffset
+      : 0,
+  )
   const [subtitleSize, setSubtitleSize] = useState<'sm' | 'md' | 'lg'>('md')
   const selectedSubtitleUrlRef = useRef(selectedSubtitleUrl)
   useEffect(() => {
@@ -355,6 +370,27 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
       // ignore
     }
   }, [profileId, videoScale])
+
+  // Persist selected audio/subtitle language and subtitle offset per show so
+  // binge-watching keeps the same tracks across episodes.
+  useEffect(() => {
+    const audioLang = streamInfo?.audio.find((a) => String(a.index) === audioStream)?.language
+    const subLang = streamInfo?.subtitles.find((s) => String(s.index) === subtitleStream)?.language
+    if (!audioLang && !subLang && subtitleOffsetSec === 0) return
+    try {
+      const prev = JSON.parse(localStorage.getItem(trackPrefsKey) || '{}')
+      localStorage.setItem(
+        trackPrefsKey,
+        JSON.stringify({
+          audioLang: audioLang ?? prev.audioLang,
+          subLang: subLang ?? prev.subLang,
+          subOffset: subtitleOffsetSec,
+        }),
+      )
+    } catch {
+      // ignore storage errors
+    }
+  }, [audioStream, streamInfo, subtitleOffsetSec, subtitleStream, trackPrefsKey])
 
   useEffect(() => {
     const prevTitle = document.title
@@ -697,7 +733,14 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
             totalDurationRef.current = info.duration
             setDuration(info.duration)
           }
-          if (info && !preferExternalSubs && !selectedSubtitleUrlRef.current) {
+          if (info && savedTrackPrefs.audioLang) {
+            const match = info.audio.find((a) => a.language === savedTrackPrefs.audioLang)
+            if (match) setAudioStream(String(match.index))
+          }
+          if (info && savedTrackPrefs.subLang && !selectedSubtitleUrlRef.current) {
+            const match = info.subtitles.find((s) => s.language === savedTrackPrefs.subLang)
+            if (match) setSubtitleStream(String(match.index))
+          } else if (info && !preferExternalSubs && !selectedSubtitleUrlRef.current) {
             const pt = info.subtitles.find((s) => /\b(pt|por|pob|pt-br|portugu)/i.test(`${s.language} ${s.title}`))
             const chosen = pt ?? info.subtitles[0]
             if (chosen) setSubtitleStream(String(chosen.index))
@@ -730,7 +773,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
         }
       })
       .catch(() => undefined)
-  }, [media.mediaId, media.url, preferExternalSubs])
+  }, [media.mediaId, media.url, preferExternalSubs, savedTrackPrefs])
 
   const buildTorrentTranscodeUrl = useCallback(
     (streamIdx: string, startSec: number) => {
@@ -2221,6 +2264,24 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
         {/* Netflix-style Next Episode Countdown */}
         {nextCountdown !== null && media.nextEpisode && onPlayNext && (
           <div className="absolute right-8 bottom-20 z-30 flex max-w-sm flex-col gap-3 rounded-[var(--sc-radius-lg)] border border-white/20 bg-[#14161f]/95 p-5 shadow-2xl backdrop-blur-xl">
+            {(media.nextEpisode.thumbnailUrl || media.nextEpisode.poster) && (
+              <div className="relative h-32 w-full overflow-hidden rounded-[var(--sc-radius-sm)] bg-black/40">
+                <img
+                  src={media.nextEpisode.thumbnailUrl || media.nextEpisode.poster}
+                  alt=""
+                  aria-hidden="true"
+                  className={`h-full w-full object-cover ${(media.nextEpisode.progress ?? 0) < 90 ? 'blur-md scale-105' : ''}`}
+                  onError={(event) => {
+                    event.currentTarget.style.display = 'none'
+                  }}
+                />
+                {(media.nextEpisode.progress ?? 0) < 90 && (
+                  <span className="sc-mono absolute bottom-1.5 left-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white/80">
+                    Ainda não assistido
+                  </span>
+                )}
+              </div>
+            )}
             <p className="m-0 text-[11px] font-bold uppercase tracking-widest text-[var(--sc-accent)]">
               Próximo episódio em {nextCountdown}s
             </p>

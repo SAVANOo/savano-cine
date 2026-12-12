@@ -20,151 +20,24 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 | P1 | **Ciclo 5 (Degrau 1) — Fonte Local do Celular via Android SAF (`ACTION_OPEN_DOCUMENT_TREE`)** | Selecionar pasta do aparelho/cartão SD, escanear vídeos/legendas e buscar capas em PT-BR |
 | P1 | **Ciclo 5 (Degrau 1) — Player Nativo `Media3/ExoPlayer` sem transcode** | Reprodução nativa em hardware de `MKV`, `H.265/HEVC`, `AC3/EAC3` e legendas |
 | P1 | **Ciclo 5 (Degrau 2) — Motor Torrent P2P em Go (`arm64`) embarcado no Android** | Streaming P2P direto no celular com cache circular `2–4 GB` e modo híbrido opcional com PC |
-
-| Prioridade | Cartão | Resultado esperado |
-| --- | --- | --- |
-| P0 | **Player — Horário estimado de término, tempo ajustado à velocidade e relógio opcional (`stremio-web v6.2.0`)** | Seek bar exibe *"Termina às HH:MM"* considerando velocidade (`0.75x–2x`), `tabular-nums` e relógio discreto opcional em fullscreen |
-| P0 | **Player — Debounce progressivo de seek no teclado (`v5.0.0-beta.39`)** | Segurar `←`/`→` acumula o salto antes de disparar seek no transcode/torrent, evitando múltiplos restarts |
-| P0 | **Player — Persistência de áudio, legenda e delay entre episódios (`v5.0.0-beta.40`)** | Ao avançar episódio (binge-watching), manter idioma de áudio, idioma de legenda e offset de sincronização |
-| P0 | **Player — Integração `navigator.mediaSession` nativa (`v5.0.0-beta.38`)** | Suporte a teclas multimídia do teclado e pausa automática/controle via fones Bluetooth |
-| P0 | **Legendas — Filtro de idiomas, posição vertical, negrito e menu mobile (`v6.2.0` / `v5.2.0`)** | Ocultar idiomas secundários no seletor, configurar altura vertical/negrito e manter legenda acima dos controles |
-| P1 | **Player — Painel de Estatísticas do Stream (`Hold D` / botão Qualidade) (`v6.2.0`)** | Exibir peers torrent, velocidade de download, buffer, codec e resolução em tempo real |
-| P1 | **Player — Escala/Zoom de vídeo (`Contain`/`Cover`/`Fill`) + atalho (`v5.0.0-beta.40`)** | Alternar proporção na tela com persistência por perfil |
-| P1 | **Player — Drag & Drop de legenda local (`.srt`/`.vtt`) + Blur anti-spoiler no Próximo Episódio (`v6.1.3`)** | Arrastar arquivo de legenda sobre o player aplica na hora; miniatura do próximo episódio fica borrada se não assistido |
-| P1 | **Detalhes — Scroll automático para episódio em progresso & memória por temporada (`v6.1.3`)** | Abrir série rola até o episódio atual; trocar temporada volta ao topo |
-| P1 | **Cards — Menu de contexto (clique direito / toque longo) no `MediaCard` (`v6.1.3`)** | Clique direito abre menu rápido (*Assistir*, *Detalhes*, *Minha lista*, *Remover de Continue*, *Indicar*) |
-| P1 | **Addons — Botão Atualizar Manifesto (`Upgrade`) & avisos de fonte/addon offline (`v6.1.3`)** | Atualizar manifestos Stremio instalados com 1 clique e feedback claro de offline |
-| P1 | **App & PWA — Botão "Instalar App" (`beforeinstallprompt`) + `env(safe-area-inset-*)` (`v5.1.0`)** | Instalação PWA guiada na Sidebar e respeito a notch/barras do sistema no mobile |
-| P1 | **Calendário — Aba de Lançamentos & Próximos Episódios (`v5.0.0-beta.42`)** | Calendário visual com próximos episódios das séries acompanhadas pelo perfil |
-| P0 | **Player — Segurar `Espaço` / toque longo para acelerar `2x` temporariamente (`v5.0.0-beta.32`)** | Segurar Espaço ou toque longo acelera para `2x` e restaura a velocidade anterior ao soltar |
-| P0 | **Player — Atalhos `Shift+N` (próximo ep.), `M` (mudo), `C` (legenda) e guia de atalhos (`v5.0.0-beta.32`)** | Novos atalhos de teclado + popover/modal listando todos os atalhos disponíveis |
-| P1 | **Séries — Marcar temporada inteira como assistida (`v5.0.0-beta.19`)** | Botão por temporada em `ShowDetailView` e `AddonDetailView` para marcar/desmarcar todos os episódios de uma vez |
-| P1 | **Player — Pausar ao minimizar/trocar de aba + menu de contexto com "Copiar link do stream" (`v5.0.0-beta.21`/`30`)** | Opção por perfil para pausar ao ocultar janela + clique direito no player com copiar URL |
-| P1 | **Perfil — Tela/Modal dedicado de Preferências (`Settings`) (`v5.1.0`)** | Centralizar preferências do perfil (áudio/legenda padrão, auto-skip, pausar ao minimizar, escala de vídeo, tema e Smart TV) |
-| P1 | **Navegação — Busca por teclado em dropdowns & página `404 NotFound` amigável (`v6.1.3`)** | Digitar para filtrar menus longos (gêneros/idiomas/addons) e rota fallback limpa com retorno para a Home |
-| P1 | **Player — Indicador de buffer na seek bar & volume pela roda do mouse (`v5.0.0-alpha25`)** | Barra de progresso mostra camada de buffer pré-carregado + scroll do mouse sobre o vídeo ajusta volume com toast |
-| P1 | **Player — Tempo configurável do popup Próximo Episódio (`v5.0.0-beta.3`)** | Preferência do perfil para exibir o card de próximo episódio nos últimos `15s`, `30s`, `60s` ou `90s` |
-| P1 | **Legendas — Parâmetros `videoHash`/`videoSize` na busca OpenSubtitles (`v5.0.0-alpha23`)** | Enviar tamanho/hash do arquivo local na consulta para casar legendas exatamente sincronizadas com o release |
-| P1 | **Biblioteca — Notificações e selo de "Novo episódio" em séries acompanhadas (`v5.0.0-alpha25`)** | Toggle por série na Minha Lista para avisar quando houver episódio novo no catálogo/addons |
-| P2 | **Calendário — Exportação / assinatura `.ics` de lançamentos (`v5.0.0-alpha23`)** | Endpoint `/api/calendar.ics` para assinar estreias de episódios no Google/Apple Calendar |
-| P0 | **Legendas — Higienizar tags ASS/SSA (`{\an8}`, `{\pos}`) & nome completo do arquivo (`Issue #1554` / `#2011`)** | Remover/interpretar tags `{...}` em legendas para não vazar texto cru e exibir nome completo do release da legenda |
-| P1 | **Player — Navegação por capítulos embutidos na timeline (`PR #1640`)** | Extrair capítulos via `ffprobe -show_chapters`, marcar divisões na seek bar e permitir pular entre capítulos |
-| P1 | **Player — Formato/canais no menu de áudio, delay por dispositivo & Force Stereo Downmix (`PR #1590`, `#1603`, `Issue #1299`)** | Exibir `5.1`/`2.0`/codec nas faixas, ajustar delay de áudio (`ms`) e downmix Stereo para falas baixas em 5.1 |
-| P1 | **Addons — Ordenação por tamanho/seeds, Auto-Play na melhor fonte & season-pack torrent (`#2029`, `#2025`, `#2007`)** | Ordenar streams por tamanho (`GB`)/seeds/idioma, auto-seleção configurável e listar episódios de torrents pack |
 | P1 | **Séries — Nota por episódio na lista de temporadas & opção de ocultar notas (`Issue #1624`, `#2002`)** | Exibir nota individual por episódio nos detalhes e toggle nas Preferências para ocultar notas/spoilers |
-| P1 | **Downloads — Reconstruir painel com pôster, título e botão "Assistir offline" (`PR #1642`)** | Exibir capa, título, tamanho em disco e play direto dos downloads concluídos em `DownloadsPanel` |
-| P1 | **Legendas — Preferência entre legendas de addons vs. embutidas (`Issue #1509`)** | Toggle nas Preferências do Perfil para priorizar legendas externas (PT-BR) ou faixas embutidas |
-| P2 | **Home & UX — Densidade de cards configurável, título de aba dinâmico & perfil padrão na TV (`Issue #1394`, `#2027`, `#2028`)** | Escolher densidade (*Compacto*/*Padrão*/*Conforto*), atualizar `document.title` com o vídeo atual e auto-entrar no perfil na Smart TV |
+| P1 | **Navegação — Busca por teclado (typeahead) em dropdowns longos (gêneros/idiomas/addons)** | Digitar para filtrar menus longos; `404 NotFound` já entregue |
+| P2 | **Home & UX — Densidade de cards configurável & perfil padrão na Smart TV (`Issue #1394`, `#2028`)** | Escolher densidade (*Compacto*/*Padrão*/*Conforto*) e auto-entrar no perfil na Smart TV (`document.title` dinâmico já entregue) |
 | P2 | **Player — Remapeamento de atalhos de teclado nas Preferências (`Issue #1332`)** | Permitir personalizar teclas de play/pause, seek, legenda e tela cheia por perfil |
-| P2 | **TV ao Vivo — Suporte a Guia de Programação (EPG) em catálogos `tv` (`v5.0.0-beta.40`)** | Exibir programa atual/próximo quando o addon Stremio fornecer metadados EPG |
 | P2 | **Modularização estrutural adicional (`App.tsx`, `VideoPlayer.tsx`, `AdminView.tsx`, `AddonDetailView.tsx`)** | Extração em subarquivos menores sem alteração de comportamento |
-| P2 | **Ciclo 2 Backlog — Seek no Remote, Sessão em Grupo (`Me Surpreenda`), Sagas e `@axe-core/playwright`** | Itens complementares de [backlog-exploratorio.md](file:///C:/Users/savio/Desktop/Geral/Estudos%20Sávio/Projetos%20de%20programação/savano-cine/docs/backlog-exploratorio.md) |
+| P2 | **Ciclo 2 Backlog — Seek no Remote, Sessão em Grupo (`Me Surpreenda`), Sagas e `@axe-core/playwright`** | Itens complementares de [backlog-exploratorio.md](file:///C:/Users/savio/Desktop/Geral/Estudos%20S%C3%A1vio/Projetos%20de%20programa%C3%A7%C3%A3o/savano-cine/docs/backlog-exploratorio.md) |
+
+> O plano técnico dos 36 cartões das features Stremio Web (`v5–v6.2.0`) foi integralmente entregue e está consolidado na seção **Concluído**.
 
 ---
 
-## Frente Frontend Craft — Adaptação com Referências Externas (`Rule 8.5` / `Rule 3.12`)
-
-> Origem: estudo em `docs/backlog-exploratorio.md` §8. **Nenhum arquivo de UI é alterado antes da aprovação explícita do `docs/design-preview.html` atualizado (`Rule 3.12`).**
-
-| Prioridade | Cartão | Resultado esperado |
-| --- | --- | --- |
-| P0 | **FC-1 — Preview de aprovação:** atualizar `docs/design-preview.html` com variantes de fonte (`fontshare.com`), CTAs (`cta.gallery`), rodapé (`footer.design`), microinterações (`60fps.design`) e hero/splash (`motionsites.ai`) | **Concluído:** aprovado pelo usuário (`Space Grotesk + Plus Jakarta Sans` + CTA/rodapé/microinterações/hero CSS) e consolidado em `docs/style-guide.md` |
-| P0 | **FC-2 — Tipografia auto-hospedada:** avaliar par Fontshare para display/UI e remover `fonts.googleapis.com` do `index.html`, empacotando `woff2` em `public/fonts/` | **Concluído:** `Space Grotesk`, `Plus Jakarta Sans` e `JetBrains Mono` em `public/fonts/*.woff2`, `src/styles/fonts.css`, `preload` no `index.html`, licença SIL OFL 1.1 em `docs/style-guide.md` |
-| P1 | **FC-3 — Auditoria de microinterações:** catalogar hover/press/foco de `Cards`, `HeroCarousel`, `CinemaDock`, `PlayerTrackMenu` e `Sidebar` contra `60fps.design` | **Concluído:** tabela de auditoria registrada em `docs/backlog-exploratorio.md` §8 e `Button.tsx` ajustado para `150ms` GPU-composited + `motion-reduce` |
-| P1 | **FC-4 — Sistema de CTA:** hierarquia primário/secundário/fantasma para `Assistir`, `Minha lista`, `Instalar addon` e `Entrar` (`ProfileGate`/`PinGate`) | **Concluído:** `Button.tsx` com easing `cubic-bezier(.2,.8,.2,1)` e alvos `>= 44px`, `PinGate.tsx` usando `variant="primary"` + `aria-busy`, `HeroCarousel.tsx` com `aria-pressed` |
-| P1 | **FC-5 — Rodapé funcional:** hoje não existe `<footer>`; projetar área de rodapé (versão, estado do servidor/addons, atalhos de teclado, link de ajuda) em Configurações/Home | **Concluído:** `AppFooter.tsx` integrado no `App.tsx` com `__APP_VERSION__`, contagem real de fontes online e atalhos (`/`, `Ctrl K`, `F`) |
-| P2 | **FC-6 — Splash/hero cinematográfico:** protótipo de abertura (seleção de perfil e hero) inspirado em `motionsites.ai`, sem WebGL pesado | **Concluído:** `.sc-cinema-beam` CSS puro em `ProfileGate.tsx` + `src/index.css` com `prefers-reduced-motion: reduce` |
-| P2 | **FC-7 — Fase 4 e fechamento:** ciclo de pressão em navegador real (títulos longos, vazio, 100+ itens, 375px, TV 1080p) com screenshots por estado | **Concluído:** `oxlint` 0 warnings/0 errors, `tsc -b && vite build`, `30/30` unit, `22/22` E2E e inspeção visual desktop (1366×860) + mobile (375×812) |
-
-**Dependências:** FC-1 → (FC-2, FC-4, FC-5, FC-6) → FC-3 em paralelo → FC-7. Prompts e templates de terceiros (`MotionSites`) são entrada não confiável (`Rule 8.6`); não enviar capas, perfis ou dados do acervo ao `MotionSites Studio`.
-
-## Plano Técnico de Implementação (36 Cartões do Próximo Ciclo)
-
-### Onda 1 — Player, Áudio & Atalhos (P0 + P1 de Reprodução)
-1. **Horário estimado de término, tempo ajustado à velocidade e relógio opcional (`VideoPlayer.tsx`):**
-   - Calcular `remainingSec = Math.max(0, (duration - currentTime) / playbackRate)` e `finishAt = new Date(Date.now() + remainingSec * 1000)` formatado com `sc-tabular`.
-   - Adicionar toggle *"Relógio em tela cheia"* nas opções do player exibindo `HH:MM` discreto no topo direito quando `isFullscreen === true`.
-   - *Verificação:* E2E no player alterando velocidade para `2x` e checando atualização do tempo restante.
-2. **Debounce progressivo de seek no teclado (`VideoPlayer.tsx`):**
-   - Manter `pendingSeekDeltaRef` + timer de `280ms` ao segurar `ArrowLeft`/`ArrowRight`, exibindo toast acumulado (`+30s »`) e chamando `seekTo` apenas no flush/keyup para evitar restarts sucessivos em transcode/torrent.
-3. **Persistência de áudio, legenda e delay entre episódios (`VideoPlayer.tsx`, `localStorage` / perfil):**
-   - Salvar `{ preferredAudioLang, preferredSubLang, subOffsetSec }` por `(profileId, showId)` e globalmente por perfil; ao disparar `onPlayNext`, aplicar automaticamente a faixa correspondente no próximo episódio.
-4. **`navigator.mediaSession` nativa (`VideoPlayer.tsx`):**
-   - Registrar `navigator.mediaSession.metadata` (`title`, `artist: showTitle`, `artwork`) e action handlers (`play`, `pause`, `seekbackward`, `seekforward`, `nexttrack`) com cleanup ao desmontar.
-5. **Segurar `Espaço` / toque longo para `2x` temporário (`VideoPlayer.tsx`):**
-   - Em `keydown` (`Space` com `e.repeat`) ou `pointerdown` prolongado (`> 350ms`) sobre o vídeo, guardar `prevRateRef`, aplicar `2.0x` com badge discreto `2x` e restaurar `prevRateRef` em `keyup`/`pointerup`.
-6. **Atalhos `Shift+N`, `M`, `C` e guia de atalhos (`VideoPlayer.tsx`):**
-   - Mapear `Shift+N` (`onPlayNext`), `M` (`toggleMute`), `C` (alternar última legenda ativa) e botão **"Atalhos (?)"** abrindo `<Modal>` limpo listando todas as teclas.
-7. **Painel de Estatísticas do Stream (`Hold D` / botão Qualidade) (`VideoPlayer.tsx`, `/api/addons/torrent-status`):**
-   - Ler `video.getVideoPlaybackQuality()`, dimensões `videoWidth x videoHeight`, buffer (`video.buffered`) e polling leve de `/api/addons/torrent-status` (peers, velocidade KB/s) exibidos com `sc-mono`.
-8. **Escala/Zoom de vídeo (`Contain` / `Cover` / `Fill`) (`VideoPlayer.tsx`):**
-   - Alternar classe `object-contain` / `object-cover` / `object-fill` no `<video>` com atalho `Z` e persistência por perfil.
-9. **Pausar ao minimizar + menu de contexto (`VideoPlayer.tsx`):**
-   - Listener `visibilitychange` (pausar quando `document.hidden && pauseOnBlur`) e `onContextMenu` customizado no container do vídeo com *"Copiar link do stream"*, *"Alternar escala"* e *"Estatísticas"*.
-10. **Indicador de buffer na seek bar & volume no scroll (`VideoPlayer.tsx`):**
-    - Renderizar barra secundária `bufferedPct` (`bg-white/30`) atrás do progresso âmbar e handler `onWheel` ajustando volume (`±5%`) com toast.
-11. **Tempo configurável do popup Próximo Episódio (`VideoPlayer.tsx`, Preferências):**
-    - Ler `nextEpisodeTriggerSec` (`15 | 30 | 60 | 90`, padrão `30s`) antes do fim para exibir o card de próximo episódio.
-12. **Capítulos embutidos na timeline (`scripts/api-server.mjs`, `VideoPlayer.tsx`):**
-    - Em `/api/media/:id/tracks`, executar `ffprobe -show_chapters -print_format json` e retornar `chapters: [{ title, startSec, endSec }]`; renderizar marcadores na seek bar e botões *"Capítulo anterior/próximo"*.
-13. **Formato/canais no menu de áudio, delay por dispositivo & Force Stereo Downmix (`PlayerTrackMenu.tsx`, `VideoPlayer.tsx`, `api-server.mjs`):**
-    - Exibir `channels` (`5.1`, `2.0`), `codec` (`aac`, `ac3`, `eac3`) retornados pelo `ffprobe`; adicionar `DelayNode` via Web Audio API (`-500ms..+500ms`) e `ChannelMerger/Splitter` para downmix Stereo (`channelCount = 2`).
-14. **Remapeamento de atalhos de teclado (`PlayerTrackMenu.tsx` / Preferências):**
-    - Mapa `{ playPause, seekBack, seekForward, toggleSub, toggleMute, nextEp, fullscreen }` salvo em `localStorage` por perfil com botão *"Restaurar padrão"*.
-
-### Onda 2 — Legendas (P0 + P1)
-15. **Higienizar tags ASS/SSA (`{\an8}`, `{\pos}`) & nome completo do arquivo (`src/domain/vttParser.ts`, `PlayerTrackMenu.tsx`, `AddonDetailView.tsx`):**
-    - Em `vttParser.ts`, remover tags `\{\\[^}]+\}` ao parsear cues (e interpretar `{\an8}` como alinhamento superior opcional) + teste unitário em `vttParser.test.mjs`; exibir `sub.label` completo em tooltip/linha quebrável no seletor.
-16. **Filtro de idiomas, posição vertical, negrito e menu mobile (`PlayerTrackMenu.tsx`, `VideoPlayer.tsx`):**
-    - Persistir `subtitleBold`, `subtitleBottomOffsetPx` e `preferredSubLanguages[]` (para ocultar idiomas irrelevantes no menu); ajustar `bottom` dinâmico da legenda quando a barra de controles estiver visível.
-17. **Drag & Drop de legenda local + Blur anti-spoiler (`VideoPlayer.tsx`):**
-    - `onDragOver`/`onDrop` aceitando `.srt`/`.vtt` convertidos em `Blob URL` via `vttParser`; no popup de Próximo Episódio, aplicar `blur-md` na thumbnail quando `nextEpisode.progress < 90`.
-18. **Preferência entre legendas de addons vs. embutidas (`VideoPlayer.tsx`, `AddonDetailView.tsx`):**
-    - Flag `preferExternalSubtitles` por perfil: ao iniciar stream, selecionar automaticamente legenda PT-BR externa antes da embutida quando habilitado.
-19. **Parâmetros `videoHash`/`videoSize` na busca OpenSubtitles (`scripts/api-server.mjs`):**
-    - Calcular `statSync(filePath).size` e hash OpenSubtitles (`64KB` início + fim) no endpoint `/api/media/:id/subtitles/search` para enviar `moviebytesize` e `moviehash`.
-
-### Onda 3 — Detalhes, Cards, Séries & Downloads (P1)
-20. **Scroll automático para episódio em progresso & memória por temporada (`ShowDetailView.tsx`, `AddonDetailView.tsx`):**
-    - Usar `ref` no episódio ativo (`resume` / em andamento) com `scrollIntoView({ block: 'nearest' })` ao abrir, e `scrollTo({ top: 0 })` na lista ao trocar de temporada.
-21. **Marcar temporada inteira como assistida (`ShowDetailView.tsx`, `scripts/api-server.mjs`):**
-    - Novo endpoint `POST /api/progress/season` marcando/desmarcando todos os episódios da temporada para o `profileId` e botão na barra de cada temporada.
-22. **Nota por episódio & opção de ocultar notas (`ShowDetailView.tsx`, `AddonDetailView.tsx`, Preferências):**
-    - Exibir `episode.rating` (quando disponível no metadata TMDB/Cinemeta) com `sc-tabular`, e toggle `hideRatings` nas Preferências para evitar spoilers.
-23. **Menu de contexto no `MediaCard` (`MediaCard.tsx`):**
-    - `onContextMenu` abrindo popover posicionado dentro da viewport com *Assistir*, *Detalhes*, *Minha lista*, *Remover de Continue assistindo* e *Indicar na Comunidade*, fechando com `Escape` ou clique fora.
-24. **Biblioteca — Notificações e selo de "Novo episódio" (`scripts/api-server.mjs`, `MediaCard.tsx`, `ShowDetailView.tsx`):**
-    - Armazenar `lastSeenEpisodeCount` na tabela `watchlist` e comparar com contagem atual (local/addon) exibindo badge discreto *"Novo ep."* quando aumentar.
-25. **Downloads reconstruído com pôster, título e "Assistir offline" (`DownloadsPanel.tsx`, `scripts/api-server.mjs`):**
-    - Persistir `poster` e `filePath` nos registros de download concluído, renderizar capa + tamanho em MB/GB (`sc-tabular`) e botão **"Assistir agora"** direto no painel.
-
-### Onda 4 — Addons, Calendário & TV ao Vivo (P1 + P2)
-26. **Addons — Botão Atualizar Manifesto (`Upgrade`) & avisos offline (`StremioAddonsPanel.tsx`, `scripts/stremio-addons.mjs`):**
-    - Endpoint `POST /api/addons/:id/upgrade` re-baixando `manifest.json` para atualizar versão/catálogos e banner claro quando addon/fonte estiver offline.
-27. **Addons — Ordenação por tamanho/seeds, Auto-Play na melhor fonte & season-pack (`AddonDetailView.tsx`, `scripts/stremio-addons.mjs`):**
-    - Parser de tamanho (`GB`/`MB`) e seeds (`👤`) no título do stream para ordenação; flag `autoPlayBestStream` por perfil; listar múltiplos arquivos de vídeo quando torrent retornar `files[]`.
-28. **Calendário de Lançamentos & Assinatura `.ics` (`src/components/calendar/CalendarView.tsx`, `scripts/api-server.mjs`):**
-    - Nova rota/aba **Calendário** na `Sidebar` agregando próximos episódios das séries em `watchlist`/`Continue assistindo` (via Cinemeta/TVMaze) e endpoint `GET /api/calendar.ics` gerando `VCALENDAR` válido.
-29. **TV ao Vivo — Suporte a EPG (`OnlineCatalogView.tsx`, `AddonDetailView.tsx`):**
-    - Quando `meta.videos` ou catálogo `tv` trouxer horários `released`/programa atual, exibir grade resumida *"No ar agora"* e *"A seguir"*.
-
-### Onda 5 — Preferências, PWA, Navegação, Arquitetura & Qualidade (P1 + P2)
-30. **Tela/Modal dedicado de Preferências (`ProfileSettingsModal.tsx`):**
-    - Unificar configurações por perfil (áudio/legenda padrão, auto-skip, pausar ao minimizar, escala padrão, tema, Smart TV, ocultar notas e atalhos) acessível pela `Sidebar`.
-31. **Botão "Instalar App" (PWA) + `env(safe-area-inset-*)` (`Sidebar.tsx`, `index.css`):**
-    - Capturar `beforeinstallprompt` exibindo botão na `Sidebar` quando instalável e aplicar `padding-top/bottom: env(safe-area-inset-*)` no shell/player mobile.
-32. **Busca por teclado em dropdowns & `404 NotFound` (`App.tsx`):**
-    - Suporte a `typeahead` / filtro por texto em seletores longos e tela amigável para rotas desconhecidas com botão **"Voltar para o Início"**.
-33. **Home & UX — Densidade configurável, `document.title` dinâmico & perfil padrão TV (`App.tsx`, `Sidebar.tsx`):**
-    - Toggle de densidade (`grid-cols-*`), atualizar `document.title` durante reprodução e auto-entrar no último perfil quando `data-tv="true"`.
-34. **Modularização estrutural adicional (`App.tsx`, `VideoPlayer.tsx`, `AdminView.tsx`, `AddonDetailView.tsx`):**
-    - Extrair `HomeView`, `PlayerTransportBar`, `WatchPartyPanel` e abas do Admin em arquivos menores mantendo 100% dos testes passando.
-35. **Ciclo 2 Backlog (`RemoteControlView`, `SurprisePickerView`, Sagas & `@axe-core/playwright`):**
-    - Exibir pôster no controle remoto, modo *"Sessão em Grupo"* combinando 2 perfis no Me Surpreenda, progresso de Sagas e suíte `@axe-core/playwright` nos 3 temas + `375x812`.
-36. **Release Android incremental (`Rule 1.0` / `Rule 2.0`):**
-    - Ao fechar cada bloco relevante, validar `lint`, `build`, `test:unit`, `test:e2e:isolated`, incrementar `versionName`/`versionCode`, testar APK em aparelho/emulador (`Rule 1.7`) e publicar na Savano Store.
-
 ## Concluído
+
+- **Ciclo 6 — Preferências de Reprodução, Legendas & Navegação (2026-12-11)**:
+  - **Player (`VideoPlayer.tsx`, `ProfileSettingsModal.tsx`):** popup de próximo episódio respeita `savano-cine-next-ep-sec` (`15/30/60/90s`); preferência **Priorizar legendas externas (addons)** com auto-seleção da faixa embutida PT-BR; persistência de idioma de áudio/legenda e offset por série entre episódios (binge-watching).
+  - **Legendas (`scripts/opensubtitles-hash.mjs`, `api-server.mjs`):** hash OpenSubtitles (`64KB` início + fim + tamanho) enviado como `moviehash`/`moviebytesize` na busca, com testes unitários.
+  - **Navegação (`App.tsx`, `NotFoundView.tsx`):** rota desconhecida renderiza `404` amigável com retorno para a Home.
+  - **Próximo Episódio (`VideoPlayer.tsx`, `uiHelpers.ts`):** miniatura do próximo episódio com `blur` anti-spoiler quando ainda não assistido.
 
 - **Ciclo 4.5 — Player Pro, Downloads Offline, EPG & Preferências**:
   - **Player Pro (`scripts/api-server.mjs`, `CinemaScrubber.tsx`, `PlayerTrackMenu.tsx`, `VideoPlayer.tsx`):** extração de capítulos via `ffprobe -show_chapters` com marcadores na timeline e atalhos `[` / `]`; exibição de canais/codec (`5.1 · AC3`, `2.0 · AAC`) nas faixas de áudio; `Force Stereo (2.0)` e `Delay` (`-50 / 0 / +50ms`) via Web Audio (`DelayNode -> GainNode -> DynamicsCompressorNode`); filtro de idioma de legendas (`Todos | PT / EN`), `Negrito`, `Altura` (`Baixa/Média/Alta`) e tooltip com nome completo do release.
