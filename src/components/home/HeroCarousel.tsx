@@ -136,7 +136,12 @@ export function HeroCarousel({ items, onPlay, onOpenDetails, onToggleWatchlist }
                     Mais informações
                   </Button>
                   {onToggleWatchlist && (
-                    <Button variant="secondary" size="lg" onClick={() => onToggleWatchlist(active)}>
+                    <Button
+                      variant="secondary"
+                      size="lg"
+                      aria-pressed={Boolean(active.inWatchlist)}
+                      onClick={() => onToggleWatchlist(active)}
+                    >
                       {active.inWatchlist ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
                       {active.inWatchlist ? 'Na minha lista' : 'Minha lista'}
                     </Button>

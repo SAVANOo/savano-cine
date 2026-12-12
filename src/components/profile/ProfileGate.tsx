@@ -45,7 +45,11 @@ export function ProfileGate({
       )}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[var(--sc-bg-canvas)]/75 via-[var(--sc-bg-canvas)]/60 to-[var(--sc-bg-canvas)]" />
 
-      {/* Reactive Ambient Halo */}
+      {/* Reactive Ambient Halo & Lightweight CSS Cinema Beam (FC-6) */}
+      <div
+        aria-hidden="true"
+        className="sc-cinema-beam pointer-events-none absolute -top-[40%] left-[12%] h-[180%] w-[36%] blur-3xl"
+      />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute top-1/2 left-1/2 h-[420px] w-[560px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-55 blur-3xl transition-colors duration-700"

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./styles/fonts.css";
 @import "./styles/tokens.css";
 
 @theme {
@@ -225,8 +226,29 @@ select,
   animation: scKenBurns 14s ease-out forwards;
 }
 
+@keyframes scCinemaSweep {
+  0% {
+    transform: rotate(18deg) translate3d(-10%, 0, 0);
+    opacity: 0.65;
+  }
+  100% {
+    transform: rotate(18deg) translate3d(38%, 0, 0);
+    opacity: 1;
+  }
+}
+
+.sc-cinema-beam {
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.22), transparent 70%);
+  transform: rotate(18deg) translate3d(0, 0, 0);
+  animation: scCinemaSweep 9s ease-in-out infinite alternate;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sc-film-grain {
     display: none;
+  }
+  .sc-ken-burns,
+  .sc-cinema-beam {
+    animation: none;
   }
 }

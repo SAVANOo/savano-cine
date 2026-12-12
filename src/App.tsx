@@ -6,6 +6,7 @@ import { HeroCarousel } from './components/home/HeroCarousel'
 import { MediaCarousel } from './components/home/MediaCarousel'
 import { UnifiedCarouselRow, type UnifiedCarouselItem } from './components/home/UnifiedCarouselRow'
 import { CommandPalette } from './components/layout/CommandPalette'
+import { AppFooter } from './components/layout/AppFooter'
 import { Sidebar } from './components/layout/Sidebar'
 import { MediaCard } from './components/media/MediaCard'
 import type {
@@ -2055,6 +2056,8 @@ export function App() {
             ))}
           </div>
         )}
+
+        <AppFooter sources={sources} version={__APP_VERSION__} />
       </main>
         </>
       )}
