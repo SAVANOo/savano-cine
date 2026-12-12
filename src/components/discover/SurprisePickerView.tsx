@@ -67,6 +67,8 @@ export function SurprisePickerView({
   const [arenaOverridePool, setArenaOverridePool] = useState<SurpriseCandidate[] | null>(null)
   const [arenaKey, setArenaKey] = useState(0)
   const [groupProfileId, setGroupProfileId] = useState('')
+  const [minRating, setMinRating] = useState<0 | 6 | 7 | 8>(0)
+  const [maxDurationMin, setMaxDurationMin] = useState<0 | 100 | 120 | 150>(0)
 
   const [apiItems, setApiItems] = useState<SurpriseCandidate[] | null>(null)
   const [loadingPool, setLoadingPool] = useState(false)
@@ -97,7 +99,9 @@ export function SurprisePickerView({
     (eraFilter !== 'all' ? 1 : 0) +
     (sourceScope !== 'both' ? 1 : 0) +
     (!unwatchedOnly ? 1 : 0) +
-    (groupProfileId ? 1 : 0)
+    (groupProfileId ? 1 : 0) +
+    (minRating > 0 ? 1 : 0) +
+    (maxDurationMin > 0 ? 1 : 0)
 
   const localMap = useMemo(() => {
     const map = new Map<string, LibraryItem>()
@@ -117,6 +121,8 @@ export function SurprisePickerView({
       params.set('era', eraFilter)
       params.set('excludeWatched', unwatchedOnly ? '1' : '0')
       if (promptText.trim().length >= 2) params.set('q', promptText.trim())
+      if (minRating > 0) params.set('minRating', String(minRating))
+      if (maxDurationMin > 0) params.set('maxDuration', String(maxDurationMin))
       params.set('seed', String(nextSeed))
 
       try {
@@ -159,7 +165,7 @@ export function SurprisePickerView({
         setLoadingPool(false)
       }
     },
-    [eraFilter, groupProfileId, kindFilter, localMap, profileId, promptText, selectedThemes, sourceScope, unwatchedOnly],
+    [eraFilter, groupProfileId, kindFilter, localMap, maxDurationMin, minRating, profileId, promptText, selectedThemes, sourceScope, unwatchedOnly],
   )
 
   useEffect(() => {
@@ -482,6 +488,62 @@ export function SurprisePickerView({
                           onClick={() => setSourceScope(opt.id)}
                           className={`rounded-[var(--sc-radius-sm)] py-1.5 text-xs font-semibold transition cursor-pointer ${
                             sourceScope === opt.id
+                              ? 'bg-[var(--sc-accent)] text-[var(--sc-accent-ink)]'
+                              : 'text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="mt-0 mb-1.5 text-[11px] font-semibold text-[var(--sc-text-muted)]">Nota mínima</p>
+                    <div className="grid grid-cols-4 gap-1 rounded-[var(--sc-radius-md)] bg-[var(--sc-bg-surface)] p-1">
+                      {(
+                        [
+                          { id: 0, label: 'Qualquer' },
+                          { id: 6, label: '6+' },
+                          { id: 7, label: '7+' },
+                          { id: 8, label: '8+' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={minRating === opt.id}
+                          onClick={() => setMinRating(opt.id)}
+                          className={`rounded-[var(--sc-radius-sm)] py-1.5 text-xs font-semibold transition cursor-pointer ${
+                            minRating === opt.id
+                              ? 'bg-[var(--sc-accent)] text-[var(--sc-accent-ink)]'
+                              : 'text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="mt-0 mb-1.5 text-[11px] font-semibold text-[var(--sc-text-muted)]">Duração máxima</p>
+                    <div className="grid grid-cols-4 gap-1 rounded-[var(--sc-radius-md)] bg-[var(--sc-bg-surface)] p-1">
+                      {(
+                        [
+                          { id: 0, label: 'Qualquer' },
+                          { id: 100, label: '≤100m' },
+                          { id: 120, label: '≤120m' },
+                          { id: 150, label: '≤150m' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={maxDurationMin === opt.id}
+                          onClick={() => setMaxDurationMin(opt.id)}
+                          className={`rounded-[var(--sc-radius-sm)] py-1.5 text-xs font-semibold transition cursor-pointer ${
+                            maxDurationMin === opt.id
                               ? 'bg-[var(--sc-accent)] text-[var(--sc-accent-ink)]'
                               : 'text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
                           }`}

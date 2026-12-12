@@ -151,7 +151,7 @@ export function MediaCard({
                     onRemoveFromContinue(item)
                   }
                 }}
-                className="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full bg-black/80 text-white/90 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-red-600 hover:text-white cursor-pointer"
+                className="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full bg-black/80 text-white/90 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100 hover:bg-red-600 hover:text-white cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </span>
