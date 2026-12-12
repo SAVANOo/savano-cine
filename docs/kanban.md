@@ -10,17 +10,25 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 
 | Prioridade | Cartão | Próxima verificação |
 | --- | --- | --- |
-| — | Nenhum cartão em andamento | Ciclo 4.5 concluído e validado (`oxlint` 0 warnings/errors, `vite build`, `30/30` unit, `22/22` E2E, inspeção visual desktop + mobile 375px) |
+| — | Nenhum cartão em andamento | Backlog acionável esgotado: `oxlint` 0 warnings/errors, `vite build`, `41/41` unit e `29/29` E2E; restam apenas cartões Android em **Bloqueado** |
 
 ## Próximo ciclo
 
 | Prioridade | Cartão | Resultado esperado |
 | --- | --- | --- |
-| P1 | **Ciclo 5 (Degrau 1) — App Android Autônomo: Frontend embutido + `SavanoCoreService` + SQLite on-device** | APK abre sem PC ligado e persiste perfis, addons e progresso localmente |
-| P1 | **Ciclo 5 (Degrau 1) — Fonte Local do Celular via Android SAF (`ACTION_OPEN_DOCUMENT_TREE`)** | Selecionar pasta do aparelho/cartão SD, escanear vídeos/legendas e buscar capas em PT-BR |
-| P1 | **Ciclo 5 (Degrau 1) — Player Nativo `Media3/ExoPlayer` sem transcode** | Reprodução nativa em hardware de `MKV`, `H.265/HEVC`, `AC3/EAC3` e legendas |
-| P1 | **Ciclo 5 (Degrau 2) — Motor Torrent P2P em Go (`arm64`) embarcado no Android** | Streaming P2P direto no celular com cache circular `2–4 GB` e modo híbrido opcional com PC |
-| P2 | **Modularização estrutural adicional (`App.tsx`, `VideoPlayer.tsx`, `AdminView.tsx`, `AddonDetailView.tsx`)** | Extração em subarquivos menores sem alteração de comportamento |
+| — | Nenhum cartão acionável restante | Todo o backlog web/backend está entregue; os cartões Android estão em **Bloqueado** abaixo |
+
+## Bloqueado — requer decisão/ambiente (`Rule 1.7`)
+
+Estes cartões não são executáveis neste ambiente (verificado em 2026-12-12) e ficam registrados com o bloqueio explícito:
+
+| Prioridade | Cartão | Bloqueio verificado |
+| --- | --- | --- |
+| P1 | **Ciclo 5 (Degrau 1) — App Android Autônomo: Frontend embutido + `SavanoCoreService` + SQLite on-device** | Exige reimplementar todo o contrato da API (`/api/library`, progresso, addons, catálogo) em Kotlin com SQLite on-device dentro do APK — o backlog estima 1,5–2 semanas e é uma decisão de arquitetura, não um cartão incremental. |
+| P1 | **Ciclo 5 (Degrau 1) — Fonte Local do Celular via Android SAF (`ACTION_OPEN_DOCUMENT_TREE`)** | Depende do `SavanoCoreService` acima (scanner, legendas e capas on-device). |
+| P1 | **Ciclo 5 (Degrau 1) — Player Nativo `Media3/ExoPlayer` sem transcode** | Depende de superfície nativa paralela ao WebView atual (hoje `MainActivity` só hospeda a WebView) + validação em aparelho. |
+| P1 | **Ciclo 5 (Degrau 2) — Motor Torrent P2P em Go (`arm64`) embarcado no Android** | Toolchain ausente: `go` não está instalado no ambiente; requer cross-compile `arm64` + integração JNI + cache circular. |
+| P1 | **Release Android incremental (`Rule 1.0` / `Rule 2.0`)** | `adb devices` retorna lista vazia (sem aparelho/emulador), portanto `Rule 1.7` (testar o APK em aparelho/emulador) não pode ser cumprida. SDK (`android-37`, build-tools `36/37`), JDK 17 e `keystore.properties` local estão presentes. |
 
 > O plano técnico dos 36 cartões das features Stremio Web (`v5–v6.2.0`) foi integralmente entregue e está consolidado na seção **Concluído**.
 
@@ -28,7 +36,12 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 
 ## Concluído
 
-- **Ciclo 6 — Trickplay Online na Timeline (2026-12-11)**:
+- **Ciclo 6 — Modularização do Player & Registro de Bloqueios (2026-12-11)**:
+  - **Modularização (`PlayerShortcutsModal.tsx`, `PlayerRemotePopover.tsx`):** guia de atalhos e popover de controle remoto extraídos do `VideoPlayer.tsx` sem alteração de comportamento.
+  - **Kanban:** cartões Android do Ciclo 5 movidos para **Bloqueado** com o bloqueio verificado (toolchain `go` ausente, sem aparelho/emulador via `adb`, escopo nativo de 1,5–2 semanas).
+  - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `41/41` unit e `29/29` E2E.
+
+- **Ciclo 6 — Trickplay Online na Timeline (2026-12-11)**
   - **Backend (`scripts/api-server.mjs`):** `GET /api/addons/stream-thumbnail?url=&t=` gera miniatura sob demanda via FFmpeg (`-ss` antes de `-i`, 8s de timeout, concorrência máx. 2, `429` quando saturado), cache memória + disco em `data/thumbnails/` e `Cache-Control: public, max-age=86400`. Aceita apenas `/api/addons/*` internos ou URLs externas validadas por `fetchSafeWithRedirects` + `assertSafeExternalUrl`.
   - **Player (`CinemaScrubber.tsx`, `VideoPlayer.tsx`):** preview da timeline agora funciona em streams HTTP/Torrent (antes só mídia local).
   - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `41/41` unit e `29/29` E2E (novo teste de bloqueio de destino interno/host privado/tempo inválido) + teste manual com vídeo externo (200 `image/jpeg`).
