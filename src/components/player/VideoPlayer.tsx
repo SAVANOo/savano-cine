@@ -4,6 +4,7 @@ import QRCode from 'qrcode'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SPRING_HEAVY, SPRING_TACTILE } from '../../domain/motionPresets'
 import type { PlayableMedia } from '../../domain/uiHelpers'
+import { loadPlayerShortcuts, type PlayerShortcuts } from '../../domain/playerShortcuts'
 import { findActiveCueText, parseWebVtt, type VttCue } from '../../domain/vttParser'
 import { endFlow, startFlow, trackPlayerEvent } from '../../domain/telemetry'
 import { LanguageFlagBadge } from '../ui/LanguageFlagBadge'
@@ -126,6 +127,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
   useEffect(() => {
     selectedSubtitleUrlRef.current = selectedSubtitleUrl
   }, [selectedSubtitleUrl])
+  const [shortcuts] = useState<PlayerShortcuts>(() => loadPlayerShortcuts(profileId))
   const [nextEpTriggerSec] = useState<number>(() => {
     try {
       const val = Number(localStorage.getItem(`savano-cine-next-ep-sec:${profileId}`) || 30)
@@ -1104,6 +1106,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
       if (event.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)) {
         return
       }
+      const key = event.key.toLowerCase()
       if (event.key === ' ') {
         event.preventDefault()
         if (event.repeat) {
@@ -1119,15 +1122,15 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
         if (!video) return
         if (video.paused) void video.play()
         else video.pause()
-      } else if (event.key.toLowerCase() === 'k') {
+      } else if (key === shortcuts.playPause) {
         event.preventDefault()
         const video = videoRef.current
         if (!video) return
         if (video.paused) void video.play()
         else video.pause()
-      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || key === shortcuts.seekBack || key === shortcuts.seekForward) {
         event.preventDefault()
-        const step = event.key === 'ArrowRight' ? 10 : -10
+        const step = event.key === 'ArrowRight' || key === shortcuts.seekForward ? 10 : -10
         pendingSeekDeltaRef.current += step
         const total = pendingSeekDeltaRef.current
         setSeekToast(total > 0 ? `+${total}s »` : `« ${Math.abs(total)}s`)
@@ -1141,13 +1144,13 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
           window.setTimeout(() => setSeekToast(''), 500)
         }, 220)
         scheduleHideControls()
-      } else if (event.key.toLowerCase() === 'f') {
+      } else if (key === shortcuts.fullscreen) {
         event.preventDefault()
         const stage = videoRef.current?.parentElement
         if (!stage) return
         if (document.fullscreenElement) void document.exitFullscreen()
         else void stage.requestFullscreen?.()
-      } else if (event.key.toLowerCase() === 'm') {
+      } else if (key === shortcuts.toggleMute) {
         event.preventDefault()
         setMuted((prev) => {
           const nextMuted = !prev
@@ -1155,7 +1158,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
           return nextMuted
         })
         scheduleHideControls()
-      } else if (event.key.toLowerCase() === 'c') {
+      } else if (key === shortcuts.toggleSub) {
         event.preventDefault()
         setTrackMenuOpen((prev) => !prev)
         scheduleHideControls()
@@ -1190,7 +1193,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
             window.setTimeout(() => setSeekToast(''), 2000)
           }
         }
-      } else if ((event.shiftKey && event.key.toLowerCase() === 'n' || event.key.toLowerCase() === 'n') && media.nextEpisode && onPlayNext) {
+      } else if ((event.shiftKey && key === shortcuts.nextEp || key === shortcuts.nextEp) && media.nextEpisode && onPlayNext) {
         event.preventDefault()
         onPlayNext(media.nextEpisode)
       } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
@@ -1219,7 +1222,7 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
     }
-  }, [applyVolume, contextMenu, media.nextEpisode, onClose, onPlayNext, playbackRate, scheduleHideControls, showShortcutsModal, streamInfo?.chapters, volume])
+  }, [applyVolume, contextMenu, media.nextEpisode, onClose, onPlayNext, playbackRate, scheduleHideControls, shortcuts, showShortcutsModal, streamInfo?.chapters, volume])
 
   const syncMeasuredDuration = (video: HTMLVideoElement) => {
     if (playbackUrl.includes('/transcode')) return
@@ -2794,14 +2797,17 @@ export function VideoPlayer({ media, profileId, isAdmin = false, capabilities, o
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  ['Espaço / K', 'Play / Pausar'],
+                  [`Espaço / ${shortcuts.playPause.toUpperCase()}`, 'Play / Pausar'],
                   ['Segurar Espaço', 'Acelerar 2x'],
-                  ['← / →', 'Voltar / Avançar 10s'],
+                  [
+                    `${shortcuts.seekBack === 'arrowleft' ? '←' : shortcuts.seekBack.toUpperCase()} / ${shortcuts.seekForward === 'arrowright' ? '→' : shortcuts.seekForward.toUpperCase()}`,
+                    'Voltar / Avançar 10s',
+                  ],
                   ['↑ / ↓ ou Scroll', 'Volume'],
-                  ['M', 'Silenciar'],
-                  ['C', 'Idioma e legendas'],
-                  ['Shift + N', 'Próximo episódio'],
-                  ['F', 'Tela cheia'],
+                  [shortcuts.toggleMute.toUpperCase(), 'Silenciar'],
+                  [shortcuts.toggleSub.toUpperCase(), 'Idioma e legendas'],
+                  [`Shift + ${shortcuts.nextEp.toUpperCase()}`, 'Próximo episódio'],
+                  [shortcuts.fullscreen.toUpperCase(), 'Tela cheia'],
                   ['Z', 'Escala (Contain/Cover/Fill)'],
                   ['D', 'Estatísticas do stream'],
                 ].map(([key, desc]) => (
