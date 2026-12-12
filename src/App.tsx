@@ -79,6 +79,7 @@ function readCachedCatalog(profileId: string): LibraryItem[] | null {
 }
 
 const TODAY_KEY = new Date().toISOString().slice(0, 10)
+const CURRENT_YEAR = new Date().getFullYear()
 
 function getInitialDeepLinkId(): string | null {
   const match = window.location.pathname.match(/^\/(?:series|movies)\/([^/]+)/)
@@ -184,6 +185,7 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
   const [activeGenre, setActiveGenre] = useState('Todos')
+  const [quickContext, setQuickContext] = useState<'none' | 'today' | 'short' | 'recent' | 'classic'>('none')
   const [localSubTab, setLocalSubTab] = useState<'all' | 'Filme' | 'Série'>('all')
   const [sortOrder, setSortOrder] = useState<'default' | 'az' | 'year-desc'>('default')
   const [unwatchedOnly, setUnwatchedOnly] = useState(false)
@@ -898,6 +900,10 @@ export function App() {
       }
       if (activeGenre !== 'Todos' && !(item.genres ?? []).includes(activeGenre)) return false
       if (unwatchedOnly && (item.progress ?? 0) >= 90) return false
+      if (quickContext === 'today' && ((item.progress ?? 0) > 0 || Boolean(item.resume))) return false
+      if (quickContext === 'short' && (!item.durationSeconds || item.durationSeconds > 100 * 60)) return false
+      if (quickContext === 'recent' && (item.year ?? 0) < CURRENT_YEAR - 2) return false
+      if (quickContext === 'classic' && (item.year ?? 0) >= 1990) return false
       if (!normalized) return true
       return (
         item.title.toLowerCase().includes(normalized) ||
@@ -920,10 +926,10 @@ export function App() {
       })
     }
     return list
-  }, [activeGenre, activeKind, localSubTab, query, sortOrder, unwatchedOnly, visibleCatalog])
+  }, [activeGenre, activeKind, localSubTab, query, quickContext, sortOrder, unwatchedOnly, visibleCatalog])
 
   const isFilteredView =
-    activeKind !== 'Todos' || activeGenre !== 'Todos' || sortOrder !== 'default' || unwatchedOnly || query.trim().length > 0
+    activeKind !== 'Todos' || activeGenre !== 'Todos' || quickContext !== 'none' || sortOrder !== 'default' || unwatchedOnly || query.trim().length > 0
 
   const dailySeed = useMemo(() => {
     const raw = `${activeProfileId}:${TODAY_KEY}`
@@ -1290,6 +1296,7 @@ export function App() {
     setSelectedShow(null)
     setAdminOpen(false)
     setActiveGenre('Todos')
+    setQuickContext('none')
     setUnwatchedOnly(false)
     setQuery('')
     setCatalogNotice('')
@@ -1753,6 +1760,36 @@ export function App() {
                 >
                   Calendário de Séries
                 </button>
+              </div>
+            )}
+
+            {activeKind === 'Local' && (
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Atalhos de contexto">
+                <span className="text-[11px] font-semibold tracking-wide text-[var(--sc-text-muted)] uppercase">
+                  Atalhos
+                </span>
+                {(
+                  [
+                    { id: 'today', label: 'Para ver hoje' },
+                    { id: 'short', label: 'Curtos' },
+                    { id: 'recent', label: 'Recém-adicionados' },
+                    { id: 'classic', label: 'Clássicos' },
+                  ] as const
+                ).map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    aria-pressed={quickContext === chip.id}
+                    onClick={() => setQuickContext((prev) => (prev === chip.id ? 'none' : chip.id))}
+                    className={`rounded-[var(--sc-radius-sm)] border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                      quickContext === chip.id
+                        ? 'border-[var(--sc-accent)] bg-[var(--sc-accent-soft)] text-[var(--sc-accent-text)]'
+                        : 'border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] text-[var(--sc-text-secondary)] hover:border-[var(--sc-border-strong)] hover:text-[var(--sc-text-primary)]'
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
               </div>
             )}
 

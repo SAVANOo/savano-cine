@@ -90,6 +90,7 @@ export type LibraryItem = {
   meta: string
   detail: string
   year?: number
+  durationSeconds?: number
   overview?: string
   genres?: string[]
   posterClass: string

@@ -2846,6 +2846,7 @@ async function buildLibrary(profileId) {
   const watchlistSeenMap = new Map(watchlistRows.map((r) => [`${r.target_type}:${r.target_id}`, Number(r.lastSeenEpisodeCount || 0)]))
   const rawMovies = database.prepare(`
     SELECT m.id, m.title, m.year, m.overview, m.genres_json, m.extension, m.tags_json, m.relative_path AS relativePath,
+      m.duration_seconds AS durationSeconds,
       s.name AS sourceName, s.status AS sourceStatus,
       p.position_seconds AS progressPosition, p.duration_seconds AS progressDuration,
       p.watched AS progressWatched, p.updated_at AS progressUpdatedAt,
@@ -2871,6 +2872,7 @@ async function buildLibrary(profileId) {
     meta: item.extension.toUpperCase(),
     detail: item.relativePath,
     year: item.year,
+    durationSeconds: item.durationSeconds ? Number(item.durationSeconds) : undefined,
     overview: item.overview,
     genres: JSON.parse(item.genres_json || item.tags_json || '[]'),
     posterClass: 'poster-default',

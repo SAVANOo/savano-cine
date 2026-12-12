@@ -36,7 +36,12 @@ Estes cartões não são executáveis neste ambiente (verificado em 2026-12-12) 
 
 ## Concluído
 
-- **Ciclo 6 — Filtros de Descoberta, Foco e Toque (2026-12-11)**:
+- **Ciclo 6 — Atalhos de Contexto na Home & Pôster no Controle Remoto (2026-12-11)**:
+  - **Home (`App.tsx`, `api-server.mjs`, `catalog.ts`):** chips **Para ver hoje**, **Curtos** (`<= 100 min`), **Recém-adicionados** e **Clássicos** no Acervo Local, filtrados sem sair da Home; `durationSeconds` passa a vir no payload da biblioteca.
+  - **Controle Remoto (`RemoteControlView.tsx`, `realtime-routes.mjs`):** pôster do título em reprodução enviado pelo player e exibido no celular.
+  - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `43/43` unit e `30/30` E2E (novo teste dos atalhos de contexto).
+
+- **Ciclo 6 — Filtros de Descoberta, Foco e Toque (2026-12-11)**
   - **Me Surpreenda (`discover-surprise.mjs`, `api-server.mjs`, `SurprisePickerView.tsx`):** filtros **Nota mínima** (`6+/7+/8+`) e **Duração máxima** (`≤100/120/150 min`) com `parseRuntimeMinutes` (aceita `98 min`, `1h 38min`, `2h`) e `runtime` do Cinemeta.
   - **Player (`VideoPlayer.tsx`):** auto-hide dos controles é suspenso enquanto o foco de teclado/D-pad está dentro do chrome do player (`Rule 5.4`).
   - **Toque (`MediaCard.tsx`, `AddonCarouselRow.tsx`):** ações reveladas no hover/foco agora aparecem em `pointer: coarse` (alvos `>= 24px`).

@@ -115,6 +115,21 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
     await expect(genreTrigger).toContainText(optionText)
   })
 
+  test('Atalhos de contexto do Acervo Local filtram sem sair da Home', async ({ page }) => {
+    await page.goto('/local')
+    await expect(page.getByRole('heading', { name: 'Acervo Local' })).toBeVisible({ timeout: 15000 })
+    const chips = page.getByRole('group', { name: 'Atalhos de contexto' })
+    await expect(chips).toBeVisible()
+
+    const classic = chips.getByRole('button', { name: 'Clássicos' })
+    await classic.click()
+    await expect(classic).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText(/título\(s\)/i)).toBeVisible()
+
+    await classic.click()
+    await expect(classic).toHaveAttribute('aria-pressed', 'false')
+  })
+
   test('Player exibe controle de velocidade e slider de volume até 300%', async ({ page }) => {
     await page.goto('/series/show-south-park')
     await expect(page.getByRole('button', { name: /Assistir|Retomar/i }).first()).toBeVisible({ timeout: 15000 })
