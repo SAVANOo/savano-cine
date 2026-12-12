@@ -4,6 +4,7 @@ import type { LibraryItem } from '../../domain/catalog'
 import { extractEpgNowNext } from '../../domain/epgHelper'
 import type { PlayableMedia } from '../../domain/uiHelpers'
 import { Button } from '../ui/Button'
+import { SearchableSelect } from '../ui/SearchableSelect'
 import { SavanoLoader } from '../ui/SavanoLoader'
 import type { AddonMetaSummary } from '../../domain/addonTypes'
 import { AddonDetailView } from './AddonDetailView'
@@ -279,21 +280,20 @@ export function OnlineCatalogView({
               : []
             if (visibleCatalogs.length <= 1) return null
             return (
-              <select
+              <SearchableSelect
+                label="Selecionar catálogo online"
                 value={selectedCatalogKey}
-                onChange={(e) => {
-                  setSelectedCatalogKey(e.target.value)
+                onChange={(next) => {
+                  setSelectedCatalogKey(next)
                   setPageSkip(0)
                 }}
-                aria-label="Selecionar catálogo online"
-                className="h-8 rounded-[var(--sc-radius-sm)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-2.5 text-xs text-[var(--sc-text-primary)]"
-              >
-                {visibleCatalogs.map((cat) => (
-                  <option key={`${cat.type}::${cat.id}`} value={`${cat.type}::${cat.id}`}>
-                    {cat.name || cat.id} ({cat.type === 'tv' ? 'TV / Ao Vivo' : cat.type === 'series' ? 'Séries' : 'Filmes'})
-                  </option>
-                ))}
-              </select>
+                className="w-56"
+                searchPlaceholder="Buscar catálogo..."
+                options={visibleCatalogs.map((cat) => ({
+                  value: `${cat.type}::${cat.id}`,
+                  label: `${cat.name || cat.id} (${cat.type === 'tv' ? 'TV / Ao Vivo' : cat.type === 'series' ? 'Séries' : 'Filmes'})`,
+                }))}
+              />
             )
           })()}
         </div>

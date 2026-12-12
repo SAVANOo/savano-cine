@@ -20,7 +20,6 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 | P1 | **Ciclo 5 (Degrau 1) — Fonte Local do Celular via Android SAF (`ACTION_OPEN_DOCUMENT_TREE`)** | Selecionar pasta do aparelho/cartão SD, escanear vídeos/legendas e buscar capas em PT-BR |
 | P1 | **Ciclo 5 (Degrau 1) — Player Nativo `Media3/ExoPlayer` sem transcode** | Reprodução nativa em hardware de `MKV`, `H.265/HEVC`, `AC3/EAC3` e legendas |
 | P1 | **Ciclo 5 (Degrau 2) — Motor Torrent P2P em Go (`arm64`) embarcado no Android** | Streaming P2P direto no celular com cache circular `2–4 GB` e modo híbrido opcional com PC |
-| P1 | **Navegação — Busca por teclado (typeahead) em dropdowns longos (gêneros/idiomas/addons)** | Digitar para filtrar menus longos; `404 NotFound` já entregue |
 | P2 | **Modularização estrutural adicional (`App.tsx`, `VideoPlayer.tsx`, `AdminView.tsx`, `AddonDetailView.tsx`)** | Extração em subarquivos menores sem alteração de comportamento |
 
 > O plano técnico dos 36 cartões das features Stremio Web (`v5–v6.2.0`) foi integralmente entregue e está consolidado na seção **Concluído**.
@@ -29,7 +28,12 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 
 ## Concluído
 
-- **Ciclo 6 — Nota por Episódio & Modularização do Player (2026-12-11)**:
+- **Ciclo 6 — Typeahead em Dropdowns Longos (2026-12-11)**:
+  - **Novo primitivo (`ui/SearchableSelect.tsx`):** dropdown acessível (`aria-haspopup`/`role="listbox"`) com filtro por texto, navegação `↑`/`↓`/`Enter` e `Escape`.
+  - **Aplicação (`App.tsx`, `OnlineCatalogView.tsx`):** filtro de gênero do Acervo Local e seletor de catálogo online passam a aceitar digitação.
+  - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `37/37` unit e `27/27` E2E (novo teste de typeahead).
+
+- **Ciclo 6 — Nota por Episódio & Modularização do Player (2026-12-11)**
   - **Notas (`scripts/episode-ratings.mjs`, `api-server.mjs`, `ShowDetailView.tsx`):** novo `GET /api/episode-ratings?q=&season=` com cache SQLite (`episode_ratings_cache`, TTL 7 dias) e TMDB opcional (`TMDB_API_KEY`); badge de nota por episódio com `sc-tabular`, oculto quando a preferência **Ocultar notas (anti-spoiler)** está ativa.
   - **Modularização (`PlayerShortcutsModal.tsx`):** guia de atalhos extraído do `VideoPlayer.tsx` para componente próprio.
   - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `37/37` unit e `26/26` E2E.

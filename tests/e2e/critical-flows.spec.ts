@@ -96,6 +96,24 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
     await expect(page.getByText(/título\(s\)/i)).toBeVisible()
   })
 
+  test('Filtro de gênero aceita busca por texto (typeahead) e aplica a seleção', async ({ page }) => {
+    await page.goto('/local')
+    await expect(page.getByRole('heading', { name: 'Acervo Local' })).toBeVisible({ timeout: 15000 })
+
+    const genreTrigger = page.locator('button[aria-haspopup="listbox"]').first()
+    await expect(genreTrigger).toBeVisible({ timeout: 10000 })
+    await genreTrigger.click()
+
+    const search = page.getByLabel(/Buscar em Filtrar por gênero/i)
+    await expect(search).toBeVisible()
+    await search.fill('com')
+    const option = page.getByRole('option').first()
+    await expect(option).toBeVisible()
+    const optionText = (await option.textContent())?.trim() ?? ''
+    await option.click()
+    await expect(genreTrigger).toContainText(optionText)
+  })
+
   test('Player exibe controle de velocidade e slider de volume até 300%', async ({ page }) => {
     await page.goto('/series/show-south-park')
     await expect(page.getByRole('button', { name: /Assistir|Retomar/i }).first()).toBeVisible({ timeout: 15000 })
