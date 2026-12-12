@@ -28,7 +28,12 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 
 ## Concluído
 
-- **Ciclo 6 — Estatísticas Visuais de Perfil (2026-12-11)**:
+- **Ciclo 6 — Trickplay Online na Timeline (2026-12-11)**:
+  - **Backend (`scripts/api-server.mjs`):** `GET /api/addons/stream-thumbnail?url=&t=` gera miniatura sob demanda via FFmpeg (`-ss` antes de `-i`, 8s de timeout, concorrência máx. 2, `429` quando saturado), cache memória + disco em `data/thumbnails/` e `Cache-Control: public, max-age=86400`. Aceita apenas `/api/addons/*` internos ou URLs externas validadas por `fetchSafeWithRedirects` + `assertSafeExternalUrl`.
+  - **Player (`CinemaScrubber.tsx`, `VideoPlayer.tsx`):** preview da timeline agora funciona em streams HTTP/Torrent (antes só mídia local).
+  - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `41/41` unit e `29/29` E2E (novo teste de bloqueio de destino interno/host privado/tempo inválido) + teste manual com vídeo externo (200 `image/jpeg`).
+
+- **Ciclo 6 — Estatísticas Visuais de Perfil (2026-12-11)**
   - **Backend (`scripts/routes/social-routes.mjs`):** `stats` do feed agora inclui `watchedHours` (soma real de `watch_progress` + `stremio_progress`), `favoriteGenre` (gênero mais bem avaliado via `json_each(genres_json)`) e `achievements` (conquistas da casa).
   - **UI (`SocialFeedView.tsx`):** barra de estatísticas com horas em `tabular-nums`, gênero favorito traduzido e chips de conquistas com ícones Lucide (sem emoji).
   - **Verificação:** `oxlint` (0), `tsc -b && vite build`, `41/41` unit e `28/28` E2E.

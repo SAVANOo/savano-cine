@@ -1783,6 +1783,14 @@ function detectHwEncoder(ffmpegAvailable) {
     }
   }
 
+  if (requestUrl.pathname === '/api/addons/stream-thumbnail' && request.method === 'GET') {
+    return serveStreamThumbnail(
+      requestUrl.searchParams.get('url') || '',
+      requestUrl.searchParams.get('t'),
+      response,
+    )
+  }
+
   if (requestUrl.pathname === '/api/library') {
     const payload = await buildLibrary(requestUrl.searchParams.get('profileId'))
     const json = JSON.stringify(payload)
@@ -2476,6 +2484,147 @@ async function serveMediaThumbnail(mediaId, rawSeconds, response) {
   })
   child.once('error', () => {
     clearTimeout(timer)
+    if (!response.writableEnded) send(response, 404, { error: 'Falha ao gerar miniatura.' })
+  })
+}
+
+const streamThumbCache = new Map()
+let streamThumbActive = 0
+const STREAM_THUMB_MAX_CONCURRENCY = 2
+
+/**
+ * Generates a timeline thumbnail for online streams (HTTP/Torrent) on demand.
+ * Only our own `/api/addons/*` endpoints or SSRF-validated external URLs are allowed.
+ */
+async function serveStreamThumbnail(rawUrl, rawSeconds, response) {
+  const target = String(rawUrl || '').trim()
+  if (!target) return send(response, 400, { error: 'Parâmetro url é obrigatório.' })
+  if (streamThumbActive >= STREAM_THUMB_MAX_CONCURRENCY) {
+    return send(response, 429, { error: 'Geração de miniaturas sobrecarregada.' })
+  }
+  const parsedSeconds = rawSeconds === null || rawSeconds === '' ? 60 : Number(rawSeconds)
+  if (!Number.isFinite(parsedSeconds) || parsedSeconds < 0) {
+    return send(response, 400, { error: 'Parâmetro t inválido.' })
+  }
+  const bucket = Math.floor(parsedSeconds / 10) * 10
+
+  let ffmpegUrl = ''
+  if (target.startsWith('/')) {
+    if (!/^\/api\/addons\//.test(target)) {
+      return send(response, 400, { error: 'Apenas streams internos de addons são permitidos.' })
+    }
+    ffmpegUrl = `http://127.0.0.1:${port}${target}`
+  } else {
+    try {
+      // Resolve and validate every redirect hop before handing the URL to ffmpeg.
+      const head = await fetchSafeWithRedirects(target, {
+        method: 'GET',
+        headers: { Range: 'bytes=0-1' },
+        signal: AbortSignal.timeout(6000),
+      })
+      head.body?.cancel?.().catch(() => undefined)
+      ffmpegUrl = head.url || target
+      await assertSafeExternalUrl(ffmpegUrl)
+    } catch {
+      return send(response, 400, { error: 'URL de stream inválida ou bloqueada.' })
+    }
+  }
+
+  const cacheKey = `${createHash('sha1').update(`${ffmpegUrl}:${bucket}`).digest('hex')}.jpg`
+  const memoryHit = streamThumbCache.get(cacheKey)
+  if (memoryHit) {
+    response.writeHead(200, {
+      'Content-Type': 'image/jpeg',
+      'Content-Length': memoryHit.length,
+      'Cache-Control': 'public, max-age=86400',
+    })
+    return response.end(memoryHit)
+  }
+  const thumbDir = path.resolve(projectRoot, 'data', 'thumbnails')
+  const thumbFile = path.join(thumbDir, cacheKey)
+  try {
+    const diskCached = await readFile(thumbFile)
+    if (diskCached.length > 0) {
+      streamThumbCache.set(cacheKey, diskCached)
+      response.writeHead(200, {
+        'Content-Type': 'image/jpeg',
+        'Content-Length': diskCached.length,
+        'Cache-Control': 'public, max-age=86400',
+      })
+      return response.end(diskCached)
+    }
+  } catch {
+    // not cached yet
+  }
+
+  const runtime = detectRuntime('CINE_FFMPEG_PATH', 'ffmpeg.exe')
+  if (!runtime.available) {
+    return send(response, 404, { available: false, reason: 'ffmpeg-not-found' })
+  }
+
+  const executable = getRuntimeExecutable('CINE_FFMPEG_PATH', 'ffmpeg.exe')
+  streamThumbActive += 1
+  const chunks = []
+  const child = spawn(
+    executable,
+    [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-ss',
+      String(bucket),
+      '-i',
+      ffmpegUrl,
+      '-frames:v',
+      '1',
+      '-vf',
+      'scale=240:-1',
+      '-q:v',
+      '6',
+      '-f',
+      'image2pipe',
+      '-vcodec',
+      'mjpeg',
+      'pipe:1',
+    ],
+    { windowsHide: true },
+  )
+  const timer = setTimeout(() => {
+    try {
+      child.kill('SIGKILL')
+    } catch {
+      // ignore
+    }
+  }, 8000)
+  child.stdout.on('data', (chunk) => chunks.push(chunk))
+  child.once('close', (code) => {
+    clearTimeout(timer)
+    streamThumbActive = Math.max(0, streamThumbActive - 1)
+    if (code !== 0 || chunks.length === 0) {
+      if (!response.writableEnded) send(response, 404, { error: 'Miniatura indisponível para este stream.' })
+      return
+    }
+    const buffer = Buffer.concat(chunks)
+    if (streamThumbCache.size >= 300) {
+      const oldestKey = streamThumbCache.keys().next().value
+      if (oldestKey) streamThumbCache.delete(oldestKey)
+    }
+    streamThumbCache.set(cacheKey, buffer)
+    mkdir(thumbDir, { recursive: true })
+      .then(() => writeFile(thumbFile, buffer))
+      .catch(() => undefined)
+    if (!response.writableEnded) {
+      response.writeHead(200, {
+        'Content-Type': 'image/jpeg',
+        'Content-Length': buffer.length,
+        'Cache-Control': 'public, max-age=86400',
+      })
+      response.end(buffer)
+    }
+  })
+  child.once('error', () => {
+    clearTimeout(timer)
+    streamThumbActive = Math.max(0, streamThumbActive - 1)
     if (!response.writableEnded) send(response, 404, { error: 'Falha ao gerar miniatura.' })
   })
 }
