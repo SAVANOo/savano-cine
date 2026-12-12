@@ -2097,13 +2097,16 @@ export function App() {
                 { key: 'guardians', title: 'Guardiões da Galáxia', match: /guardi[õo]es da gal[áa]xia/i },
               ]
               return sagas.map((saga) => {
-                const sagaItems = visibleCatalog.filter((item) => saga.match.test(item.title))
+                const sagaItems = visibleCatalog
+                  .filter((item) => saga.match.test(item.title))
+                  .sort((a, b) => (a.year ?? 0) - (b.year ?? 0) || a.title.localeCompare(b.title, 'pt-BR'))
                 if (sagaItems.length < 2) return null
+                const watchedInSaga = sagaItems.filter((item) => (item.progress ?? 0) >= 90).length
                 return (
                   <MediaCarousel
                     key={saga.key}
                     title={saga.title}
-                    subtitle="Coleção automática"
+                    subtitle={`${watchedInSaga}/${sagaItems.length} assistidos · ordem cronológica`}
                     items={sagaItems}
                     onPlay={playLibraryItem}
                     onOpenDetails={(target) => setSelectedShow(target)}
