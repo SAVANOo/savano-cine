@@ -3,6 +3,13 @@
 Data do levantamento: 2026-11-22  
 Objetivo: Consolidar achados técnicos reais da base de código e referências de mercado (OWASP, WCAG 2.2, 10-Foot TV UI, Jellyfin/Plex/Stremio) para orientar os próximos ciclos de evolução.
 
+> **Status (2026-12-13):** os itens das §1–§5 foram absorvidos pelos ciclos 2–7 e estão entregues
+> ou cobertos por cartões concluídos: `CINE_DB_PATH` existe (`api-server.mjs:129`), os proxies usam
+> `fetchSafeWithRedirects` com validação por hop (`scripts/security-url.mjs`) e o CORS reflete apenas
+> a `Origin` permitida. A §9 (Ciclo 7 — mobile sem PC) foi entregue no PR #67; o quadro
+> [`docs/kanban.md`](kanban.md) não tem cartão acionável restante — só o bloqueio de validação
+> P2P em aparelho arm64 permanece registrado.
+
 ---
 
 ## 1. Segurança (Hardening & Defesa em Profundidade)
