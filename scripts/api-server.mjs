@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { appendFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { execFile, spawn, spawnSync } from 'node:child_process'
@@ -148,6 +148,140 @@ database.exec(`
   )
 `)
 ensureColumn('stremio_progress', 'poster', 'TEXT')
+
+// --- Secrets, session signing and in-app keys -----------------------------
+
+function getSetting(key) {
+  try {
+    return database.prepare('SELECT value FROM app_settings WHERE key = ?').get(key)?.value ?? null
+  } catch {
+    return null
+  }
+}
+
+function putSetting(key, value) {
+  database.prepare(`
+    INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP
+  `).run(key, String(value))
+}
+
+const SESSION_SECRET = (() => {
+  const existing = getSetting('session_secret')
+  if (existing) return existing
+  const created = randomBytes(32).toString('hex')
+  putSetting('session_secret', created)
+  return created
+})()
+
+function sessionSignature(profileId) {
+  return createHmac('sha256', SESSION_SECRET).update(`session:${profileId}`).digest('base64url')
+}
+
+function buildSessionCookie(profileId) {
+  return `${encodeURIComponent(profileId)}.${sessionSignature(profileId)}`
+}
+
+function setProfileSessionCookie(response, profileId) {
+  response.setHeader(
+    'Set-Cookie',
+    `sc_profile_session=${buildSessionCookie(profileId)}; SameSite=Lax; Max-Age=604800; Path=/`,
+  )
+}
+
+function clearProfileSessionCookie(response) {
+  response.setHeader('Set-Cookie', 'sc_profile_session=; SameSite=Lax; Max-Age=0; Path=/')
+}
+
+function getSessionProfileId(request) {
+  const cookieHeader = String(request.headers.cookie || '')
+  const match = cookieHeader.match(/(?:^|;\s*)sc_profile_session=([^;]+)/)
+  if (!match) return ''
+  let raw = ''
+  try {
+    raw = decodeURIComponent(match[1])
+  } catch {
+    return ''
+  }
+  const cut = raw.lastIndexOf('.')
+  if (cut <= 0) return ''
+  const profileId = raw.slice(0, cut)
+  const provided = raw.slice(cut + 1)
+  const expected = sessionSignature(profileId)
+  if (provided.length !== expected.length) return ''
+  try {
+    return timingSafeEqual(Buffer.from(provided), Buffer.from(expected)) ? profileId : ''
+  } catch {
+    return ''
+  }
+}
+
+const SECRETS_KEY = (() => {
+  const fromEnv = process.env.CINE_SECRETS_KEY?.trim()
+  if (fromEnv && /^[0-9a-f]{64}$/i.test(fromEnv)) return Buffer.from(fromEnv, 'hex')
+  const existing = getSetting('secrets_key')
+  if (existing && /^[0-9a-f]{64}$/i.test(existing)) return Buffer.from(existing, 'hex')
+  const created = randomBytes(32)
+  putSetting('secrets_key', created.toString('hex'))
+  return created
+})()
+
+function encryptSecret(value) {
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', SECRETS_KEY, iv)
+  const encrypted = Buffer.concat([cipher.update(String(value), 'utf8'), cipher.final()])
+  const tag = cipher.getAuthTag()
+  return `v1:${iv.toString('base64url')}:${tag.toString('base64url')}:${encrypted.toString('base64url')}`
+}
+
+function decryptSecret(payload) {
+  try {
+    const [version, ivRaw, tagRaw, dataRaw] = String(payload).split(':')
+    if (version !== 'v1') return null
+    const decipher = createDecipheriv('aes-256-gcm', SECRETS_KEY, Buffer.from(ivRaw, 'base64url'))
+    decipher.setAuthTag(Buffer.from(tagRaw, 'base64url'))
+    return Buffer.concat([decipher.update(Buffer.from(dataRaw, 'base64url')), decipher.final()]).toString('utf8')
+  } catch {
+    return null
+  }
+}
+
+const API_KEY_ENV = {
+  tmdb_api_key: 'TMDB_API_KEY',
+  opensubtitles_api_key: 'OPENSUBTITLES_API_KEY',
+  opensubtitles_user_agent: 'OPENSUBTITLES_USER_AGENT',
+}
+
+function getApiKey(name) {
+  const stored = getSetting(`secret:${name}`)
+  if (stored) {
+    const decrypted = decryptSecret(stored)
+    if (decrypted) return decrypted
+  }
+  const envName = API_KEY_ENV[name]
+  return envName ? process.env[envName]?.trim() || '' : ''
+}
+
+function setApiKey(name, value) {
+  if (!API_KEY_ENV[name]) throw new Error('Chave desconhecida.')
+  const clean = String(value || '').trim()
+  if (!clean) {
+    database.prepare('DELETE FROM app_settings WHERE key = ?').run(`secret:${name}`)
+    return
+  }
+  putSetting(`secret:${name}`, encryptSecret(clean))
+}
+
+function keysStatus() {
+  const names = Object.keys(API_KEY_ENV)
+  const out = {}
+  for (const name of names) {
+    const stored = Boolean(getSetting(`secret:${name}`))
+    const fromEnv = Boolean(process.env[API_KEY_ENV[name]]?.trim())
+    out[name] = { configured: stored || fromEnv, source: stored ? 'app' : fromEnv ? 'env' : 'none' }
+  }
+  return out
+}
 ignorePromotionalAds()
 reconcileMisclassifiedEpisodes()
 sanitizeExistingTitles()
@@ -208,21 +342,15 @@ function clearAuthFailures(request) {
   AUTH_FAILURES.delete(getClientIp(request))
 }
 
-function getSessionProfileId(request) {
-  const cookieHeader = String(request.headers.cookie || '')
-  const match = cookieHeader.match(/(?:^|;\s*)sc_profile_session=([^;]+)/)
-  return match ? decodeURIComponent(match[1]) : ''
-}
-
-function isNonAdminSession(request) {
+function isAdminSession(request) {
   const sessionId = getSessionProfileId(request)
   if (!sessionId) return false
   const row = database.prepare('SELECT is_admin FROM profiles WHERE id = ?').get(sessionId)
-  return Boolean(row && !row.is_admin)
+  return Boolean(row?.is_admin)
 }
 
 function requireAdmin(request, response) {
-  if (isNonAdminSession(request)) {
+  if (!isAdminSession(request)) {
     send(response, 403, { error: 'Acesso restrito ao perfil administrador.' })
     return false
   }
@@ -275,8 +403,40 @@ const STATIC_MIME_TYPES = {
   '.ico': 'image/x-icon',
 }
 
-function hashProfilePasscode(profileId, passcode) {
+function legacyProfilePasscodeHash(profileId, passcode) {
   return createHash('sha256').update(`profile-lock:${profileId}:${passcode}`).digest('hex')
+}
+
+function hashProfilePasscode(_profileId, passcode) {
+  const salt = randomBytes(16)
+  const derived = scryptSync(String(passcode), salt, 32, { N: 16384, r: 8, p: 1 })
+  return `scrypt$${salt.toString('hex')}$${derived.toString('hex')}`
+}
+
+function verifyProfilePasscode(profileId, passcode, stored) {
+  const clean = String(passcode || '')
+  if (!clean || !stored) return false
+  const value = String(stored)
+  if (value.startsWith('scrypt$')) {
+    const [, saltHex, hashHex] = value.split('$')
+    if (!saltHex || !hashHex) return false
+    try {
+      const derived = scryptSync(clean, Buffer.from(saltHex, 'hex'), 32, { N: 16384, r: 8, p: 1 })
+      const expected = Buffer.from(hashHex, 'hex')
+      return derived.length === expected.length && timingSafeEqual(derived, expected)
+    } catch {
+      return false
+    }
+  }
+  // Legacy: unsalted SHA-256. Accepted once and rehashed by the caller.
+  const legacy = legacyProfilePasscodeHash(profileId, clean)
+  const storedBuf = Buffer.from(value)
+  const candidateBuf = Buffer.from(legacy)
+  return storedBuf.length === candidateBuf.length && timingSafeEqual(storedBuf, candidateBuf)
+}
+
+function isLegacyProfileHash(stored) {
+  return Boolean(stored) && !String(stored).startsWith('scrypt$')
 }
 
 function isPinAuthenticated(request) {
@@ -419,6 +579,82 @@ async function handleApiRequest(request, response) {
 
   if (accessPin && !isPinAuthenticated(request)) {
     return send(response, 401, { error: 'PIN de acesso necessário.', pinRequired: true })
+  }
+
+  if (requestUrl.pathname === '/api/session' && request.method === 'GET') {
+    const sessionId = getSessionProfileId(request)
+    const row = sessionId
+      ? database.prepare('SELECT id, name, is_admin AS isAdmin FROM profiles WHERE id = ?').get(sessionId)
+      : null
+    return send(response, 200, {
+      authenticated: Boolean(row),
+      profileId: row?.id || null,
+      name: row?.name || null,
+      isAdmin: Boolean(row?.isAdmin),
+    })
+  }
+
+  if (requestUrl.pathname === '/api/session/profile' && request.method === 'POST') {
+    let body
+    try {
+      body = await readJson(request)
+    } catch {
+      return send(response, 400, { error: 'JSON inválido.' })
+    }
+    const profileId = typeof body.profileId === 'string' ? body.profileId.trim() : ''
+    if (!profileId) return send(response, 400, { error: 'profileId é obrigatório.' })
+    const row = database.prepare('SELECT id, name, is_admin AS isAdmin, passcode_hash AS passcodeHash FROM profiles WHERE id = ?').get(profileId)
+    if (!row) return send(response, 404, { error: 'Perfil não encontrado.' })
+    if (row.passcodeHash) {
+      if (isAuthRateLimited(request)) {
+        return send(response, 429, { error: 'Muitas tentativas incorretas. Aguarde 1 minuto.' })
+      }
+      const password = typeof body.password === 'string' ? body.password.trim() : ''
+      if (!verifyProfilePasscode(profileId, password, row.passcodeHash)) {
+        recordAuthFailure(request)
+        return send(response, 401, { error: 'Senha do perfil incorreta.' })
+      }
+      if (isLegacyProfileHash(row.passcodeHash)) {
+        database.prepare('UPDATE profiles SET passcode_hash = ? WHERE id = ?').run(hashProfilePasscode(profileId, password), profileId)
+      }
+      clearAuthFailures(request)
+    }
+    setProfileSessionCookie(response, profileId)
+    return send(response, 200, { authenticated: true, profileId: row.id, name: row.name, isAdmin: Boolean(row.isAdmin) })
+  }
+
+  if (requestUrl.pathname === '/api/session/profile' && request.method === 'DELETE') {
+    clearProfileSessionCookie(response)
+    return send(response, 200, { authenticated: false })
+  }
+
+  if (requestUrl.pathname === '/api/config/keys/status' && request.method === 'GET') {
+    if (!requireAdmin(request, response)) return
+    return send(response, 200, { keys: keysStatus() })
+  }
+
+  if (requestUrl.pathname === '/api/config/keys' && request.method === 'PUT') {
+    if (!requireAdmin(request, response)) return
+    let body
+    try {
+      body = await readJson(request)
+    } catch {
+      return send(response, 400, { error: 'JSON inválido.' })
+    }
+    const allowed = ['tmdb_api_key', 'opensubtitles_api_key', 'opensubtitles_user_agent']
+    for (const name of allowed) {
+      if (typeof body[name] === 'string') setApiKey(name, body[name])
+    }
+    return send(response, 200, { ok: true, keys: keysStatus() })
+  }
+
+  const keyDeleteMatch = requestUrl.pathname.match(/^\/api\/config\/keys\/([a-z0-9_]+)$/i)
+  if (keyDeleteMatch && request.method === 'DELETE') {
+    if (!requireAdmin(request, response)) return
+    const name = keyDeleteMatch[1]
+    if (!API_KEY_ENV[name]) return send(response, 400, { error: 'Chave desconhecida.' })
+    setApiKey(name, '')
+    return send(response, 200, { ok: true, keys: keysStatus() })
   }
 
   if (requestUrl.pathname === '/api/logs/errors' && request.method === 'GET') {
@@ -727,17 +963,9 @@ function detectHwEncoder(ffmpegAvailable) {
       const clearPassword = Boolean(body.clearPassword)
       const existingProfile = database.prepare('SELECT id, passcode_hash FROM profiles WHERE id = ?').get(id)
       if (existingProfile?.passcode_hash) {
-        const cookieHeader = String(request.headers.cookie || '')
-        const sessionMatch = cookieHeader.match(/(?:^|;\s*)sc_profile_session=([^;]+)/)
-        const sessionProfileId = sessionMatch ? decodeURIComponent(sessionMatch[1]) : ''
+        const sessionProfileId = getSessionProfileId(request)
         const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword.trim() : ''
-        const currentMatches =
-          currentPassword &&
-          hashProfilePasscode(id, currentPassword).length === existingProfile.passcode_hash.length &&
-          timingSafeEqual(
-            Buffer.from(hashProfilePasscode(id, currentPassword)),
-            Buffer.from(existingProfile.passcode_hash),
-          )
+        const currentMatches = verifyProfilePasscode(id, currentPassword, existingProfile.passcode_hash)
         if (sessionProfileId !== id && !currentMatches) {
           return send(response, 403, { error: 'Apenas o dono deste perfil pode editar ou remover a senha.' })
         }
@@ -826,19 +1054,22 @@ function detectHwEncoder(ffmpegAvailable) {
     }
     const row = database.prepare('SELECT id, passcode_hash FROM profiles WHERE id = ?').get(profileId)
     if (!row) return send(response, 404, { error: 'Perfil não encontrado.' })
-    if (!row.passcode_hash) return send(response, 200, { unlocked: true })
+    if (!row.passcode_hash) {
+      setProfileSessionCookie(response, profileId)
+      return send(response, 200, { unlocked: true, profileId })
+    }
     const submitted = typeof body.password === 'string' ? body.password.trim() : ''
     if (!submitted) return send(response, 401, { error: 'Informe a senha do perfil.' })
-    const candidate = hashProfilePasscode(profileId, submitted)
-    if (
-      candidate.length !== row.passcode_hash.length ||
-      !timingSafeEqual(Buffer.from(candidate), Buffer.from(row.passcode_hash))
-    ) {
+    if (!verifyProfilePasscode(profileId, submitted, row.passcode_hash)) {
       recordAuthFailure(request)
       return send(response, 401, { error: 'Senha do perfil incorreta.' })
     }
+    if (isLegacyProfileHash(row.passcode_hash)) {
+      database.prepare('UPDATE profiles SET passcode_hash = ? WHERE id = ?').run(hashProfilePasscode(profileId, submitted), profileId)
+    }
     clearAuthFailures(request)
-    return send(response, 200, { unlocked: true })
+    setProfileSessionCookie(response, profileId)
+    return send(response, 200, { unlocked: true, profileId })
   }
 
   const deleteProfileMatch = requestUrl.pathname.match(/^\/api\/profiles\/([^/]+)$/)
@@ -1743,7 +1974,7 @@ function detectHwEncoder(ffmpegAvailable) {
       return send(response, 400, { error: 'Parâmetros q e season são obrigatórios.' })
     }
     try {
-      const payload = await fetchEpisodeRatings(database, { query, season })
+      const payload = await fetchEpisodeRatings(database, { query, season, apiKey: getApiKey('tmdb_api_key') })
       return send(response, 200, { season, ...payload })
     } catch {
       return send(response, 200, { season, ratings: {}, source: 'none' })
@@ -3386,7 +3617,7 @@ async function searchOpenSubtitles(mediaId, body, response) {
   const resolved = resolveMediaFile(mediaId)
   if (resolved.error) return send(response, resolved.status, { error: resolved.error })
 
-  const apiKey = process.env.OPENSUBTITLES_API_KEY?.trim()
+  const apiKey = getApiKey('opensubtitles_api_key')
   if (!apiKey) {
     return send(response, 200, {
       configured: false,
@@ -3398,7 +3629,7 @@ async function searchOpenSubtitles(mediaId, body, response) {
 
   const query = typeof body?.query === 'string' && body.query.trim() ? body.query.trim() : resolved.media.title
   const languages = typeof body?.language === 'string' && body.language.trim() ? body.language.trim() : 'pt-br,pt,en'
-  const userAgent = process.env.OPENSUBTITLES_USER_AGENT?.trim() || 'SavanoCine v1.0'
+  const userAgent = getApiKey('opensubtitles_user_agent') || 'SavanoCine v1.0'
 
   const fileMeta = existsSync(resolved.filePath) ? computeOpenSubtitlesHash(resolved.filePath) : null
   const hashParams = fileMeta ? `&moviehash=${fileMeta.hash}&moviebytesize=${fileMeta.size}` : ''
@@ -3448,7 +3679,7 @@ async function downloadOpenSubtitle(mediaId, body, response) {
   const resolved = resolveMediaFile(mediaId)
   if (resolved.error) return send(response, resolved.status, { error: resolved.error })
 
-  const apiKey = process.env.OPENSUBTITLES_API_KEY?.trim()
+  const apiKey = getApiKey('opensubtitles_api_key')
   if (!apiKey) {
     return send(response, 400, { error: 'OPENSUBTITLES_API_KEY não configurada.' })
   }
@@ -3462,7 +3693,7 @@ async function downloadOpenSubtitle(mediaId, body, response) {
     return send(response, 400, { error: 'Identificador de legenda inválido.' })
   }
 
-  const userAgent = process.env.OPENSUBTITLES_USER_AGENT?.trim() || 'SavanoCine v1.0'
+  const userAgent = getApiKey('opensubtitles_user_agent') || 'SavanoCine v1.0'
   try {
     const linkRes = await fetch('https://api.opensubtitles.com/api/v1/download', {
       method: 'POST',
@@ -3845,7 +4076,7 @@ async function searchArtworkCandidatesForTarget(targetType, targetId, customQuer
         added += 1
       }
     }
-    const tmdbApiKey = process.env.TMDB_API_KEY?.trim()
+    const tmdbApiKey = getApiKey('tmdb_api_key')
     if (tmdbApiKey) {
       const search = await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(tmdbApiKey)}&query=${encodeURIComponent(query)}&include_adult=false&language=pt-BR`, { signal: AbortSignal.timeout(8000) })
       if (search.ok) {

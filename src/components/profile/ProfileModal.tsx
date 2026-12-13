@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Profile } from '../../domain/catalog'
 import { getAvatarStyle, PROFILE_AVATAR_GROUPS } from '../../domain/uiHelpers'
+import { trackEvent } from '../../domain/telemetry'
 import { Button } from '../ui/Button'
 import { Modal } from '../ui/Modal'
 
@@ -50,6 +51,13 @@ export function ProfileModal({ open, profile, canDelete = false, onClose, onSave
       if (!response.ok) {
         setError(body?.error || 'Falha ao salvar perfil.')
         return
+      }
+      if (password.trim() || clearPassword) {
+        trackEvent('interaction', 'profile_password_set', {
+          status: 'ok',
+          targetId: body?.id || profile?.id || 'profile',
+          meta: { cleared: clearPassword },
+        })
       }
       onSaved(body?.id || profile?.id || 'profile-admin')
       onClose()

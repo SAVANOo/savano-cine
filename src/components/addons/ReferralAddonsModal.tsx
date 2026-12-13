@@ -1,9 +1,11 @@
 import { Check, Download, Globe, Puzzle } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { StremioAddonDescriptor } from '../../domain/sourceAdapter'
+import { trackEvent } from '../../domain/telemetry'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { Modal } from '../ui/Modal'
+import { fetchWithTimeout } from '../../domain/http'
 
 export type ReferralAddon = {
   id: string
@@ -53,7 +55,7 @@ export function ReferralAddonsModal({ open, installed, onClose, onInstalled }: R
   useEffect(() => {
     if (!open) return
     let active = true
-    fetch('/api/addons/referencia')
+    fetchWithTimeout('/api/addons/referencia')
       .then((res) => (res.ok ? res.json() : null))
       .then((data: ReferralFeed | null) => {
         if (active) setFeed(data)
@@ -96,7 +98,7 @@ export function ReferralAddonsModal({ open, installed, onClose, onInstalled }: R
     let ok = 0
     for (const item of items) {
       try {
-        const res = await fetch('/api/addons', {
+        const res = await fetchWithTimeout('/api/addons', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ manifestUrl: item.manifestUrl }),
@@ -108,6 +110,11 @@ export function ReferralAddonsModal({ open, installed, onClose, onInstalled }: R
     }
     setInstalling(false)
     setNotice(`${ok} de ${items.length} addon(s) de referência instalado(s).`)
+    trackEvent('flow', 'addon_install_result', {
+      status: ok === items.length ? 'ok' : 'error',
+      targetId: 'referral',
+      meta: { requested: items.length, installed: ok },
+    })
     await onInstalled()
   }
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
+import { DiagnosticsModal } from './DiagnosticsModal'
 import {
   DEFAULT_PLAYER_SHORTCUTS,
   PLAYER_SHORTCUT_LABELS,
@@ -68,6 +69,7 @@ export function ProfileSettingsModal({ open, profileId, profileName, onClose }: 
       return false
     }
   })
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false)
   const [nextEpTriggerSec, setNextEpTriggerSec] = useState<15 | 30 | 60 | 90>(() => {
     try {
       const val = Number(localStorage.getItem(`savano-cine-next-ep-sec:${profileId}`) || 30)
@@ -340,7 +342,7 @@ export function ProfileSettingsModal({ open, profileId, profileName, onClose }: 
           </div>
         </div>
 
-        <div className="rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] p-3.5">
+        <div className="rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] p-3.5 pointer-coarse:hidden">
           <strong className="block text-[var(--sc-text-primary)]">Atalhos do player</strong>
           <span className="text-xs text-[var(--sc-text-secondary)]">
             Clique em uma tecla e pressione a nova combinação. {capturingKey ? 'Aguardando tecla...' : ''}
@@ -372,6 +374,38 @@ export function ProfileSettingsModal({ open, profileId, profileName, onClose }: 
             </Button>
           </div>
         </div>
+
+        {typeof window !== 'undefined' && (window as unknown as { SavanoNative?: { openConnectionSettings?: () => void } }).SavanoNative?.openConnectionSettings && (
+          <div className="rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] p-3.5">
+            <strong className="block text-[var(--sc-text-primary)]">Conexão</strong>
+            <span className="text-xs text-[var(--sc-text-secondary)]">
+              Alterne entre o modo local (sem PC) e um servidor/túnel no PC.
+            </span>
+            <div className="mt-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => (window as unknown as { SavanoNative?: { openConnectionSettings?: () => void } }).SavanoNative?.openConnectionSettings?.()}
+              >
+                Trocar modo / servidor
+              </Button>
+            </div>
+          </div>
+        )}
+
+        <div className="rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] p-3.5">
+          <strong className="block text-[var(--sc-text-primary)]">Diagnóstico</strong>
+          <span className="text-xs text-[var(--sc-text-secondary)]">
+            Veja o funil do roteiro, falhas de fonte e erros registrados neste aparelho.
+          </span>
+          <div className="mt-2">
+            <Button size="sm" variant="secondary" onClick={() => setDiagnosticsOpen(true)}>
+              Abrir diagnóstico
+            </Button>
+          </div>
+        </div>
+
+        <DiagnosticsModal open={diagnosticsOpen} onClose={() => setDiagnosticsOpen(false)} />
 
         <div className="flex justify-end pt-2">
           <Button variant="primary" onClick={onClose}>

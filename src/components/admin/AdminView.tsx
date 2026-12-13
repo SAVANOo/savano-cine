@@ -39,6 +39,7 @@ type AdminViewProps = {
   onBack: () => void
   onRefreshAll: () => void
   onPlayMedia?: (media: PlayableMedia) => void
+  localMode?: boolean
 }
 
 /** Dedicated Admin Console replacing cramped modals for catalog review, artwork, history, and error logs. */
@@ -52,8 +53,19 @@ export function AdminView({
   onBack,
   onRefreshAll,
   onPlayMedia,
+  localMode = false,
 }: AdminViewProps) {
-  const [tab, setTab] = useState<AdminTab>(initialTab)
+  const [tab, setTab] = useState<AdminTab>(localMode ? 'addons' : initialTab)
+  useEffect(() => {
+    if (!localMode || tab === 'addons') return
+    let active = true
+    void Promise.resolve().then(() => {
+      if (active) setTab('addons')
+    })
+    return () => {
+      active = false
+    }
+  }, [localMode, tab])
   const [busyId, setBusyId] = useState('')
   const [feedback, setFeedback] = useState('')
   const [fetchingArtwork, setFetchingArtwork] = useState(false)
@@ -88,6 +100,7 @@ export function AdminView({
   const [cacheStats, setCacheStats] = useState<{ usedBytes: number; itemCount: number } | null>(null)
 
   useEffect(() => {
+    if (localMode) return
     fetch('/api/admin/torrent-settings')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -99,9 +112,10 @@ export function AdminView({
         if (data.cache) setCacheStats({ usedBytes: Number(data.cache.usedBytes || 0), itemCount: Number(data.cache.itemCount || 0) })
       })
       .catch(() => undefined)
-  }, [])
+  }, [localMode])
 
   useEffect(() => {
+    if (localMode) return
     fetch('/api/network-info')
       .then((res) => (res.ok ? res.json() : null))
       .then(async (data) => {
@@ -111,14 +125,15 @@ export function AdminView({
         setTunnelUrl(pub)
         const target = pub || urls[0]
         if (target) {
-          const qr = await QRCode.toDataURL(target, { width: 140, margin: 1 }).catch(() => '')
+          const qr = await QRCode.toDataURL(`savanocine://connect?server=${encodeURIComponent(target)}`, { width: 140, margin: 1 }).catch(() => '')
           setQrDataUrl(qr)
         }
       })
       .catch(() => undefined)
-  }, [])
+  }, [localMode])
 
   useEffect(() => {
+    if (localMode) return
     let active = true
     const poll = () => {
       fetch('/api/addons/downloads')
@@ -134,7 +149,7 @@ export function AdminView({
       active = false
       window.clearInterval(timer)
     }
-  }, [])
+  }, [localMode])
 
   const visibleReviewItems = reviewItems.filter((item) => !hiddenReviewIds.has(item.id))
   const visibleArtworkGroups = artworkGroups
@@ -312,7 +327,7 @@ export function AdminView({
           { key: 'telemetry' as const, label: 'Telemetria & Fluxos', icon: Activity },
           { key: 'addons' as const, label: 'Addons (Stremio)', icon: Puzzle },
           { key: 'server' as const, label: 'Servidor & Conexões', icon: Server },
-        ].map(({ key, label, icon: Icon }) => (
+        ].filter((item) => !localMode || item.key === 'addons').map(({ key, label, icon: Icon }) => (
           <Button
             key={key}
             variant={tab === key ? 'light' : 'secondary'}
@@ -406,7 +421,7 @@ export function AdminView({
                     Abrir Web / Conectar
                   </a>
                   <a
-                    href={`intent://connect?server=${encodeURIComponent(tunnelUrl || networkUrls[0])}#Intent;scheme=savanocine;package=com.savanocine.app;S.browser_fallback_url=${encodeURIComponent(tunnelUrl || networkUrls[0])};end`}
+                    href={`savanocine://connect?server=${encodeURIComponent(tunnelUrl || networkUrls[0])}`}
                     className="inline-flex items-center gap-1 rounded-full border border-[var(--sc-accent)]/40 bg-[var(--sc-accent-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--sc-accent-text)] hover:bg-[var(--sc-accent)]/20"
                   >
                     Abrir no App / Baixar APK
@@ -439,7 +454,7 @@ export function AdminView({
       )}
 
       {tab === 'addons' && (
-        <StremioAddonsPanel onPlayStream={(media) => onPlayMedia?.(media)} />
+        <StremioAddonsPanel onPlayStream={(media) => onPlayMedia?.(media)} localMode={localMode} />
       )}
 
       {tab === 'server' && (
@@ -486,7 +501,7 @@ export function AdminView({
                         const data = await res.json().catch(() => null)
                         if (data?.tunnelUrl) {
                           setTunnelUrl(data.tunnelUrl)
-                          const qr = await QRCode.toDataURL(data.tunnelUrl, { width: 140, margin: 1 }).catch(() => '')
+                          const qr = await QRCode.toDataURL(`savanocine://connect?server=${encodeURIComponent(data.tunnelUrl)}`, { width: 140, margin: 1 }).catch(() => '')
                           if (qr) setQrDataUrl(qr)
                           setFeedback(`Túnel público ativo: ${data.tunnelUrl}`)
                         } else if (data?.error) {
@@ -1093,7 +1108,14 @@ export function AdminView({
         </div>
       )}
 
-      {tab === 'telemetry' && <TelemetryDashboard />}
+      {localMode && tab !== 'addons' && (
+        <div className="rounded-[var(--sc-radius-lg)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] p-8 text-center text-sm text-[var(--sc-text-secondary)]">
+          Este painel exige o servidor no PC. No modo local você pode gerenciar <strong>Addons</strong>; o restante fica
+          disponível quando conectar ao PC ou a um túnel.
+        </div>
+      )}
+
+      {tab === 'telemetry' && !localMode && <TelemetryDashboard />}
 
       {tab === 'logs' && (
         <div className="flex flex-col gap-2">

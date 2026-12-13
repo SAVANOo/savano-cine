@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHmac } from 'node:crypto'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
@@ -10,6 +11,7 @@ const databasePath = path.resolve(root, '..', 'data', 'catalog.db')
 const database = new DatabaseSync(databasePath)
 
 let pinCookie = ''
+let sessionCookie = ''
 
 async function ensurePinCookie() {
   if (pinCookie) return
@@ -22,12 +24,18 @@ async function ensurePinCookie() {
   const setCookie = res.headers.get('set-cookie') || ''
   const match = setCookie.match(/sc_pin_ok=[^;]+/)
   if (match) pinCookie = match[0]
+  const admin = database.prepare('SELECT id FROM profiles WHERE is_admin = 1 LIMIT 1').get()
+  const secret = database.prepare("SELECT value FROM app_settings WHERE key = 'session_secret'").get()?.value
+  if (admin?.id && secret) {
+    const signature = createHmac('sha256', secret).update(`session:${admin.id}`).digest('base64url')
+    sessionCookie = `sc_profile_session=${encodeURIComponent(admin.id)}.${signature}`
+  }
 }
 
 async function api(pathname, options = {}) {
   await ensurePinCookie()
   const existingCookie = options.headers?.Cookie || options.headers?.cookie || ''
-  const combinedCookie = [pinCookie, existingCookie].filter(Boolean).join('; ')
+  const combinedCookie = [pinCookie, sessionCookie, existingCookie].filter(Boolean).join('; ')
   const response = await fetch(`${baseUrl}${pathname}`, {
     signal: AbortSignal.timeout(5000),
     ...options,

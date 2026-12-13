@@ -14,12 +14,14 @@ import {
 } from '../../domain/streamLanguages'
 import { parseRuntimeToSeconds, translateGenre, type AlternativeSource, type PlayableMedia } from '../../domain/uiHelpers'
 import { SocialRecommendModal } from '../social/SocialRecommendModal'
+import { trackEvent } from '../../domain/telemetry'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { LanguageFlagBadge } from '../ui/LanguageFlagBadge'
 import { Modal } from '../ui/Modal'
 import { SavanoLoader } from '../ui/SavanoLoader'
 import type { AddonMetaSummary } from '../../domain/addonTypes'
+import { fetchWithTimeout } from '../../domain/http'
 
 function normalizeMatchTitle(value: string): string {
   return value
@@ -63,7 +65,18 @@ function parseSizeGb(sizeLabel?: string | null): number | null {
 
 function buildStreamPlaybackUrl(s: AddonStreamItem): string | null {
   if (s.isDirectHttp && s.url) {
+    const native = typeof window !== 'undefined'
+      ? (window as unknown as { SavanoNative?: { platform?: () => string } }).SavanoNative
+      : undefined
+    const nativeLocal = native?.platform?.() === 'android-local'
     if (s.notWebReady) {
+      if (nativeLocal) {
+        if (s.proxyHeaders && Object.keys(s.proxyHeaders).length > 0) {
+          const params = new URLSearchParams({ url: s.url, headers: JSON.stringify(s.proxyHeaders) })
+          return `/api/addons/http-proxy?${params.toString()}`
+        }
+        return s.url
+      }
       const params = new URLSearchParams({ url: s.url })
       if (s.proxyHeaders && Object.keys(s.proxyHeaders).length > 0) {
         params.set('headers', JSON.stringify(s.proxyHeaders))
@@ -209,7 +222,7 @@ export function AddonDetailView({
     let active = true
     const targetNorm = normalizeMatchTitle(detail.name || '')
     if (!targetNorm) return
-    fetch(`/api/addons/progress?profileId=${encodeURIComponent(profileId)}`)
+    fetchWithTimeout(`/api/addons/progress?profileId=${encodeURIComponent(profileId)}`)
       .then((r) => (r.ok ? r.json() : []))
       .then((rows: Array<{ title?: string; season?: number | null; episode?: number | null; positionSec?: number; durationSec?: number }>) => {
         if (!active || !Array.isArray(rows)) return
@@ -264,7 +277,7 @@ export function AddonDetailView({
   useEffect(() => {
     if (detail.type !== 'series' || !heroTargetEpisode?.id) return
     const params = new URLSearchParams({ type: 'series', id: heroTargetEpisode.id })
-    void fetch(`/api/addons/streams?${params.toString()}`).catch(() => undefined)
+    void fetchWithTimeout(`/api/addons/streams?${params.toString()}`).catch(() => undefined)
   }, [detail.type, heroTargetEpisode?.id])
 
   async function handleQuickPlayHero() {
@@ -286,12 +299,19 @@ export function AddonDetailView({
 
       const params = new URLSearchParams({ type: targetType, id: targetId })
       const [streamRes, subRes] = await Promise.all([
-        fetch(`/api/addons/streams?${params.toString()}`),
-        fetch(`/api/addons/subtitles?${params.toString()}`),
+        fetchWithTimeout(`/api/addons/streams?${params.toString()}`),
+        fetchWithTimeout(`/api/addons/subtitles?${params.toString()}`),
       ])
       const streamPayload = await streamRes.json().catch(() => null)
       const subPayload = await subRes.json().catch(() => null)
       const loadedStreams: AddonStreamItem[] = Array.isArray(streamPayload?.streams) ? streamPayload.streams : []
+      if (loadedStreams.length === 0) {
+        trackEvent('flow', 'stream_query_result', {
+          status: 'error',
+          targetId: `${targetType}:${targetId}`,
+          meta: { zeroSources: true, type: targetType },
+        })
+      }
       const loadedSubs: AddonSubtitleItem[] = Array.isArray(subPayload?.subtitles) ? subPayload.subtitles : []
       setStreams(loadedStreams)
       setSubtitles(loadedSubs)
@@ -406,8 +426,8 @@ export function AddonDetailView({
     try {
       const params = new URLSearchParams({ type, id: targetId })
       const [streamRes, subRes] = await Promise.all([
-        fetch(`/api/addons/streams?${params.toString()}`),
-        fetch(`/api/addons/subtitles?${params.toString()}`),
+        fetchWithTimeout(`/api/addons/streams?${params.toString()}`),
+        fetchWithTimeout(`/api/addons/subtitles?${params.toString()}`),
       ])
       const streamPayload = await streamRes.json().catch(() => null)
       const subPayload = await subRes.json().catch(() => null)
@@ -427,7 +447,7 @@ export function AddonDetailView({
   async function queueLocalDownload(stream: AddonStreamItem) {
     setDownloadStatus('Enviando para download no Acervo Local...')
     try {
-      const res = await fetch('/api/addons/download-local', {
+      const res = await fetchWithTimeout('/api/addons/download-local', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -468,7 +488,7 @@ export function AddonDetailView({
         const metaUrl = item.addonId
           ? `/api/addons/${encodeURIComponent(item.addonId)}/meta?type=${encodeURIComponent(item.type)}&id=${encodeURIComponent(item.id)}`
           : `/api/addons/fallback-meta?type=${encodeURIComponent(item.type)}&id=${encodeURIComponent(item.id)}`
-        const res = await fetch(metaUrl).catch(() => null)
+        const res = await fetchWithTimeout(metaUrl).catch(() => null)
         const payload = res && res.ok ? await res.json().catch(() => null) : null
         if (payload?.meta) {
           resolvedMeta = { ...item, ...payload.meta }
@@ -476,13 +496,13 @@ export function AddonDetailView({
       }
 
       if (!resolvedMeta && cleanSearchTitle) {
-        const searchRes = await fetch(`/api/addons/search?q=${encodeURIComponent(cleanSearchTitle)}`).catch(() => null)
+        const searchRes = await fetchWithTimeout(`/api/addons/search?q=${encodeURIComponent(cleanSearchTitle)}`).catch(() => null)
         const searchData = searchRes && searchRes.ok ? await searchRes.json().catch(() => null) : null
         const hits = Array.isArray(searchData?.metas) ? (searchData.metas as AddonMetaSummary[]) : []
         const desiredType = epMatch ? 'series' : item.type
         const match = hits.find((h) => h.type === desiredType && h.id) ?? hits.find((h) => h.id)
         if (match?.id) {
-          const fbRes = await fetch(
+          const fbRes = await fetchWithTimeout(
             `/api/addons/fallback-meta?type=${encodeURIComponent(match.type || desiredType)}&id=${encodeURIComponent(match.id)}`,
           ).catch(() => null)
           const fbData = fbRes && fbRes.ok ? await fbRes.json().catch(() => null) : null
@@ -520,8 +540,8 @@ export function AddonDetailView({
     if (item.type !== 'series' && !isStreamUrlId) {
       const params = new URLSearchParams({ type: item.type, id: item.id })
       Promise.all([
-        fetch(`/api/addons/streams?${params.toString()}`).then(async (r) => ({ ok: r.ok, data: await r.json().catch(() => null) })),
-        fetch(`/api/addons/subtitles?${params.toString()}`).then((r) => (r.ok ? r.json().catch(() => null) : null)),
+        fetchWithTimeout(`/api/addons/streams?${params.toString()}`).then(async (r) => ({ ok: r.ok, data: await r.json().catch(() => null) })),
+        fetchWithTimeout(`/api/addons/subtitles?${params.toString()}`).then((r) => (r.ok ? r.json().catch(() => null) : null)),
       ])
         .then(([streamRes, subPayload]) => {
           if (!active) return
@@ -557,7 +577,7 @@ export function AddonDetailView({
     if (!nextVid) return
     let active = true
     const params = new URLSearchParams({ type: 'series', id: nextVid.id })
-    fetch(`/api/addons/streams?${params.toString()}`)
+    fetchWithTimeout(`/api/addons/streams?${params.toString()}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((payload: { streams?: AddonStreamItem[] } | null) => {
         if (!active || !Array.isArray(payload?.streams)) return
@@ -987,9 +1007,23 @@ export function AddonDetailView({
           ) : loadingStreams ? (
             <SavanoLoader label="Buscando streams nos addons..." />
           ) : streams.length === 0 ? (
-            <p className="text-xs text-[var(--sc-text-secondary)]">
-              Nenhum stream retornado pelos addons ativos para este título.
-            </p>
+            <div className="rounded-[var(--sc-radius-md)] border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-100">
+              <p className="m-0 font-semibold">Nenhuma fonte reproduzível encontrada.</p>
+              <p className="m-0 mt-1">
+                Catálogo e fonte são addons diferentes: este título apareceu pelos metadados, mas nenhum addon de
+                vídeo ativo ofereceu um stream. Abra <strong>Addons</strong> e instale uma fonte compatível (HTTP
+                funciona melhor no celular; torrent exige o motor P2P).
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="mt-2"
+                onClick={onBack}
+              >
+                Voltar
+              </Button>
+            </div>
           ) : (() => {
             const buildPlaybackUrl = buildStreamPlaybackUrl
 
@@ -1071,8 +1105,7 @@ export function AddonDetailView({
               if (hdOnly && !/2160p|4k|1080p|uhd|bluray/i.test(`${s.name} ${s.title}`)) return false
               return true
             })
-            const usedFallbackAll = langFiltered.length === 0 && sortedStreams.length > 0
-            const filteredStreams = usedFallbackAll ? sortedStreams : langFiltered
+            const filteredStreams = langFiltered
 
             const visibleFilteredStreams = filteredStreams.slice(0, visibleStreamLimit)
             const remainingStreamCount = Math.max(0, filteredStreams.length - visibleFilteredStreams.length)
@@ -1099,27 +1132,32 @@ export function AddonDetailView({
 
             if (sortedStreams.length === 0) {
               return (
-                <p className="text-xs text-[var(--sc-text-secondary)]">
-                  Nenhuma fonte reproduzível encontrada nos addons ativos para este título.
-                </p>
+                <div className="rounded-[var(--sc-radius-md)] border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-100">
+                  <p className="m-0 font-semibold">Nenhuma fonte reproduzível encontrada.</p>
+                  <p className="m-0 mt-1">
+                    Catálogo e fonte são addons diferentes: este título apareceu pelos metadados, mas nenhum addon de
+                    vídeo ativo ofereceu um stream. Abra <strong>Addons</strong> e instale uma fonte compatível (HTTP
+                    funciona melhor no celular; torrent exige o motor P2P).
+                  </p>
+                </div>
               )
             }
 
             if (filteredStreams.length === 0) {
               return (
-                <p className="text-xs text-[var(--sc-text-secondary)]">
-                  Nenhuma fonte corresponde a este filtro. Tente clicar em "Todas".
-                </p>
+                <div className="flex flex-col items-start gap-2 text-xs text-[var(--sc-text-secondary)]">
+                  <p className="m-0">
+                    Nenhuma fonte no idioma escolhido. Existem {sortedStreams.length} fonte(s) em outros idiomas.
+                  </p>
+                  <Button type="button" size="sm" variant="secondary" onClick={() => updatePreferredLang('all')}>
+                    Ver todas as fontes
+                  </Button>
+                </div>
               )
             }
 
             return (
               <div className="space-y-3">
-                {usedFallbackAll && (
-                  <p className="m-0 rounded-[var(--sc-radius-md)] border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-                    Nenhuma fonte no idioma selecionado para este título — exibindo todas as {sortedStreams.length} fontes disponíveis.
-                  </p>
-                )}
                 {bestPlayableStream ? (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--sc-radius-md)] border border-[var(--sc-accent)]/40 bg-[var(--sc-accent-soft)]/40 px-3 py-2">
                     <div className="min-w-0">
