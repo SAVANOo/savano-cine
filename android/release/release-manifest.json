@@ -2,21 +2,21 @@
     "packageId":  "com.savanocine.app",
     "name":  "Savano Cine",
     "tagline":  "Streaming local e catálogo pessoal",
-    "versionName":  "2.4.0",
-    "versionCode":  20400,
+    "versionName":  "2.4.1",
+    "versionCode":  20401,
     "abi":  "arm64-v8a",
-    "apkFileName":  "savano-cine-v2.4.0-arm64-v8a.apk",
-    "apkUrl":  "https://github.com/SAVANOo/savano-cine/releases/download/v2.4.0/savano-cine-v2.4.0-arm64-v8a.apk",
-    "sizeBytes":  2619408,
-    "sha256":  "c66bcacd74ca9f1913631e21a2543fd722a6206153c831bb739167e8b02940da",
+    "apkFileName":  "savano-cine-v2.4.1-arm64-v8a.apk",
+    "apkUrl":  "https://github.com/SAVANOo/savano-cine/releases/download/v2.4.1/savano-cine-v2.4.1-arm64-v8a.apk",
+    "sizeBytes":  2625728,
+    "sha256":  "3b96414d3ca794fe74d1dda45f25237712467b3516d4985a5263bd7c9fb43b33",
     "iconUrl":  "https://raw.githubusercontent.com/SAVANOo/savano-cine/main/public/icon-512.png",
     "minSdk":  24,
     "targetSdk":  35,
-    "releasedAt":  "2026-12-12T22:14:16Z",
+    "releasedAt":  "2026-12-13T02:43:37Z",
     "changelog":  [
-                      "Modo local no Android: o app abre sem PC, com frontend embutido, servidor Kotlin on-device, perfis, addons, progresso e catalogo online",
-                      "Addons de referencia com 1 clique (catalogo e legendas) e roteiro \u0027Como desbloquear os recursos\u0027 dentro do app",
-                      "Nota por episodio com cache, acessibilidade WCAG 2.2 AA nos 3 temas, busca por texto em dropdowns longos e reacoes no Assistir Junto"
+                      "Modo local agora le os videos do proprio aparelho (MediaStore): acervo sem PC, com titulos limpos e proximo episodio",
+                      "Streaming com HTTP Range no modo local (seek funciona) e botao \u0027Escanear videos do aparelho\u0027 na Home",
+                      "Mantidos: modo local com addons/roteiro, nota por episodio, acessibilidade WCAG 2.2 AA e reacoes no Assistir Junto"
                   ],
     "signerSha256":  "c29d29511ed09c98f69c6a7d9fd668a3e42b9768160250242cd9eafafaeaebbb"
 }
