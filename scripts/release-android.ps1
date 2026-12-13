@@ -8,12 +8,23 @@
   [string]$AvdName = "",
   [switch]$PublishGitHub,
   [string]$StoreRepoPath = "",
-  [string]$GradleBin = "C:\Users\savio\.gradle\wrapper\dists\gradle-9.2.1-bin\2t0n5ozlw9xmuyvbp7dnzaxug\gradle-9.2.1\bin\gradle.bat"
+  [string]$GradleBin = ""
 )
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $AndroidDir = Join-Path $RepoRoot "android"
+
+if (-not $GradleBin) {
+  $candidate = Get-ChildItem "$env:USERPROFILE\.gradle\wrapper\dists\gradle-*\*\gradle-*\bin\gradle.bat" -ErrorAction SilentlyContinue |
+    Sort-Object FullName -Descending |
+    Select-Object -First 1
+  if ($candidate) {
+    $GradleBin = $candidate.FullName
+  } else {
+    $GradleBin = "gradle"
+  }
+}
 $ReleaseDir = Join-Path $AndroidDir "release"
 $Tag = "v$VersionName"
 $ApkName = "savano-cine-$Tag-$Abi.apk"
@@ -21,8 +32,8 @@ $DestApk = Join-Path $ReleaseDir $ApkName
 $ManifestPath = Join-Path $ReleaseDir "release-manifest.json"
 
 if (-not $SkipBuild) {
-  if (-not (Test-Path $GradleBin)) {
-    throw "Gradle não encontrado em: $GradleBin"
+  if (-not (Test-Path $GradleBin) -and -not (Get-Command $GradleBin -ErrorAction SilentlyContinue)) {
+    throw "Gradle não encontrado. Instale o Gradle ou passe -GradleBin <caminho>."
   }
   Write-Host "Compilando APK Release ($VersionName / code $VersionCode)..." -ForegroundColor Cyan
   $env:JAVA_TOOL_OPTIONS = "-Dfile.encoding=UTF-8"
