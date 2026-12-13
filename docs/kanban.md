@@ -36,6 +36,10 @@ Estes cartões ficam registrados com o bloqueio explícito (verificado em 2026-1
 
 ## Concluído
 
+- **Release Android v2.4.1 (20401) — 2026-12-12**:
+  - **APK assinado:** `savano-cine-v2.4.1-arm64-v8a.apk` (2.625.728 bytes, SHA-256 `3b96414d…3b33`).
+  - **Smoke test (`Rule 1.7`)** no AVD `Medium_Phone_API_37.0`, release publicada e Savano Store atualizada (PR #27).
+
 - **Android — Catálogo do Aparelho (Ciclo 5, Fase 3a) (2026-12-12)**:
   - **`DeviceLibrary.kt`:** leitura de vídeos via `MediaStore` com título limpo (tags de release, anos, sites), detecção de episódio (`S01E02`/`1x02`/`T1E2`) e encadeamento de próximo episódio.
   - **`LocalServer.kt`:** `/api/library` passa a devolver os vídeos do aparelho; novo `/api/library/scan`; `/api/media/<id>` com **HTTP Range** (`206`) para seek; `/api/media/<id>/streams` e `/subtitles` mínimos.

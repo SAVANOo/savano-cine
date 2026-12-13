@@ -83,9 +83,9 @@ $Manifest = [ordered]@{
   targetSdk   = 35
   releasedAt  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
   changelog   = @(
-    "Modo local no Android: o app abre sem PC, com frontend embutido, servidor Kotlin on-device, perfis, addons, progresso e catalogo online",
-    "Addons de referencia com 1 clique (catalogo e legendas) e roteiro 'Como desbloquear os recursos' dentro do app",
-    "Nota por episodio com cache, acessibilidade WCAG 2.2 AA nos 3 temas, busca por texto em dropdowns longos e reacoes no Assistir Junto"
+    "Modo local agora le os videos do proprio aparelho (MediaStore): acervo sem PC, com titulos limpos e proximo episodio",
+    "Streaming com HTTP Range no modo local (seek funciona) e botao 'Escanear videos do aparelho' na Home",
+    "Mantidos: modo local com addons/roteiro, nota por episodio, acessibilidade WCAG 2.2 AA e reacoes no Assistir Junto"
   )
 }
 if ($SignerSha256) { $Manifest.signerSha256 = $SignerSha256 }
