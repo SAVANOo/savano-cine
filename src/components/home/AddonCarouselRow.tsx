@@ -12,6 +12,8 @@ type AddonCarouselRowProps = {
   onRemove?: (item: AddonMetaSummary) => void
   actionLabel?: string
   onAction?: () => void
+  /** Renders a warning badge on every card (e.g. "Sem fonte" when no stream addon is installed). */
+  unavailableLabel?: string
 }
 
 /** Horizontal addon catalog carousel row powered by Embla inertial physics. */
@@ -23,6 +25,7 @@ export function AddonCarouselRow({
   onRemove,
   actionLabel,
   onAction,
+  unavailableLabel,
 }: AddonCarouselRowProps) {
   const [emblaRef, emblaApi] = useEmblaCarousel({
     align: 'start',
@@ -122,6 +125,14 @@ export function AddonCarouselRow({
                       <span className="absolute top-2 left-2 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
                         {item.type === 'movie' ? 'Filme' : item.type === 'anime' ? 'Anime' : 'Série'}
                       </span>
+                      {unavailableLabel ? (
+                        <span
+                          title="Instale uma fonte de vídeo para assistir"
+                          className="absolute right-2 bottom-2 rounded bg-amber-500/90 px-1.5 py-0.5 text-[10px] font-bold uppercase text-black"
+                        >
+                          {unavailableLabel}
+                        </span>
+                      ) : null}
                     </div>
                     <div className="p-2.5">
                       <p className="m-0 truncate text-xs font-semibold text-[var(--sc-text-primary)]">{item.name}</p>

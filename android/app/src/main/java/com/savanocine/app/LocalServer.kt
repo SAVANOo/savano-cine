@@ -9,6 +9,10 @@ import java.io.ByteArrayInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.security.SecureRandom
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Autonomous ("modo local") HTTP server: serves the embedded frontend from `assets/www`
@@ -18,7 +22,11 @@ import java.net.URLEncoder
  * progress and a few read-only stubs. Torrent streams and local media files are out of
  * scope here (they need the Node server), so `infoHash`-only streams are filtered out.
  */
-class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) {
+class LocalServer(
+    context: Context,
+    port: Int = DEFAULT_PORT,
+    private val authToken: String = tokenFor(context),
+) : NanoHTTPD("127.0.0.1", port) {
 
     private val appContext = context.applicationContext
     private val store = LocalStore(appContext)
@@ -28,13 +36,36 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
 
     override fun serve(session: IHTTPSession): Response {
         val uri = session.uri ?: "/"
-        return try {
+        if (!isAuthorized(session)) {
+            return json(Response.Status.UNAUTHORIZED, JSONObject().put("error", "Acesso local não autorizado."))
+        }
+        val response = try {
             if (uri.startsWith("/api/")) routeApi(session, uri) else serveAssetOrIndex(uri)
         } catch (error: Exception) {
             json(
                 Response.Status.INTERNAL_ERROR,
                 JSONObject().put("error", "Erro no modo local: ${error.message ?: "desconhecido"}")
             )
+        }
+        if (!hasTokenCookie(session)) {
+            response.addHeader("Set-Cookie", "sc_local_token=$authToken; Path=/; SameSite=Strict; HttpOnly")
+        }
+        return response
+    }
+
+    private fun isAuthorized(session: IHTTPSession): Boolean {
+        val header = session.headers["x-savano-token"]
+        if (header == authToken) return true
+        if (hasTokenCookie(session)) return true
+        val queryToken = session.parameters["token"]?.firstOrNull()
+        return queryToken == authToken
+    }
+
+    private fun hasTokenCookie(session: IHTTPSession): Boolean {
+        val cookie = session.headers["cookie"] ?: return false
+        return cookie.split(';').any { part ->
+            val trimmed = part.trim()
+            trimmed.startsWith("sc_local_token=") && trimmed.removePrefix("sc_local_token=") == authToken
         }
     }
 
@@ -88,6 +119,9 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
             session.parseBody(map)
             map["postData"] ?: ""
         }.getOrElse { "" }
+        if (body.length > 2_000_000) {
+            return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "Corpo da requisição muito grande."))
+        }
         val bodyJson = runCatching { JSONObject(body) }.getOrNull()
 
         return when {
@@ -125,7 +159,7 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
             uri == "/api/sources" -> json(Response.Status.OK, JSONArray())
 
             // The web client expects a plain array: MediaStore videos + the user-picked SAF folder.
-            uri == "/api/library" -> json(Response.Status.OK, buildLocalLibrary())
+            uri == "/api/library" -> json(Response.Status.OK, buildLocalLibrary(q["profileId"] ?: LocalStore.DEFAULT_PROFILE_ID))
 
             uri == "/api/saf/status" -> json(
                 Response.Status.OK,
@@ -161,20 +195,128 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
                 JSONObject().put("state", "idle").put("mode", "android-local")
             )
 
-            uri == "/api/auth/pin" -> json(
-                Response.Status.OK,
-                JSONObject().put("required", false).put("authenticated", true)
+            uri == "/api/auth/pin" && method == Method.PUT -> json(
+                Response.Status.BAD_REQUEST,
+                JSONObject().put("error", "No modo local o servidor só escuta em 127.0.0.1 com token; não há PIN de túnel para configurar.")
             )
 
-            uri == "/api/telemetry/events" -> json(Response.Status.OK, JSONObject().put("ok", true))
+            uri == "/api/auth/pin" -> json(
+                Response.Status.OK,
+                JSONObject()
+                    .put("required", false)
+                    .put("authenticated", true)
+                    .put("source", "none")
+                    .put("defaultPinInUse", false)
+                    .put("mode", "local")
+            )
 
-            uri == "/api/watchlist" -> json(Response.Status.OK, JSONArray())
+            uri == "/api/telemetry/events" && method == Method.POST -> {
+                val events = bodyJson?.optJSONArray("events") ?: JSONArray()
+                json(Response.Status.OK, JSONObject().put("accepted", store.appendTelemetry(events)))
+            }
 
-            uri == "/api/watchlist/toggle" || uri == "/api/watchlist/seen-episodes" ->
+            uri == "/api/telemetry/events" && method == Method.GET ->
+                json(Response.Status.OK, store.listTelemetry(
+                    limit = q["limit"]?.toIntOrNull() ?: 80,
+                    category = q["category"]
+                ))
+
+            uri == "/api/telemetry/events" && method == Method.DELETE ->
+                json(Response.Status.OK, JSONObject().put("deleted", store.clearTelemetry()))
+
+            uri == "/api/telemetry/summary" ->
+                json(Response.Status.OK, store.telemetrySummary(q["hours"]?.toIntOrNull() ?: 24))
+
+            uri == "/api/session" -> json(
+                Response.Status.OK,
+                JSONObject().put("authenticated", true).put("profileId", LocalStore.DEFAULT_PROFILE_ID).put("isAdmin", true)
+            )
+
+            uri == "/api/session/profile" -> {
+                val profileId = bodyJson?.optString("profileId") ?: LocalStore.DEFAULT_PROFILE_ID
+                val response = json(
+                    Response.Status.OK,
+                    JSONObject().put("authenticated", true).put("profileId", profileId)
+                )
+                response.addHeader("Set-Cookie", "sc_profile_session=${URLEncoder.encode(profileId, "UTF-8")}; Path=/; SameSite=Lax; Max-Age=604800")
+                response
+            }
+
+            uri == "/api/config/keys/status" -> json(
+                Response.Status.OK,
+                JSONObject().put(
+                    "keys",
+                    JSONObject()
+                        .put("tmdb_api_key", JSONObject().put("configured", false).put("source", "none"))
+                        .put("opensubtitles_api_key", JSONObject().put("configured", false).put("source", "none"))
+                        .put("opensubtitles_user_agent", JSONObject().put("configured", false).put("source", "none"))
+                )
+            )
+
+            uri.startsWith("/api/config/keys") -> json(
+                Response.Status.NOT_IMPLEMENTED,
+                JSONObject().put("error", "Chaves TMDB/OpenSubtitles são usadas pelo servidor no PC.")
+            )
+
+            uri == "/api/watchlist" -> json(
+                Response.Status.OK,
+                store.listWatchlist(q["profileId"] ?: LocalStore.DEFAULT_PROFILE_ID)
+            )
+
+            uri == "/api/watchlist/toggle" && method == Method.POST -> {
+                val profileId = bodyJson?.optString("profileId") ?: LocalStore.DEFAULT_PROFILE_ID
+                val targetType = bodyJson?.optString("targetType") ?: "movie"
+                val targetId = bodyJson?.optString("targetId") ?: ""
+                if (targetId.isBlank()) {
+                    json(Response.Status.BAD_REQUEST, JSONObject().put("error", "targetId é obrigatório."))
+                } else {
+                    val added = store.toggleWatchlist(profileId, targetType, targetId)
+                    json(Response.Status.OK, JSONObject().put("added", added))
+                }
+            }
+
+            uri == "/api/watchlist/seen-episodes" ->
                 json(Response.Status.OK, JSONObject().put("ok", true).put("mode", "android-local"))
 
-            Regex("^/api/profiles/[^/]+/(tour|unlock)$").matches(uri) ->
+            Regex("^/api/profiles/[^/]+/unlock$").matches(uri) && method == Method.POST -> {
+                val profileId = uri.removePrefix("/api/profiles/").removeSuffix("/unlock")
+                val password = bodyJson?.optString("password").orEmpty()
+                if (store.verifyProfilePassword(profileId, password)) {
+                    json(Response.Status.OK, JSONObject().put("unlocked", true).put("profileId", profileId))
+                } else {
+                    json(Response.Status.UNAUTHORIZED, JSONObject().put("error", "Senha do perfil incorreta."))
+                }
+            }
+
+            Regex("^/api/profiles/[^/]+/tour$").matches(uri) ->
                 json(Response.Status.OK, JSONObject().put("ok", true))
+
+            uri == "/api/rating" && method == Method.GET ->
+                json(Response.Status.OK, store.listRatings(q["profileId"] ?: LocalStore.DEFAULT_PROFILE_ID))
+
+            uri == "/api/rating" && method == Method.POST -> {
+                val profileId = bodyJson?.optString("profileId") ?: LocalStore.DEFAULT_PROFILE_ID
+                val mediaKey = bodyJson?.optString("mediaId")?.ifBlank { bodyJson?.optString("mediaKey") } ?: ""
+                if (mediaKey.isBlank()) {
+                    json(Response.Status.BAD_REQUEST, JSONObject().put("error", "mediaId é obrigatório."))
+                } else {
+                    store.saveRating(
+                        profileId,
+                        mediaKey,
+                        bodyJson?.optDouble("score", 0.0) ?: 0.0,
+                        bodyJson?.optString("review")
+                    )
+                    json(Response.Status.OK, JSONObject().put("ok", true))
+                }
+            }
+
+            uri == "/api/progress/season" && method == Method.POST -> {
+                val profileId = bodyJson?.optString("profileId") ?: LocalStore.DEFAULT_PROFILE_ID
+                val watched = bodyJson?.optBoolean("watched", false) ?: false
+                val ids = bodyJson?.optJSONArray("mediaIds") ?: JSONArray()
+                val list = (0 until ids.length()).mapNotNull { ids.optString(it).takeIf { value -> value.isNotBlank() } }
+                json(Response.Status.OK, JSONObject().put("updated", store.markSeasonWatched(profileId, list, watched)))
+            }
 
             uri == "/api/recommendations" -> json(Response.Status.OK, JSONObject().put("items", JSONArray()))
 
@@ -210,9 +352,22 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
             uri == "/api/profiles" && method == Method.GET -> json(Response.Status.OK, store.listProfiles())
 
             uri == "/api/profiles" && method == Method.POST -> {
+                val id = bodyJson?.optString("id").orEmpty()
                 val name = bodyJson?.optString("name") ?: ""
                 val avatar = bodyJson?.optString("avatarKey") ?: "savino"
-                json(Response.Status.OK, store.createProfile(name, avatar))
+                val isKids = bodyJson?.optBoolean("isKids", false) ?: false
+                val password = bodyJson?.optString("password").orEmpty()
+                val clearPassword = bodyJson?.optBoolean("clearPassword", false) ?: false
+                if (id.isNotBlank()) {
+                    val updated = store.updateProfile(id, name, avatar, isKids, password.ifBlank { null }, clearPassword)
+                    if (updated) {
+                        json(Response.Status.OK, JSONObject().put("ok", true).put("id", id))
+                    } else {
+                        json(Response.Status.BAD_REQUEST, JSONObject().put("error", "Perfil não atualizado."))
+                    }
+                } else {
+                    json(Response.Status.OK, store.createProfile(name, avatar, isKids, password.ifBlank { null }))
+                }
             }
 
             uri.startsWith("/api/profiles/") -> {
@@ -222,7 +377,10 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
                         val updated = store.updateProfile(
                             id,
                             bodyJson?.optString("name"),
-                            bodyJson?.optString("avatarKey")
+                            bodyJson?.optString("avatarKey"),
+                            if (bodyJson?.has("isKids") == true) bodyJson.optBoolean("isKids", false) else null,
+                            bodyJson?.optString("password")?.ifBlank { null },
+                            bodyJson?.optBoolean("clearPassword", false) ?: false
                         )
                         if (updated) json(Response.Status.OK, JSONObject().put("ok", true))
                         else json(Response.Status.BAD_REQUEST, JSONObject().put("error", "Perfil não atualizado."))
@@ -264,6 +422,26 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
 
             Regex("^/api/media/[^/]+/subtitles$").matches(uri) -> json(Response.Status.OK, deviceSubtitlesFor(uri))
 
+            Regex("^/api/media/[^/]+/subtitles/search$").matches(uri) -> {
+                val type = q["type"] ?: "movie"
+                val id = q["id"] ?: ""
+                if (id.isBlank()) {
+                    json(Response.Status.BAD_REQUEST, JSONObject().put("error", "id é obrigatório."))
+                } else {
+                    json(
+                        Response.Status.OK,
+                        JSONObject()
+                            .put("configured", false)
+                            .put("provider", "addons")
+                            .put("results", JSONArray())
+                            .put("message", "Busca OpenSubtitles exige chave no servidor do PC; use as legendas dos addons no player.")
+                    )
+                }
+            }
+
+            Regex("^/api/media/[^/]+/subtitles/download$").matches(uri) && method == Method.POST ->
+                json(Response.Status.NOT_IMPLEMENTED, JSONObject().put("error", "Baixar legenda para o acervo exige o servidor no PC."))
+
             // The player fetches `media.subtitleUrl` expecting a plain array of tracks.
             Regex("^/api/media/[^/]+/tracks$").matches(uri) -> json(
                 Response.Status.OK,
@@ -302,6 +480,15 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
 
             uri == "/api/addons/subtitles" -> proxySubtitles(q["type"] ?: "movie", q["id"] ?: "")
 
+            uri == "/api/addons/http-proxy" -> proxyHttpStream(q, session)
+
+            uri == "/api/addons/http-transcode" -> json(
+                Response.Status.NOT_IMPLEMENTED,
+                JSONObject().put("error", "Transcode exige o servidor no PC. Use uma fonte HTTP direta.")
+            )
+
+            uri == "/api/addons/subtitle-proxy" -> proxySubtitle(q, session)
+
             Regex("^/api/addons/([^/]+)/catalog$").matches(uri) -> {
                 val addonId = uri.removePrefix("/api/addons/").removeSuffix("/catalog")
                 proxyCatalog(addonId, q)
@@ -310,6 +497,29 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
             Regex("^/api/addons/([^/]+)/meta$").matches(uri) -> {
                 val addonId = uri.removePrefix("/api/addons/").removeSuffix("/meta")
                 proxyAddonMeta(addonId, q["type"] ?: "movie", q["id"] ?: "")
+            }
+
+            Regex("^/api/addons/([^/]+)$").matches(uri) && method == Method.PATCH -> {
+                val addonId = uri.removePrefix("/api/addons/")
+                var changed = false
+                val enabledRaw = if (bodyJson?.has("enabled") == true) {
+                    bodyJson.optBoolean("enabled", true).toString()
+                } else {
+                    q["enabled"]
+                }
+                if (enabledRaw != null) {
+                    changed = store.setAddonEnabled(addonId, enabledRaw.toBoolean()) || changed
+                }
+                val languageRaw = if (bodyJson?.has("languageTag") == true) {
+                    bodyJson.optString("languageTag")
+                } else {
+                    q["languageTag"]
+                }
+                if (!languageRaw.isNullOrBlank()) {
+                    changed = store.setAddonLanguage(addonId, languageRaw) || changed
+                }
+                if (changed) json(Response.Status.OK, JSONObject().put("ok", true))
+                else json(Response.Status.NOT_FOUND, JSONObject().put("error", "Addon não encontrado."))
             }
 
             Regex("^/api/addons/([^/]+)/upgrade$").matches(uri) && method == Method.POST -> {
@@ -353,6 +563,10 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
         val normalized = rawUrl.replaceFirst(Regex("^stremio://", RegexOption.IGNORE_CASE), "https://")
         if (!normalized.startsWith("http://") && !normalized.startsWith("https://")) {
             return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "URL de manifesto inválida."))
+        }
+        val host = runCatching { URL(normalized).host }.getOrNull().orEmpty()
+        if (host.isBlank() || isPrivateHost(host)) {
+            return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "Host de addon não permitido."))
         }
         store.addonByManifestUrl(normalized)?.let {
             return json(Response.Status.CONFLICT, JSONObject().put("error", "Este addon já está instalado."))
@@ -530,7 +744,25 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
         return response
     }
 
-    private fun buildLocalLibrary(): JSONArray {
+    private fun buildLocalLibrary(profileId: String): JSONArray {
+        val progressMap = HashMap<String, Pair<Double, Double>>()
+        val progressRows = store.listProgress(profileId)
+        for (index in 0 until progressRows.length()) {
+            val row = progressRows.optJSONObject(index) ?: continue
+            progressMap[row.optString("mediaKey")] = row.optDouble("positionSec", 0.0) to row.optDouble("durationSec", 0.0)
+        }
+        val watchSet = HashSet<String>()
+        val watchRows = store.listWatchlist(profileId)
+        for (index in 0 until watchRows.length()) {
+            watchRows.optJSONObject(index)?.optString("targetId")?.let { watchSet.add(it) }
+        }
+        val ratingMap = HashMap<String, Double>()
+        val ratingRows = store.listRatings(profileId)
+        for (index in 0 until ratingRows.length()) {
+            val row = ratingRows.optJSONObject(index) ?: continue
+            ratingMap[row.optString("mediaKey")] = row.optDouble("score", 0.0)
+        }
+
         val merged = JSONArray()
         val seenKeys = HashSet<String>()
         // SAF first: picked folders carry richer data (sidecar subtitles), so they win duplicates.
@@ -539,6 +771,17 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
                 val entry = source.optJSONObject(index) ?: continue
                 val key = entry.optString("title").lowercase() + "|" + entry.optString("year")
                 if (!seenKeys.add(key)) continue
+                val mediaKey = entry.optString("mediaId")
+                val progress = progressMap[mediaKey]
+                val pct = if (progress != null && progress.second > 0) {
+                    ((progress.first / progress.second) * 100.0).coerceIn(0.0, 100.0)
+                } else 0.0
+                entry.put("progress", pct)
+                entry.put("inWatchlist", watchSet.contains(mediaKey) || watchSet.contains(entry.optString("id")))
+                entry.put(
+                    "rating",
+                    ratingMap[mediaKey]?.let { JSONObject().put("score", it) } ?: JSONObject.NULL
+                )
                 merged.put(entry)
             }
         }
@@ -572,8 +815,10 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
     }
 
     private val artworkCache = LinkedHashMap<String, ByteArray>(32, 0.75f, true)
+    private var artworkBytes = 0L
+    private val artworkDiskCache by lazy { ArtworkCache(appContext) }
 
-    /** Streams remote artwork with a tiny LRU cache (posters are the heaviest requests on mobile). */
+    /** Serves remote artwork from the disk cache (persists across restarts), then memory, then network. */
     private fun proxyArtwork(rawUrl: String): Response {
         val target = rawUrl.trim()
         if (target.isEmpty()) return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "Parâmetro url é obrigatório."))
@@ -581,8 +826,21 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
             return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "URL de imagem inválida."))
         }
         val host = runCatching { URL(target).host.lowercase() }.getOrElse { "" }
-        if (host.isEmpty() || PRIVATE_HOSTS.any { host == it || host.startsWith("$it.") }) {
+        if (host.isEmpty() || isPrivateHost(host)) {
             return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "Host de imagem não permitido."))
+        }
+        artworkDiskCache.read(target)?.let { file ->
+            return runCatching {
+                newFixedLengthResponse(
+                    Response.Status.OK,
+                    ArtworkCache.mimeFor(file),
+                    file.inputStream(),
+                    file.length()
+                ).apply {
+                    addHeader("Cache-Control", "public, max-age=86400")
+                    addHeader("X-Artwork-Cache", "disk")
+                }
+            }.getOrNull() ?: json(Response.Status.NOT_FOUND, JSONObject().put("error", "Imagem indisponível."))
         }
         val cached = synchronized(artworkCache) { artworkCache[target] }
         if (cached != null) {
@@ -598,7 +856,7 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
                 connectTimeout = 8000
                 readTimeout = 8000
                 requestMethod = "GET"
-                setRequestProperty("User-Agent", "SavanoCine/${BuildConfig.VERSION_NAME} (Android)")
+                setRequestProperty("User-Agent", BROWSER_UA)
             }
             if (connection.responseCode !in 200..299) {
                 connection.disconnect()
@@ -615,11 +873,16 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
                 return json(Response.Status.NOT_FOUND, JSONObject().put("error", "Imagem inválida."))
             }
             synchronized(artworkCache) {
-                if (artworkCache.size >= MAX_ARTWORK_ENTRIES) {
-                    artworkCache.keys.firstOrNull()?.let { artworkCache.remove(it) }
+                while (artworkCache.isNotEmpty() &&
+                    (artworkCache.size >= MAX_ARTWORK_ENTRIES || artworkBytes + bytes.size > MAX_ARTWORK_TOTAL)
+                ) {
+                    val oldest = artworkCache.keys.firstOrNull() ?: break
+                    artworkCache.remove(oldest)?.let { artworkBytes -= it.size }
                 }
                 artworkCache[target] = bytes
+                artworkBytes += bytes.size
             }
+            runCatching { artworkDiskCache.write(target, bytes, mime) }
             newFixedLengthResponse(Response.Status.OK, mime, ByteArrayInputStream(bytes), bytes.size.toLong())
                 .apply { addHeader("Cache-Control", "public, max-age=86400") }
         } catch (_: Exception) {
@@ -653,10 +916,7 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
     private fun handleProgress(method: Method, q: Map<String, String>, body: JSONObject?, uri: String): Response {
         val profileId = q["profileId"] ?: body?.optString("profileId") ?: LocalStore.DEFAULT_PROFILE_ID
         return when (method) {
-            Method.GET -> json(
-                Response.Status.OK,
-                JSONObject().put("items", store.listProgress(profileId))
-            )
+            Method.GET -> json(Response.Status.OK, store.listProgress(profileId))
 
             Method.POST -> {
                 val mediaKey = body?.optString("mediaKey") ?: ""
@@ -668,8 +928,8 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
                     mediaKey,
                     body?.optString("title") ?: "",
                     body?.optString("poster")?.takeIf { it.isNotBlank() },
-                    body?.optDouble("positionSec", 0.0) ?: 0.0,
-                    body?.optDouble("durationSec", 0.0) ?: 0.0
+                    if (body?.has("positionSec") == true) body.optDouble("positionSec", 0.0) else body?.optDouble("position", 0.0) ?: 0.0,
+                    if (body?.has("durationSec") == true) body.optDouble("durationSec", 0.0) else body?.optDouble("duration", 0.0) ?: 0.0
                 )
                 json(Response.Status.OK, JSONObject().put("ok", true))
             }
@@ -690,17 +950,236 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
     }
 
     private fun handleLocalProgress(method: Method, q: Map<String, String>, body: JSONObject?): Response = when (method) {
-        Method.GET -> json(
-            Response.Status.OK,
-            JSONObject()
-                .put("position", 0)
-                .put("duration", 0)
-                .put("watched", false)
-                .put("mode", "android-local")
-        )
+        Method.GET -> {
+            val profileId = q["profileId"] ?: LocalStore.DEFAULT_PROFILE_ID
+            val mediaKey = q["mediaId"] ?: q["mediaKey"] ?: ""
+            val row = if (mediaKey.isBlank()) null else store.progressFor(profileId, mediaKey)
+            json(
+                Response.Status.OK,
+                JSONObject()
+                    .put("position", row?.optDouble("positionSec", 0.0) ?: 0.0)
+                    .put("duration", row?.optDouble("durationSec", 0.0) ?: 0.0)
+                    .put("watched", false)
+                    .put("mode", "android-local")
+            )
+        }
 
-        Method.POST, Method.DELETE -> json(Response.Status.OK, JSONObject().put("ok", true))
+        Method.POST -> {
+            val profileId = body?.optString("profileId") ?: q["profileId"] ?: LocalStore.DEFAULT_PROFILE_ID
+            val mediaKey = (body?.optString("mediaId") ?: body?.optString("mediaKey") ?: q["mediaId"] ?: q["mediaKey"] ?: "")
+            if (mediaKey.isBlank()) {
+                json(Response.Status.BAD_REQUEST, JSONObject().put("error", "mediaId é obrigatório."))
+            } else {
+                store.saveProgress(
+                    profileId,
+                    mediaKey,
+                    body?.optString("title") ?: "",
+                    body?.optString("poster")?.takeIf { it.isNotBlank() },
+                    if (body?.has("positionSec") == true) body.optDouble("positionSec", 0.0) else body?.optDouble("position", 0.0) ?: 0.0,
+                    if (body?.has("durationSec") == true) body.optDouble("durationSec", 0.0) else body?.optDouble("duration", 0.0) ?: 0.0
+                )
+                json(Response.Status.OK, JSONObject().put("ok", true))
+            }
+        }
+
+        Method.DELETE -> {
+            val profileId = q["profileId"] ?: LocalStore.DEFAULT_PROFILE_ID
+            val mediaKey = q["mediaId"] ?: q["mediaKey"] ?: body?.optString("mediaId") ?: ""
+            json(
+                Response.Status.OK,
+                JSONObject().put("deleted", mediaKey.isNotBlank() && store.deleteProgress(profileId, mediaKey))
+            )
+        }
+
         else -> json(Response.Status.METHOD_NOT_ALLOWED, JSONObject().put("error", "Método não suportado."))
+    }
+
+
+    // --- Reverse proxies (mode local) -------------------------------------
+
+    private fun proxyHttpStream(q: Map<String, String>, session: IHTTPSession): Response {
+        val target = q["url"] ?: ""
+        val parsed = runCatching { URL(target) }.getOrNull()
+            ?: return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "URL inválida."))
+        if (parsed.protocol != "http" && parsed.protocol != "https") {
+            return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "Protocolo não suportado."))
+        }
+        if (isPrivateHost(parsed.host)) {
+            return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "Host não permitido."))
+        }
+        val headers = runCatching { JSONObject(q["headers"] ?: "{}") }.getOrNull()
+        return try {
+            val conn = (parsed.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8000
+                readTimeout = 20_000
+                instanceFollowRedirects = true
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", BROWSER_UA)
+                setRequestProperty("Accept", "*/*")
+                headers?.keys()?.forEach { key ->
+                    if (key.equals("referer", true) || key.equals("user-agent", true) ||
+                        key.equals("origin", true) || key.equals("accept", true)
+                    ) {
+                        val value = headers.optString(key)
+                        if (value.isNotBlank()) setRequestProperty(key, value)
+                    }
+                }
+            }
+            if (isPrivateHost(conn.url.host)) {
+                conn.disconnect()
+                return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "Redirecionamento para host privado bloqueado."))
+            }
+            val code = conn.responseCode
+            if (code in 300..399) {
+                val location = conn.getHeaderField("Location")
+                conn.disconnect()
+                if (location.isNullOrBlank()) {
+                    return json(Response.Status.INTERNAL_ERROR, JSONObject().put("error", "Redirecionamento sem destino."))
+                }
+                val next = runCatching { URL(URL(target), location) }.getOrNull()
+                    ?: return json(Response.Status.INTERNAL_ERROR, JSONObject().put("error", "Redirecionamento inválido."))
+                if ((next.protocol != "http" && next.protocol != "https") || isPrivateHost(next.host)) {
+                    return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "Redirecionamento para host privado bloqueado."))
+                }
+                val hop = q["_hop"]?.toIntOrNull() ?: 0
+                if (hop >= 5) {
+                    return json(Response.Status.INTERNAL_ERROR, JSONObject().put("error", "Muitos redirecionamentos."))
+                }
+                val nextQ = q.toMutableMap().apply {
+                    put("url", next.toString())
+                    put("_hop", (hop + 1).toString())
+                }
+                return proxyHttpStream(nextQ, session)
+            }
+            if (code !in 200..299) {
+                conn.disconnect()
+                return json(Response.Status.INTERNAL_ERROR, JSONObject().put("error", "A fonte respondeu HTTP $code."))
+            }
+            val mime = (conn.contentType ?: "application/octet-stream").substringBefore(';').trim()
+            val looksHls = mime.contains("mpegurl", true) || parsed.path.lowercase().endsWith(".m3u8")
+            if (looksHls) {
+                val text = conn.inputStream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+                val base = conn.url
+                val rewritten = text.split("\n").joinToString("\n") { line ->
+                    val trimmed = line.trim()
+                    if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                        line
+                    } else {
+                        runCatching {
+                            val abs = URL(base, trimmed).toString()
+                            val params = "url=" + URLEncoder.encode(abs, "UTF-8") +
+                                (q["headers"]?.takeIf { it.isNotBlank() }?.let { "&headers=" + URLEncoder.encode(it, "UTF-8") } ?: "")
+                            "/api/addons/http-proxy?$params"
+                        }.getOrDefault(line)
+                    }
+                }
+                return newFixedLengthResponse(
+                    Response.Status.OK,
+                    "application/vnd.apple.mpegurl; charset=utf-8",
+                    rewritten
+                ).apply { addHeader("Cache-Control", "no-store") }
+            }
+            val total = conn.contentLengthLong
+            if (total <= 0) {
+                return newChunkedResponse(Response.Status.OK, mime, conn.inputStream)
+                    .apply { addHeader("Cache-Control", "no-store") }
+            }
+            streamWithRange(conn.inputStream, total, mime, session)
+        } catch (error: Exception) {
+            json(Response.Status.INTERNAL_ERROR, JSONObject().put("error", "Falha ao carregar stream: ${error.message ?: "erro"}"))
+        }
+    }
+
+    private fun proxySubtitle(q: Map<String, String>, session: IHTTPSession): Response {
+        val target = q["url"] ?: ""
+        val parsed = runCatching { URL(target) }.getOrNull()
+            ?: return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "URL de legenda inválida."))
+        if (parsed.protocol != "http" && parsed.protocol != "https") {
+            return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "Protocolo não suportado."))
+        }
+        if (isPrivateHost(parsed.host)) {
+            return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "Host não permitido."))
+        }
+        return try {
+            val conn = (parsed.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8000
+                readTimeout = 15_000
+                setRequestProperty("User-Agent", BROWSER_UA)
+            }
+            val code = conn.responseCode
+            if (code in 300..399) {
+                val location = conn.getHeaderField("Location")
+                conn.disconnect()
+                val next = location?.let { runCatching { URL(URL(target), it) }.getOrNull() }
+                if (next == null || (next.protocol != "http" && next.protocol != "https") || isPrivateHost(next.host)) {
+                    return json(Response.Status.INTERNAL_ERROR, JSONObject().put("error", "Redirecionamento de legenda inválido."))
+                }
+                val nextQ = q.toMutableMap().apply { put("url", next.toString()) }
+                return proxySubtitle(nextQ, session)
+            }
+            if (code !in 200..299) {
+                conn.disconnect()
+                return json(Response.Status.INTERNAL_ERROR, JSONObject().put("error", "Falha ao baixar legenda externa."))
+            }
+            val raw = conn.inputStream.bufferedReader().use { it.readText() }
+            conn.disconnect()
+            if (raw.length > 2_000_000) {
+                return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "Legenda muito grande."))
+            }
+            val isDownload = q["download"] == "1"
+            val vtt = if (raw.trimStart().startsWith("WEBVTT")) raw else SafLibrary.srtToVtt(raw)
+            if (isDownload) {
+                val filename = (q["filename"] ?: "legenda.vtt").replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                newFixedLengthResponse(Response.Status.OK, "text/vtt; charset=utf-8", vtt).apply {
+                    addHeader("Content-Disposition", "attachment; filename=\"$filename\"")
+                }
+            } else {
+                newFixedLengthResponse(Response.Status.OK, "text/vtt; charset=utf-8", vtt).apply {
+                    addHeader("Cache-Control", "public, max-age=3600")
+                }
+            }
+        } catch (_: Exception) {
+            json(Response.Status.INTERNAL_ERROR, JSONObject().put("error", "Erro ao buscar legenda externa."))
+        }
+    }
+
+    private fun collectAddonSubtitles(type: String, id: String): JSONArray {
+        val out = JSONArray()
+        for (addon in installedAddons()) {
+            val resources = addon.optJSONArray("resources") ?: continue
+            if (!supportsResource(resources, "subtitles")) continue
+            val payload = fetchJson(
+                addonBase(addon.optString("manifestUrl")) + "/subtitles/" + encode(type) + "/" + encode(id) + ".json"
+            ) ?: continue
+            val list = payload.optJSONArray("subtitles") ?: continue
+            for (index in 0 until list.length()) {
+                val sub = list.optJSONObject(index) ?: continue
+                val url = sub.optString("url")
+                if (url.isBlank()) continue
+                out.put(
+                    JSONObject()
+                        .put("url", url)
+                        .put("lang", sub.optString("lang"))
+                        .put("addonName", addon.optString("name"))
+                )
+            }
+        }
+        return out
+    }
+
+    private fun isPrivateHost(host: String): Boolean {
+        val clean = host.trim().lowercase()
+        if (clean.isEmpty() || clean == "localhost" || clean == "0.0.0.0") return true
+        return try {
+            java.net.InetAddress.getAllByName(clean).any { address ->
+                address.isAnyLocalAddress || address.isLoopbackAddress ||
+                    address.isLinkLocalAddress || address.isSiteLocalAddress ||
+                    (address.address.isNotEmpty() && (address.address[0].toInt() and 0xfe) == 0xfc)
+            }
+        } catch (_: Exception) {
+            true
+        }
     }
 
     // --- Addon proxying ---------------------------------------------------
@@ -719,7 +1198,7 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
         // Stremio catalog convention: /catalog/{type}/{id}[/{extra}].json
         val url = addonBase(addon.getString("manifestUrl")) +
             "/catalog/" + encode(type) + "/" + encode(catalogId) + extra + ".json"
-        val payload = fetchJson(url)
+        val payload = fetchJsonCached(url)
             ?: return json(Response.Status.INTERNAL_ERROR, JSONObject().put("error", "Catálogo indisponível neste addon."))
         val metas = payload.optJSONArray("metas") ?: JSONArray()
         return json(
@@ -732,7 +1211,7 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
         val addon = store.findAddon(addonId)
             ?: return json(Response.Status.NOT_FOUND, JSONObject().put("error", "Addon não encontrado."))
         if (id.isBlank()) return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "Parâmetro id é obrigatório."))
-        val payload = fetchJson(addonBase(addon.getString("manifestUrl")) + "/meta/" + encode(type) + "/" + encode(id))
+        val payload = fetchJsonCached(addonBase(addon.getString("manifestUrl")) + "/meta/" + encode(type) + "/" + encode(id) + ".json")
             ?: return json(Response.Status.INTERNAL_ERROR, JSONObject().put("error", "Metadados indisponíveis."))
         return json(Response.Status.OK, JSONObject().put("meta", payload.optJSONObject("meta") ?: JSONObject()))
     }
@@ -754,35 +1233,82 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
         return json(Response.Status.OK, JSONObject().put("metas", payload.optJSONArray("metas") ?: JSONArray()))
     }
 
+    private val addonPool = Executors.newFixedThreadPool(4)
+
     private fun proxyStreams(type: String, id: String): Response {
         if (id.isBlank()) return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "Parâmetro id é obrigatório."))
-        val streams = JSONArray()
-        for (addon in installedAddons()) {
+        val addons = installedAddons()
+        val tasks = addons.mapNotNull { addon ->
+            val resources = addon.optJSONArray("resources") ?: return@mapNotNull null
+            if (!supportsResource(resources, "stream")) return@mapNotNull null
             val manifestUrl = addon.optString("manifestUrl")
-            val resources = addon.optJSONArray("resources") ?: continue
-            if (!supportsResource(resources, "stream")) continue
-            val payload = fetchJson(addonBase(manifestUrl) + "/stream/" + encode(type) + "/" + encode(id))
-                ?: continue
-            val list = payload.optJSONArray("streams") ?: continue
-            for (index in 0 until list.length()) {
-                val stream = list.optJSONObject(index) ?: continue
-                val url = stream.optString("url")
-                val infoHash = stream.optString("infoHash")
-                // Direct HTTP/HLS always works; torrent entries only when the Go engine is running.
-                val torrentPlayable = infoHash.isNotBlank() && TorrentBridge.port > 0
-                if (url.isBlank() && !torrentPlayable) continue
-                streams.put(
-                    JSONObject()
-                        .put("url", if (url.isNotBlank()) url else "/api/addons/torrent-stream?infoHash=$infoHash&fileIdx=${stream.optInt("fileIdx", 0)}")
-                        .put("infoHash", infoHash)
-                        .put("fileIdx", stream.optInt("fileIdx", 0))
-                        .put("name", stream.optString("name").ifBlank { addon.optString("name") })
-                        .put("title", stream.optString("title"))
-                        .put("addonId", addon.optString("id"))
-                        .put("addonName", addon.optString("name"))
-                        .put("behaviorHints", stream.optJSONObject("behaviorHints") ?: JSONObject())
-                )
+            if (manifestUrl.isBlank()) return@mapNotNull null
+            Callable {
+                val payload = fetchJson(addonBase(manifestUrl) + "/stream/" + encode(type) + "/" + encode(id) + ".json")
+                    ?: return@Callable emptyList<JSONObject>()
+                val list = payload.optJSONArray("streams") ?: return@Callable emptyList<JSONObject>()
+                val out = mutableListOf<JSONObject>()
+                for (streamIndex in 0 until list.length()) {
+                    val stream = list.optJSONObject(streamIndex) ?: continue
+                    val url = stream.optString("url")
+                    val infoHash = stream.optString("infoHash")
+                    val torrentPlayable = infoHash.isNotBlank() && TorrentBridge.port > 0
+                    if (url.isBlank() && !torrentPlayable) continue
+                    val titleText = "${stream.optString("name")} ${stream.optString("title")}"
+                    val seeders = Regex("(?:👤|👥|seeds?:?|seeders?:?)\\s*(\\d+)", RegexOption.IGNORE_CASE)
+                        .find(titleText)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                    val size = Regex("(\\d+(?:[.,]\\d+)?\\s*(?:GB|MB|GiB|MiB))", RegexOption.IGNORE_CASE)
+                        .find(titleText)?.groupValues?.getOrNull(1)
+                    val trackers = mutableListOf<String>()
+                    stream.optJSONArray("sources")?.let { sources ->
+                        for (sIndex in 0 until sources.length()) {
+                            val entry = sources.optString(sIndex)
+                            if (entry.startsWith("tracker:")) trackers.add(entry.removePrefix("tracker:"))
+                        }
+                    }
+                    val proxyHeaders = stream.optJSONObject("behaviorHints")
+                        ?.optJSONObject("proxyHeaders")
+                        ?.optJSONObject("request")
+                    out.add(
+                        JSONObject()
+                            .put("url", if (url.isNotBlank()) url else "/api/addons/torrent-stream?infoHash=$infoHash&fileIdx=${stream.optInt("fileIdx", 0)}")
+                            .put("infoHash", infoHash)
+                            .put("fileIdx", stream.optInt("fileIdx", 0))
+                            .put("name", stream.optString("name").ifBlank { addon.optString("name") })
+                            .put("title", stream.optString("title"))
+                            .put("addonId", addon.optString("id"))
+                            .put("addonName", addon.optString("name"))
+                            .put("addonLanguage", addon.optString("resolvedLanguage", "multi"))
+                            .put("isDirectHttp", url.startsWith("http://") || url.startsWith("https://"))
+                            .put("notWebReady", stream.optJSONObject("behaviorHints")?.optBoolean("notWebReady", false) ?: false)
+                            .put("proxyHeaders", proxyHeaders?.let { headers ->
+                                JSONObject().apply {
+                                    headers.keys().forEach { key ->
+                                        if (key.equals("referer", true) || key.equals("user-agent", true) ||
+                                            key.equals("origin", true) || key.equals("accept", true)
+                                        ) {
+                                            put(key, headers.optString(key))
+                                        }
+                                    }
+                                }.takeIf { it.length() > 0 }
+                            } ?: JSONObject.NULL)
+                            .put("seeders", seeders ?: JSONObject.NULL)
+                            .put("sizeLabel", size ?: JSONObject.NULL)
+                            .put("trackers", JSONArray(trackers.take(12)))
+                            .put("behaviorHints", stream.optJSONObject("behaviorHints") ?: JSONObject())
+                    )
+                }
+                out
             }
+        }
+        val streams = JSONArray()
+        try {
+            val futures = addonPool.invokeAll(tasks, 10, TimeUnit.SECONDS)
+            for (future in futures) {
+                runCatching { future.get() }.getOrNull()?.forEach { streams.put(it) }
+            }
+        } catch (_: Exception) {
+            // return what we have
         }
         return json(Response.Status.OK, JSONObject().put("streams", streams))
     }
@@ -794,7 +1320,7 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
             val resources = addon.optJSONArray("resources") ?: continue
             if (!supportsResource(resources, "subtitles")) continue
             val payload = fetchJson(
-                addonBase(addon.optString("manifestUrl")) + "/subtitles/" + encode(type) + "/" + encode(id)
+                addonBase(addon.optString("manifestUrl")) + "/subtitles/" + encode(type) + "/" + encode(id) + ".json"
             ) ?: continue
             val list = payload.optJSONArray("subtitles") ?: continue
             for (index in 0 until list.length()) {
@@ -843,21 +1369,40 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
 
     // --- HTTP helpers -----------------------------------------------------
 
-    private fun fetchJson(url: String, timeoutMs: Int = 8000): JSONObject? = try {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = timeoutMs
-            readTimeout = timeoutMs
-            requestMethod = "GET"
-            setRequestProperty("User-Agent", "SavanoCine/${BuildConfig.VERSION_NAME} (Android)")
-            setRequestProperty("Accept", "application/json")
+    private val jsonCache = HashMap<String, Pair<Long, JSONObject>>()
+
+    private fun fetchJsonCached(url: String, ttlMs: Long = 300_000L, timeoutMs: Int = 8000): JSONObject? {
+        val now = System.currentTimeMillis()
+        synchronized(jsonCache) {
+            val hit = jsonCache[url]
+            if (hit != null && now - hit.first < ttlMs) return hit.second
         }
-        val code = connection.responseCode
-        val text = (if (code in 200..299) connection.inputStream else connection.errorStream)
-            ?.bufferedReader()?.use { it.readText() }
-        connection.disconnect()
-        text?.let { runCatching { JSONObject(it) }.getOrNull() }
-    } catch (_: Exception) {
-        null
+        val fresh = fetchJson(url, timeoutMs) ?: return null
+        synchronized(jsonCache) {
+            if (jsonCache.size > 120) jsonCache.clear()
+            jsonCache[url] = now to fresh
+        }
+        return fresh
+    }
+
+    private fun fetchJson(url: String, timeoutMs: Int = 8000): JSONObject? {
+        return try {
+            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = timeoutMs
+                readTimeout = timeoutMs
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", BROWSER_UA)
+                setRequestProperty("Accept", "application/json")
+            }
+            val code = connection.responseCode
+            val text = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                ?.bufferedReader()?.use { it.readText() }
+            connection.disconnect()
+            if (text == null || text.length > 4_000_000) return null
+            runCatching { JSONObject(text) }.getOrNull()
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
@@ -872,31 +1417,30 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
     }
 
     /** Starts the server, retrying on the next port if the default one is busy. */
-    fun startLocal(): Int {
-        var candidate = DEFAULT_PORT
-        var lastError: Exception? = null
-        while (candidate < DEFAULT_PORT + 5) {
-            try {
-                start(2500, false)
-                return candidate
-            } catch (error: Exception) {
-                lastError = error
-                candidate += 1
-            }
-        }
-        throw lastError ?: IllegalStateException("Não foi possível iniciar o servidor local.")
-    }
-
     fun shutdown() {
+        runCatching { addonPool.shutdownNow() }
         store.close()
         stop()
     }
 
     companion object {
         const val DEFAULT_PORT = 4174
+
+        fun tokenFor(context: Context): String {
+            val prefs = context.getSharedPreferences("savano_local_auth", Context.MODE_PRIVATE)
+            val existing = prefs.getString("token", null)
+            if (!existing.isNullOrBlank()) return existing
+            val bytes = ByteArray(24)
+            SecureRandom().nextBytes(bytes)
+            val created = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            prefs.edit().putString("token", created).apply()
+            return created
+        }
         private const val CINEMETA_BASE = "https://v3-cinemeta.strem.io"
+        private const val BROWSER_UA =
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
         private const val MAX_ARTWORK_ENTRIES = 64
         private const val MAX_ARTWORK_BYTES = 4 * 1024 * 1024
-        private val PRIVATE_HOSTS = listOf("localhost", "127.0.0.1", "10.0.0.0", "192.168.0.0", "169.254.169.254")
+        private const val MAX_ARTWORK_TOTAL = 64L * 1024 * 1024
     }
 }

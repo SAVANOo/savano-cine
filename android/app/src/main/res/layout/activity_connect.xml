@@ -32,7 +32,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:gravity="center"
-            android:text="Conecte ao servidor aberto no seu PC (mesmo Wi-Fi ou link de túnel)"
+            android:text="Use no próprio celular (sem PC) ou conecte a um servidor/túnel"
             android:textColor="#B8B5B0"
             android:textSize="13sp" />
 
@@ -47,7 +47,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Endereço do Servidor"
+                android:text="Avançado: endereço do servidor no PC"
                 android:textColor="#FAFAF9"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -73,7 +73,7 @@
                 android:layout_height="48dp"
                 android:layout_marginTop="14dp"
                 android:backgroundTint="#F59E0B"
-                android:text="Conectar ao Servidor"
+                android:text="Conectar ao servidor (opcional)"
                 android:textAllCaps="false"
                 android:textColor="#090A0D"
                 android:textStyle="bold" />
@@ -83,10 +83,10 @@
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:layout_marginTop="10dp"
-                android:backgroundTint="#1F232C"
-                android:text="Abrir sem PC (modo local)"
+                android:backgroundTint="#F59E0B"
+                android:text="Usar no celular (recomendado)"
                 android:textAllCaps="false"
-                android:textColor="#F59E0B"
+                android:textColor="#090A0D"
                 android:textStyle="bold" />
 
             <TextView

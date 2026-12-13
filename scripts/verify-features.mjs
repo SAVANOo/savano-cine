@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHmac } from 'node:crypto'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
@@ -10,6 +11,7 @@ const databasePath = path.resolve(root, '..', 'data', 'catalog.db')
 const database = new DatabaseSync(databasePath)
 
 let pinCookie = ''
+let sessionCookie = ''
 
 async function ensurePinCookie() {
   if (pinCookie) return
@@ -22,12 +24,18 @@ async function ensurePinCookie() {
   const setCookie = res.headers.get('set-cookie') || ''
   const match = setCookie.match(/sc_pin_ok=[^;]+/)
   if (match) pinCookie = match[0]
+  const admin = database.prepare('SELECT id FROM profiles WHERE is_admin = 1 LIMIT 1').get()
+  const secret = database.prepare("SELECT value FROM app_settings WHERE key = 'session_secret'").get()?.value
+  if (admin?.id && secret) {
+    const signature = createHmac('sha256', secret).update(`session:${admin.id}`).digest('base64url')
+    sessionCookie = `sc_profile_session=${encodeURIComponent(admin.id)}.${signature}`
+  }
 }
 
 async function api(pathname, options = {}) {
   await ensurePinCookie()
   const existingCookie = options.headers?.Cookie || options.headers?.cookie || ''
-  const combinedCookie = [pinCookie, existingCookie].filter(Boolean).join('; ')
+  const combinedCookie = [pinCookie, sessionCookie, existingCookie].filter(Boolean).join('; ')
   const response = await fetch(`${baseUrl}${pathname}`, {
     signal: AbortSignal.timeout(5000),
     ...options,
@@ -275,6 +283,30 @@ try {
   assert.equal(rightUnlock.status, 200)
   assert.equal(rightUnlock.body?.unlocked, true)
   console.log('PASS senha por perfil e contador watchedCount validados')
+
+  // 11. PIN do túnel reflete o modo e exige confirmação de risco
+  const pinStatus = await api('/api/auth/pin')
+  assert.equal(pinStatus.status, 200)
+  assert.equal(typeof pinStatus.body?.required, 'boolean')
+  assert.ok(['app', 'env', 'default', 'off'].includes(pinStatus.body?.source))
+  assert.ok(['local', 'exposed'].includes(pinStatus.body?.mode))
+  assert.equal(typeof pinStatus.body?.defaultPinInUse, 'boolean')
+  assert.equal('pin' in (pinStatus.body || {}), false)
+
+  const disableWithoutRisk = await api('/api/auth/pin', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin: 'off' }),
+  })
+  assert.equal(disableWithoutRisk.status, 400)
+
+  const weakPin = await api('/api/auth/pin', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin: '12', confirmRisk: true }),
+  })
+  assert.equal(weakPin.status, 400)
+  console.log('PASS PIN do túnel reflete o modo e exige confirmação de risco')
 } finally {
   database.prepare('DELETE FROM artwork_candidates WHERE id = ?').run(tempIds.candidateId)
   for (const profileId of tempIds.profiles) {

@@ -167,3 +167,52 @@ Referências a incorporar (`Rule 8.5` do playbook): `motionsites.ai` / MotionSit
 | `PlayerTrackMenu.tsx` | Popover duas colunas com toggle direto sem animação bloqueante | Conforme (`<= 200ms`) |
 | `Sidebar.tsx` | `SPRING_TACTILE` nas abas + `transition-all duration-300` no header sticky | Manter `SPRING_TACTILE`; restringir `transition-all` para `transition-colors` em futuras refatorações |
 | `ProfileGate.tsx` | `STAGGER_CONTAINER` / `SPRING_TACTILE` + `.sc-cinema-beam` (`transform`/`opacity`) | Conforme e protegido por `prefers-reduced-motion` |
+
+---
+
+## 9. Ciclo 7 — Experiência Mobile "Sem PC" (2026-12-13, `Rule 3.1`)
+
+**Origem:** uso real do APK no celular (sem PC). Diagnóstico completo em
+[`docs/experiencia-mobile-sem-pc.md`](experiencia-mobile-sem-pc.md).
+
+### 9.1 Achados que justificam o ciclo
+
+| Achado | Evidência | Impacto |
+| --- | --- | --- |
+| Roteiro desktop-first (tecla `C`, `.env`, `Ctrl+K`) | `UnlockGuideModal.tsx:82-158`, `AppFooter.tsx:35-38`, `OnboardingTour.tsx:17,24` | Usuário mobile não consegue concluir os passos |
+| Chaves opcionais só via `.env` | `UnlockGuideModal.tsx:16-19,124-140`; sem endpoint/UI de configuração | Recurso inacessível no APK |
+| PT-BR derruba o painel e "Recarregar" faz loop | `StremioAddonsPanel.tsx` sem normalização defensiva; `ErrorBoundary.tsx:19-35` só recarrega | Abandono no meio da configuração |
+| Catálogo aparece sem fonte | `public/addons-referencia.json` só tem metadados/legendas; `AddonDetailView.tsx:1103`; `LocalServer.kt:776` descarta torrent no APK lite | Expectativa quebrada: "não acha fontes" |
+| Roteiro sem checkpoints | `UnlockGuideModal` só mostra contagem de addons; nenhum estado de etapa | Retrabalho e sensação de progresso zero |
+| Senha de perfil decorativa no modo local | `LocalStore.kt:20-38` sem coluna de senha; `/api/profiles` ignora `password`; `unlock` sempre `ok` | Segurança falsa; PIN `4321` no lugar errado |
+| Métricas mobile descartadas | `LocalServer.kt:169` responde `ok` sem persistir; painel só no Admin do PC | Impossível entender a jornada real |
+| Seletor SAF sem explicação | `MainActivity.kt:81-96`; botão único em `App.tsx:1885-1892` | Passo "galeria → Concluir" confuso |
+| Entrada PC-first | `ConnectActivity.kt:143` (IP fixo) e layout com servidor em destaque | O app parece exigir PC |
+
+### 9.2 Decisões de produto
+
+1. **Local-first:** celular é o caminho principal; PC/túnel é "Avançado".
+2. **Roteiro com checkpoints calculados do estado** (addons de metadados, fonte de vídeo,
+   pasta/galeria, chaves, proteção do perfil), com etapa concluída em verde e abertura na
+   primeira pendente.
+3. **BYOK in-app mascarado/criptografado** (sem `.env` no mobile), com status e teste de chave.
+4. **Separar catálogo de fonte:** badge "sem fonte", CTA para instalar fonte HTTP (curadoria
+   pessoal, respeitando `docs/addons-politica.md`) e aviso de torrent no APK lite.
+5. **Senha de perfil real** (hash + migração local) e **PIN `4321` opcional** (só para túnel).
+6. **Diagnóstico embutido:** telemetria/erros no SQLite on-device + exportar/compartilhar,
+   com opt-in para envio remoto.
+7. **SAF humanizado:** pré-explicador do seletor Android, MediaStore como caminho primário e
+   estado de sucesso com trocar/remover pasta.
+
+### 9.3 Cartões
+
+`MC-01…MC-12` em [`docs/kanban.md`](kanban.md) (P0: MC-01 a MC-06; P1: MC-07 a MC-10;
+P2: MC-11 e MC-12).
+
+### 9.4 Auditoria proativa (além dos sintomas)
+
+A varredura adicional encontrou bugs de paridade no modo local, riscos de segurança
+(servidor local exposto na rede, bridge JS em modo remoto, sessão de perfil forjável) e
+dívidas de engenharia. Detalhes e evidências em
+[`docs/experiencia-mobile-sem-pc.md`](experiencia-mobile-sem-pc.md) §7; cartões `MC-13…MC-30`
+no mesmo quadro.

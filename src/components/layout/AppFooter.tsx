@@ -32,7 +32,7 @@ export function AppFooter({ sources, version }: AppFooterProps) {
         online
       </p>
 
-      <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5" aria-label="Atalhos de teclado">
+      <ul className="hidden flex-wrap items-center gap-x-4 gap-y-1.5 pointer-coarse:hidden sm:flex" aria-label="Atalhos de teclado">
         <li><kbd className="rounded-md border border-[var(--sc-border-strong)] bg-[var(--sc-bg-elevated)] px-1.5 py-0.5 font-mono">/</kbd> Buscar</li>
         <li><kbd className="rounded-md border border-[var(--sc-border-strong)] bg-[var(--sc-bg-elevated)] px-1.5 py-0.5 font-mono">Ctrl K</kbd> Comandos</li>
         <li><kbd className="rounded-md border border-[var(--sc-border-strong)] bg-[var(--sc-bg-elevated)] px-1.5 py-0.5 font-mono">F</kbd> Tela cheia no player</li>

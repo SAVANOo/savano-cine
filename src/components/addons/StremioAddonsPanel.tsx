@@ -6,17 +6,38 @@ import type { PlayableMedia } from '../../domain/uiHelpers'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { ReferralAddonsModal } from './ReferralAddonsModal'
+import { fetchWithTimeout } from '../../domain/http'
+
+
+function normalizeAddon(addon: StremioAddonDescriptor): StremioAddonDescriptor {
+  const resources = Array.isArray(addon?.resources)
+    ? addon.resources.filter((entry): entry is string => typeof entry === 'string')
+    : []
+  const catalogs = Array.isArray(addon?.catalogs) ? addon.catalogs.filter((entry) => entry && typeof entry === 'object') : []
+  const types = Array.isArray(addon?.types) ? addon.types.filter((entry): entry is string => typeof entry === 'string') : []
+  return {
+    ...addon,
+    // Addons with an incomplete manifest must never crash the manager (MC-04/MC-15).
+    manifestUrl: typeof addon?.manifestUrl === 'string' ? addon.manifestUrl.trim() : '',
+    resources,
+    catalogs,
+    types,
+    languageTag: addon.languageTag || 'auto',
+    resolvedLanguage: addon.resolvedLanguage || 'multi',
+    health: addon.health && typeof addon.health === 'object' ? addon.health : { status: 'unknown', avgMs: 0, failCount: 0 },
+  }
+}
 
 type StremioAddonsPanelProps = {
   onPlayStream?: (media: PlayableMedia) => void
+  localMode?: boolean
 }
 
 /** Stremio-compatible Addon manager focused on installing, toggling, and removing addons. */
-export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddonsPanelProps) {
+export function StremioAddonsPanel({ onPlayStream: _onPlayStream, localMode = false }: StremioAddonsPanelProps) {
   const [addons, setAddons] = useState<StremioAddonDescriptor[]>([])
   const [manifestUrl, setManifestUrl] = useState('')
   const [installing, setInstalling] = useState(false)
-  const [installingPack, setInstallingPack] = useState(false)
   const [langFilter, setLangFilter] = useState<'all' | 'pt-br' | 'multi' | 'en' | 'es'>('all')
   const [feedback, setFeedback] = useState('')
   const [debridProvider, setDebridProvider] = useState<'none' | 'realdebrid' | 'torbox' | 'alldebrid'>('none')
@@ -27,10 +48,10 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
 
   const loadAddons = useCallback(async () => {
     try {
-      const response = await fetch('/api/addons')
+      const response = await fetchWithTimeout('/api/addons')
       if (!response.ok) return
       const data: StremioAddonDescriptor[] = await response.json()
-      setAddons(data)
+      setAddons(Array.isArray(data) ? data.map(normalizeAddon) : [])
     } catch {
       // ignore network error when API offline
     }
@@ -38,31 +59,33 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
 
   useEffect(() => {
     let active = true
-    fetch('/api/addons')
+    fetchWithTimeout('/api/addons')
       .then((res) => (res.ok ? res.json() : []))
       .then((data: StremioAddonDescriptor[]) => {
-        if (active) setAddons(data)
+        if (active) setAddons(Array.isArray(data) ? data.map(normalizeAddon) : [])
       })
       .catch(() => undefined)
-    fetch('/api/admin/debrid')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !data) return
-        if (data.provider) setDebridProvider(data.provider)
-        setDebridConfigured(Boolean(data.configured))
-      })
-      .catch(() => undefined)
+    if (!localMode) {
+      fetchWithTimeout('/api/admin/debrid')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!active || !data) return
+          if (data.provider) setDebridProvider(data.provider)
+          setDebridConfigured(Boolean(data.configured))
+        })
+        .catch(() => undefined)
+    }
     return () => {
       active = false
     }
-  }, [])
+  }, [localMode])
 
   async function handleInstall(event: FormEvent) {
     event.preventDefault()
     const cleanUrl = manifestUrl.trim().replace(/^stremio:\/\//i, 'https://')
     if (!cleanUrl) return
     const alreadyInstalled = addons.find(
-      (a) => a.manifestUrl.trim().toLowerCase() === cleanUrl.toLowerCase(),
+      (a) => (a.manifestUrl || '').trim().toLowerCase() === cleanUrl.toLowerCase(),
     )
     if (alreadyInstalled) {
       setFeedback(`O addon "${alreadyInstalled.name}" já está instalado na sua lista!`)
@@ -71,10 +94,10 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
     setInstalling(true)
     setFeedback('')
     try {
-      const response = await fetch('/api/addons', {
+      const response = await fetchWithTimeout('/api/addons', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ manifestUrl: manifestUrl.trim() }),
+        body: JSON.stringify({ manifestUrl: (manifestUrl || '').trim() }),
       })
       const payload = await response.json().catch(() => null)
       if (!response.ok) {
@@ -93,76 +116,46 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
 
   async function toggleAddon(addon: StremioAddonDescriptor) {
     try {
-      const response = await fetch(`/api/addons/${encodeURIComponent(addon.id)}`, {
+      const response = await fetchWithTimeout(`/api/addons/${encodeURIComponent(addon.id)}?enabled=${!addon.enabled ? 'true' : 'false'}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ enabled: !addon.enabled }),
       })
       if (response.ok) await loadAddons()
+      else setFeedback('Não foi possível alterar este addon.')
     } catch {
-      // ignore
+      setFeedback('Falha de rede ao alterar o addon.')
     }
   }
 
   async function removeAddon(addonId: string) {
     try {
-      const response = await fetch(`/api/addons/${encodeURIComponent(addonId)}`, { method: 'DELETE' })
+      const response = await fetchWithTimeout(`/api/addons/${encodeURIComponent(addonId)}`, { method: 'DELETE' })
       if (response.ok) await loadAddons()
+      else setFeedback('Não foi possível remover este addon.')
     } catch {
-      // ignore
+      setFeedback('Falha de rede ao remover o addon.')
     }
   }
 
   async function updateAddonLanguage(addon: StremioAddonDescriptor, languageTag: 'auto' | 'pt-br' | 'en' | 'es' | 'multi') {
     try {
-      const response = await fetch(`/api/addons/${encodeURIComponent(addon.id)}`, {
+      const response = await fetchWithTimeout(`/api/addons/${encodeURIComponent(addon.id)}?languageTag=${encodeURIComponent(languageTag)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ languageTag }),
       })
       if (response.ok) await loadAddons()
+      else setFeedback('Não foi possível salvar o idioma do addon.')
     } catch {
-      // ignore
+      setFeedback('Falha de rede ao salvar o idioma.')
     }
-  }
-
-  async function installPtBrPack() {
-    const pack = [
-      { label: 'FenixFlix', url: 'https://fenixflix.fenixhub.online/manifest.json' },
-      { label: 'King Cine', url: 'https://cf2d369ae40b-ivadz-piloto.baby-beamup.club/manifest.json' },
-      { label: 'Mico-Leão Dublado', url: 'https://27a5b2bfe3c0-stremio-brazilian-addon.baby-beamup.club/manifest.json' },
-      { label: 'OpenSubtitles v3', url: 'https://opensubtitles-v3.strem.io/manifest.json' },
-    ]
-    const pending = pack.filter(
-      (item) => !addons.some((a) => a.manifestUrl.trim().toLowerCase() === item.url.toLowerCase()),
-    )
-    if (pending.length === 0) {
-      setFeedback('Todas as fontes do Pacote PT-BR já estão instaladas!')
-      return
-    }
-    setInstallingPack(true)
-    let installedCount = 0
-    for (const item of pending) {
-      try {
-        const res = await fetch('/api/addons', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ manifestUrl: item.url }),
-        })
-        if (res.ok) installedCount += 1
-      } catch {
-        // continue next addon
-      }
-    }
-    setInstallingPack(false)
-    setFeedback(`Pacote PT-BR: ${installedCount} fonte(s) instalada(s).`)
-    await loadAddons()
   }
 
   async function upgradeAddon(addon: StremioAddonDescriptor) {
     setFeedback(`Atualizando manifesto de ${addon.name}...`)
     try {
-      const res = await fetch(`/api/addons/${encodeURIComponent(addon.id)}/upgrade`, { method: 'POST' })
+      const res = await fetchWithTimeout(`/api/addons/${encodeURIComponent(addon.id)}/upgrade`, { method: 'POST' })
       const body = await res.json().catch(() => null)
       if (!res.ok) {
         setFeedback(body?.error || 'Falha ao atualizar addon.')
@@ -193,28 +186,13 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
               <Globe className="h-3.5 w-3.5" />
               Addons de referência
             </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={installingPack}
-              onClick={() => void installPtBrPack()}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {installingPack ? 'Instalando Pacote PT-BR...' : 'Instalar Pacote PT-BR'}
-            </Button>
             {[
-              { label: 'FenixFlix (PT-BR HTTP)', url: 'https://fenixflix.fenixhub.online/manifest.json' },
-              { label: 'King Cine (PT-BR HTTP)', url: 'https://cf2d369ae40b-ivadz-piloto.baby-beamup.club/manifest.json' },
-              { label: 'Mico-Leão Dublado (PT-BR Torrent)', url: 'https://27a5b2bfe3c0-stremio-brazilian-addon.baby-beamup.club/manifest.json' },
-              { label: 'TorrentsDB (Global 4K/Séries)', url: 'https://torrentsdb.com/manifest.json' },
               { label: 'OpenSubtitles v3 (Legendas PT-BR)', url: 'https://opensubtitles-v3.strem.io/manifest.json' },
-              { label: 'Streaming Catalogs', url: 'https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club/manifest.json' },
               { label: 'Cinemeta', url: 'https://v3-cinemeta.strem.io/manifest.json' },
               { label: 'Anime Kitsu', url: 'https://anime-kitsu.strem.fun/manifest.json' },
             ].map((preset) => {
               const isInstalled = addons.some(
-                (a) => a.manifestUrl.trim().toLowerCase() === preset.url.toLowerCase(),
+                (a) => (a.manifestUrl || '').trim().toLowerCase() === preset.url.toLowerCase(),
               )
               return (
                 <Button
@@ -394,7 +372,8 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
         )}
       </div>
 
-      {/* Optional Debrid Integration */}
+      {/* Optional Debrid Integration (requires the PC server) */}
+      {!localMode && (
       <div className="rounded-[var(--sc-radius-lg)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-elevated)] p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -434,7 +413,7 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
             variant="primary"
             onClick={async () => {
               setDebridStatusMsg('')
-              const res = await fetch('/api/admin/debrid', {
+              const res = await fetchWithTimeout('/api/admin/debrid', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ provider: debridProvider, token: debridToken }),
@@ -456,6 +435,7 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream }: StremioAddon
           <p className="mt-2 mb-0 text-xs text-emerald-400">{debridStatusMsg}</p>
         )}
       </div>
+      )}
 
       <ReferralAddonsModal
         open={referralOpen}

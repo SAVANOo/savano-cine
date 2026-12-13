@@ -14,35 +14,35 @@ const SAVANO_TOUR_STEPS: TourStep[] = [
     title: 'Busca Unificada',
     description:
       'Pesquise filmes, séries ou gêneros em um só lugar. A busca consulta seu Acervo Local e todos os Addons Online simultaneamente.',
-    hint: 'Dica: pressione a tecla "/" a qualquer momento para focar na busca.',
+    hint: 'Dica: toque na barra de busca para pesquisar em todo o acervo.',
   },
   {
     selector: '[data-tour="nav-links"]',
     title: 'Navegação e Catálogos',
     description:
       'Alterne rapidamente entre Início, Continue assistindo, Acervo Local, Filmes e Séries com carrosséis por gênero.',
-    hint: 'Dica: você pode recolher o menu e passar o mouse na borda esquerda para abri-lo.',
+    hint: 'Dica: toque no menu ☰ para abrir a navegação completa.',
   },
   {
     selector: '[data-tour="nav-online"]',
     title: 'Acervo Online & Fontes',
     description:
       'Explore catálogos dos seus addons Stremio, veja bandeiras de idioma nas fontes e troque de fonte dentro do próprio player mantendo seu tempo.',
-    hint: 'Clique em qualquer título online para ver as fontes agrupadas e legendas.',
+    hint: 'Toque em qualquer título online para ver as fontes agrupadas e legendas.',
   },
   {
     selector: '[data-tour="nav-surprise"]',
     title: 'Me Surpreenda',
     description:
       'Não sabe o que assistir? Escolha um clima ou descreva o estilo de filme/série e sorteie uma sugestão na hora.',
-    hint: 'Experimente digitar palavras como "alienígena", "comédia" ou "suspense".',
+    hint: 'Abra o menu ☰ → Me Surpreenda e escolha um clima ou descreva o estilo.',
   },
   {
     selector: '[data-tour="profile-theme"]',
     title: 'Seu Perfil e Tema',
     description:
       'Seu progresso, avaliações e Minha Lista são salvos só para este perfil. Você também pode personalizar o tema visual aqui embaixo.',
-    hint: 'Você pode rever este tutorial quando quiser pelo botão "Tutorial" no rodapé do menu.',
+    hint: 'Toque no seu avatar no topo para trocar de perfil, tema ou rever o tutorial.',
   },
 ]
 
@@ -67,7 +67,19 @@ export function OnboardingTour({ open, onClose }: OnboardingTourProps) {
 
   const measureTarget = useCallback(() => {
     if (!open || !activeStep) return
-    const el = document.querySelector(activeStep.selector) as HTMLElement | null
+    const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
+    const candidates = [activeStep.selector, coarse ? '[data-tour="mobile-menu"]' : '', '[data-tour="search-bar"]']
+    let el: HTMLElement | null = null
+    for (const selector of candidates) {
+      if (!selector) continue
+      const found = document.querySelector(selector) as HTMLElement | null
+      if (!found) continue
+      const box = found.getBoundingClientRect()
+      if (box.width > 0 && box.height > 0) {
+        el = found
+        break
+      }
+    }
     if (!el) {
       setTargetRect(null)
       return

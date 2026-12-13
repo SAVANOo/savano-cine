@@ -66,6 +66,7 @@ type SidebarProps = {
   gamepadConnected?: boolean
   theme: 'dark' | 'light' | 'momolada'
   onChangeTheme: (theme: 'dark' | 'light' | 'momolada') => void
+  localMode?: boolean
 }
 
 /**
@@ -98,6 +99,7 @@ export function Sidebar({
   gamepadConnected,
   theme,
   onChangeTheme,
+  localMode = false,
 }: SidebarProps) {
   const [cabinOpen, setCabinOpen] = useState(false)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
@@ -199,7 +201,7 @@ export function Sidebar({
     { key: 'Online' as const, label: 'Acervo Online', shortLabel: 'Online', icon: Globe },
     { key: 'Descobrir' as const, label: 'Me Surpreenda', shortLabel: 'Me Surpreenda', icon: Sparkles },
     { key: 'Social' as const, label: 'Comunidade', shortLabel: 'Comunidade', icon: Users },
-  ]
+  ].filter((item) => !localMode || (item.key !== 'Descobrir' && item.key !== 'Social'))
 
   const renderCabinPanelContent = (isMobile = false) => (
     <div className="flex flex-col gap-3">
@@ -456,15 +458,17 @@ export function Sidebar({
           <RefreshCw className="h-3.5 w-3.5" />
           {refreshing ? 'Atualizando...' : 'Atualizar'}
         </button>
-        <button
-          type="button"
-          onClick={() => setAddingSource((value) => !value)}
-          title="Adicionar fonte"
-          className="flex items-center gap-1 rounded-[var(--sc-radius-sm)] px-2 py-1.5 text-xs text-[var(--sc-text-secondary)] hover:bg-[var(--sc-bg-surface)] hover:text-[var(--sc-text-primary)] cursor-pointer"
-        >
-          <FolderPlus className="h-3.5 w-3.5" />
-          Fonte
-        </button>
+        {!localMode && (
+          <button
+            type="button"
+            onClick={() => setAddingSource((value) => !value)}
+            title="Adicionar fonte"
+            className="flex items-center gap-1 rounded-[var(--sc-radius-sm)] px-2 py-1.5 text-xs text-[var(--sc-text-secondary)] hover:bg-[var(--sc-bg-surface)] hover:text-[var(--sc-text-primary)] cursor-pointer"
+          >
+            <FolderPlus className="h-3.5 w-3.5" />
+            Fonte
+          </button>
+        )}
         {onStartTour && (
           <button
             type="button"
@@ -482,7 +486,7 @@ export function Sidebar({
         )}
       </div>
 
-      {addingSource && (
+      {addingSource && !localMode && (
         <form
           className="flex flex-col gap-2 rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] p-2.5"
           onSubmit={submitSource}
@@ -523,6 +527,7 @@ export function Sidebar({
             type="button"
             onClick={() => setMobileDrawerOpen(true)}
             aria-label="Abrir menu"
+            data-tour="mobile-menu"
             className="flex h-11 w-11 items-center justify-center rounded-[var(--sc-radius-md)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] text-[var(--sc-text-primary)] cursor-pointer"
           >
             <Menu className="h-5 w-5" />
@@ -554,6 +559,7 @@ export function Sidebar({
             type="button"
             onClick={() => setMobileDrawerOpen(true)}
             aria-label={`Perfil ativo: ${activeProfile.name}`}
+            data-tour="profile-theme"
             className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-[var(--sc-radius-sm)] border border-[var(--sc-border-subtle)] cursor-pointer"
             style={{ background: activeStyle.background }}
           >

@@ -58,7 +58,8 @@ import {
   mediaSources as mockSources,
   profiles as mockProfiles,
 } from './data/mockCatalog'
-import type { LibraryItem, MediaSource, Profile, ReviewItem } from './domain/catalog'
+import type { LibraryItem, MediaKind, MediaSource, Profile, ReviewItem } from './domain/catalog'
+import { proxiedArtwork } from './domain/artworkProxy'
 import { useGamepadNavigation } from './hooks/useGamepadNavigation'
 import { useOnlineCatalogDiscovery } from './hooks/useOnlineCatalogDiscovery'
 import {
@@ -67,6 +68,7 @@ import {
   type PlayableMedia,
 } from './domain/uiHelpers'
 import { installGlobalTelemetry, setTelemetryProfile, trackNavigation } from './domain/telemetry'
+import { fetchWithTimeout } from './domain/http'
 
 function readCachedCatalog(profileId: string): LibraryItem[] | null {
   try {
@@ -175,6 +177,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [unlockGuideOpen, setUnlockGuideOpen] = useState(false)
   const [installedAddonCount, setInstalledAddonCount] = useState(0)
+  const [hasStreamSource, setHasStreamSource] = useState(false)
   const [guideDismissVersion, setGuideDismissVersion] = useState(0)
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
 
@@ -255,12 +258,19 @@ export function App() {
   const getProfileSessionCookie = () => {
     if (typeof document === 'undefined') return ''
     const match = document.cookie.match(/(?:^|;\s*)sc_profile_session=([^;]+)/)
-    return match ? decodeURIComponent(match[1]) : ''
+    if (!match) return ''
+    const raw = decodeURIComponent(match[1])
+    const cut = raw.lastIndexOf('.')
+    return cut > 0 ? raw.slice(0, cut) : raw
   }
 
-  const setProfileSessionCookie = (profileId: string) => {
-    if (typeof document === 'undefined') return
-    document.cookie = `sc_profile_session=${encodeURIComponent(profileId)}; Max-Age=86400; Path=/; SameSite=Lax`
+  const setProfileSessionCookie = async (profileId: string, password?: string) => {
+    if (typeof window === 'undefined') return
+    await fetchWithTimeout('/api/session/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profileId, password: password || undefined }),
+    }).catch(() => undefined)
   }
 
   const initialCookieProfile = getProfileSessionCookie()
@@ -333,6 +343,7 @@ export function App() {
     deviceLibrary?: boolean
     safLibrary?: boolean
     nativePlayer?: boolean
+    mode?: string
   } | null>(null)
   const [deviceScanning, setDeviceScanning] = useState(false)
 
@@ -363,7 +374,7 @@ export function App() {
     if (item?.kind === 'Série' && item.hasNewEpisode && activeProfileId) {
       const totalEps = (item.seasons ?? []).reduce((sum, s) => sum + s.episodes.length, 0)
       if (totalEps > 0) {
-        void fetch('/api/watchlist/seen-episodes', {
+        void fetchWithTimeout('/api/watchlist/seen-episodes', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ profileId: activeProfileId, targetId: item.id, episodeCount: totalEps }),
@@ -373,8 +384,8 @@ export function App() {
   }, [activeProfileId])
 
   const completeProfileSwitch = useCallback(
-    (nextId: string) => {
-      setProfileSessionCookie(nextId)
+    async (nextId: string) => {
+      await setProfileSessionCookie(nextId)
       try {
         localStorage.setItem('savano-cine-last-profile', nextId)
       } catch {
@@ -414,14 +425,29 @@ export function App() {
         setUnlockError('')
         return
       }
-      completeProfileSwitch(nextId)
+      void completeProfileSwitch(nextId)
     },
     [completeProfileSwitch, profiles, unlockedProfiles],
   )
 
   useEffect(() => {
+    let active = true
+    fetchWithTimeout('/api/session', {}, 8000)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { authenticated?: boolean } | null) => {
+        if (!active || !data || data.authenticated !== false) return
+        setActiveProfileId('')
+        setProfileGateOpen(true)
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
     installGlobalTelemetry()
-    fetch('/api/auth/pin')
+    fetchWithTimeout('/api/auth/pin')
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { required?: boolean; authenticated?: boolean } | null) => {
         if (data?.required && !data.authenticated) {
@@ -465,7 +491,7 @@ export function App() {
   }, [activeProfileId, pinLocked, profileGateOpen, profiles])
 
   useEffect(() => {
-    fetch('/api/player/capabilities')
+    fetchWithTimeout('/api/player/capabilities')
       .then((res) => (res.ok ? res.json() : null))
       .then(setPlayerCapabilities)
       .catch(() => undefined)
@@ -482,7 +508,7 @@ export function App() {
     Promise.resolve()
       .then(() => {
         if (!cancelled) setKindAddonLoading(true)
-        return fetch('/api/addons')
+        return fetchWithTimeout('/api/addons')
       })
       .then((res) => (res.ok ? res.json() : null))
       .then(async (addonsPayload: { addons?: Array<{ id: string; name: string; enabled: boolean; catalogs?: Array<{ id: string; type: string; name?: string }> }> } | null) => {
@@ -506,7 +532,7 @@ export function App() {
           selected.map(async (pick) => {
             try {
               const params = new URLSearchParams({ type: targetType, id: pick.catalogId })
-              const r = await fetch(`/api/addons/${encodeURIComponent(pick.addonId)}/catalog?${params.toString()}`)
+              const r = await fetchWithTimeout(`/api/addons/${encodeURIComponent(pick.addonId)}/catalog?${params.toString()}`)
               if (!r.ok) return null
               const data = (await r.json()) as { metas?: AddonMetaSummary[] }
               const items = (data.metas || []).filter((m) => Boolean(m.poster)).slice(0, 18)
@@ -533,7 +559,7 @@ export function App() {
   }, [activeKind])
 
   const refreshReview = useCallback(() => {
-    fetch('/api/review')
+    fetchWithTimeout('/api/review')
       .then(async (res) => {
         if (!res.ok) {
           const body = await res.json().catch(() => null)
@@ -549,14 +575,14 @@ export function App() {
   }, [])
 
   const refreshHistory = useCallback(() => {
-    fetch('/api/catalog/history')
+    fetchWithTimeout('/api/catalog/history')
       .then((res) => (res.ok ? res.json() : Promise.reject(res)))
       .then(setCatalogHistory)
       .catch(() => setCatalogHistory({ archived: [], titleChanges: [] }))
   }, [])
 
   const refreshArtworkCandidates = useCallback(() => {
-    fetch('/api/artwork/candidates')
+    fetchWithTimeout('/api/artwork/candidates')
       .then(async (res) => {
         if (!res.ok) {
           const body = await res.json().catch(() => null)
@@ -572,7 +598,7 @@ export function App() {
   }, [])
 
   const refreshProfiles = useCallback(() => {
-    fetch('/api/profiles')
+    fetchWithTimeout('/api/profiles')
       .then((res) => (res.ok ? res.json() : Promise.reject(res)))
       .then((items: Profile[]) => {
         if (items.length > 0) {
@@ -588,7 +614,7 @@ export function App() {
   }, [])
 
   const refreshCatalogAndSources = useCallback(() => {
-    fetch(`/api/library?profileId=${encodeURIComponent(activeProfileId)}`)
+    fetchWithTimeout(`/api/library?profileId=${encodeURIComponent(activeProfileId)}`)
       .then((res) => (res.ok ? res.json() : Promise.reject(res)))
       .then((items: LibraryItem[]) => {
         setCatalog(items)
@@ -601,7 +627,7 @@ export function App() {
       .catch(() => undefined)
       .finally(() => setCatalogLoading(false))
 
-    fetch('/api/sources')
+    fetchWithTimeout('/api/sources')
       .then((res) => (res.ok ? res.json() : Promise.reject(res)))
       .then((items) => {
         setSources(items)
@@ -609,7 +635,7 @@ export function App() {
       })
       .catch(() => setSourcesError('API indisponível no momento.'))
 
-    fetch(`/api/addons/progress?profileId=${encodeURIComponent(activeProfileId)}`)
+    fetchWithTimeout(`/api/addons/progress?profileId=${encodeURIComponent(activeProfileId)}`)
       .then((res) => (res.ok ? res.json() : []))
       .then((items) => setOnlineContinueItems(Array.isArray(items) ? items : []))
       .catch(() => setOnlineContinueItems([]))
@@ -622,7 +648,7 @@ export function App() {
     setDeviceScanning(true)
     setCatalogNotice('')
     try {
-      const res = await fetch('/api/library/scan', { method: 'POST' })
+      const res = await fetchWithTimeout('/api/library/scan', { method: 'POST' })
       const payload = (await res.json().catch(() => null)) as { count?: number; permission?: boolean } | null
       if (!res.ok) {
         setCatalogNotice('Não foi possível escanear o aparelho agora.')
@@ -647,7 +673,24 @@ export function App() {
 
   const deviceLibraryAvailable = Boolean(playerCapabilities?.deviceLibrary)
   const safLibraryAvailable = Boolean(playerCapabilities?.safLibrary)
+  const isLocalPlatform = playerCapabilities?.mode === 'android-local'
   const [safFolder, setSafFolder] = useState<string>('')
+
+  const forgetSafFolder = useCallback(async () => {
+    try {
+      await fetchWithTimeout('/api/saf/forget', { method: 'POST' }, 8000)
+      setSafFolder('')
+      setCatalogNotice('Pasta do celular removida do acervo.')
+      refreshCatalogAndSources()
+    } catch {
+      setCatalogNotice('Não foi possível remover a pasta agora.')
+    }
+  }, [refreshCatalogAndSources])
+
+  const openAndroidSettings = useCallback(() => {
+    const bridge = (window as unknown as { SavanoNative?: { openAppSettings?: () => void } }).SavanoNative
+    bridge?.openAppSettings?.()
+  }, [])
 
   const pickSafFolder = useCallback(() => {
     const bridge = (window as unknown as { SavanoNative?: { pickFolder?: () => void } }).SavanoNative
@@ -662,7 +705,7 @@ export function App() {
     if (!safLibraryAvailable) return
     let active = true
     const loadStatus = () => {
-      fetch('/api/saf/status')
+      fetchWithTimeout('/api/saf/status')
         .then((res) => (res.ok ? res.json() : null))
         .then((data: { hasFolder?: boolean; folder?: string | null } | null) => {
           if (active && data?.hasFolder) setSafFolder(data.folder || 'Pasta do aparelho')
@@ -691,7 +734,7 @@ export function App() {
   useEffect(() => {
     let active = true
     const poll = () => {
-      fetch('/api/catalog/refresh')
+      fetchWithTimeout('/api/catalog/refresh')
         .then((res) => (res.ok ? res.json() : null))
         .then((status: CatalogRefreshStatus | null) => {
           if (active && status) setCatalogRefresh(status)
@@ -845,10 +888,24 @@ export function App() {
   useEffect(() => {
     if (pinLocked || profileGateOpen || !activeProfileId) return
     let active = true
-    fetch('/api/addons')
+    fetchWithTimeout('/api/addons')
       .then((res) => (res.ok ? res.json() : []))
       .then((data) => {
-        if (active && Array.isArray(data)) setInstalledAddonCount(data.length)
+        if (!active || !Array.isArray(data)) return
+        setInstalledAddonCount(data.length)
+        setHasStreamSource(
+          data.some((addon: { enabled?: boolean; resources?: unknown }) => {
+            if (addon?.enabled === false) return false
+            const resources = Array.isArray(addon?.resources) ? addon.resources : []
+            return resources.some((entry) => {
+              if (typeof entry === 'string') return entry === 'stream'
+              if (entry && typeof entry === 'object' && 'name' in entry) {
+                return (entry as { name?: unknown }).name === 'stream'
+              }
+              return false
+            })
+          }),
+        )
       })
       .catch(() => undefined)
     return () => {
@@ -932,7 +989,7 @@ export function App() {
         return updated
       })
       try {
-        await fetch('/api/watchlist/toggle', {
+        await fetchWithTimeout('/api/watchlist/toggle', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ profileId: activeProfileId, targetType, targetId: item.id }),
@@ -949,7 +1006,7 @@ export function App() {
       const targetType = item.kind === 'Série' ? 'show' : 'movie'
       const targetId = item.kind === 'Série' ? item.id : item.mediaId || item.id
       try {
-        await fetch('/api/artwork/candidates/search', {
+        await fetchWithTimeout('/api/artwork/candidates/search', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ targetType, targetId }),
@@ -1078,7 +1135,7 @@ export function App() {
   useEffect(() => {
     if (pinLocked || profileGateOpen || !activeProfileId) return
     let cancelled = false
-    fetch(`/api/recommendations?profileId=${encodeURIComponent(activeProfileId)}&seed=${dailySeed}`)
+    fetchWithTimeout(`/api/recommendations?profileId=${encodeURIComponent(activeProfileId)}&seed=${dailySeed}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { items?: typeof apiRecommendations } | null) => {
         if (!cancelled && Array.isArray(data?.items) && data.items.length > 0) {
@@ -1108,6 +1165,51 @@ export function App() {
       .sort((a, b) => scoreHero(a.id) - scoreHero(b.id))
       .slice(0, 6)
   }, [catalog, dailySeed])
+
+  // MC-23: when the local library is empty (fresh device / no folder yet), the hero falls back to
+  // the addons' trending catalog so the home screen never opens blank in local mode.
+  const onlineHeroItems = useMemo<LibraryItem[]>(() => {
+    if (homeTrendingOnline.length === 0) return []
+    return homeTrendingOnline.slice(0, 6).map((item) => {
+      const kind: MediaKind = /series|anime|tv/i.test(item.type) ? 'Série' : 'Filme'
+      const poster = proxiedArtwork(item.poster) ?? undefined
+      return {
+        id: `addon:${item.addonName}:${item.id}`,
+        title: item.name,
+        kind,
+        meta: [item.releaseInfo, item.addonName].filter(Boolean).join(' · ') || 'Catálogo dos addons',
+        detail: item.description || '',
+        overview: item.description || undefined,
+        posterClass: 'from-amber-900/40 via-neutral-900 to-black',
+        artwork: { posterUrl: poster, source: poster ? 'tmdb' : 'none', verified: Boolean(poster) },
+        tags: hasStreamSource ? ['online'] : ['online', 'sem-fonte'],
+        sourceName: item.addonName,
+        sourceStatus: hasStreamSource ? 'online' : 'offline',
+      } satisfies LibraryItem
+    })
+  }, [homeTrendingOnline, hasStreamSource])
+
+  const heroSlides = useMemo<LibraryItem[]>(() => {
+    if (catalog.length > 0) return heroItems
+    return onlineHeroItems
+  }, [catalog.length, heroItems, onlineHeroItems])
+
+  // Online hero slides are metadata-only, so opening them reuses the addon detail flow.
+  const onlineHeroLookup = useMemo(() => {
+    const map = new Map<string, AddonMetaSummary>()
+    for (const item of homeTrendingOnline) {
+      map.set(`addon:${item.addonName}:${item.id}`, {
+        id: item.id,
+        type: item.type,
+        name: item.name,
+        poster: item.poster,
+        description: item.description || '',
+        releaseInfo: item.releaseInfo,
+        addonName: item.addonName,
+      })
+    }
+    return map
+  }, [homeTrendingOnline])
 
   const continueWatching = useMemo(
     () =>
@@ -1245,7 +1347,7 @@ export function App() {
     (entry: UnifiedCarouselItem) => {
       if (entry.source === 'local' && entry.localItem) {
         const target = entry.localItem
-        void fetch(
+        void fetchWithTimeout(
           `/api/progress?profileId=${encodeURIComponent(activeProfileId)}&mediaId=${encodeURIComponent(target.mediaId || target.id)}`,
           { method: 'DELETE' },
         )
@@ -1257,7 +1359,7 @@ export function App() {
       setOnlineContinueItems((prev) =>
         prev.filter((item) => String(item.mediaKey || item.contentKey || item.title) !== rawKey),
       )
-      void fetch(
+      void fetchWithTimeout(
         `/api/addons/progress?profileId=${encodeURIComponent(activeProfileId)}&mediaKey=${encodeURIComponent(rawKey)}`,
         { method: 'DELETE' },
       ).catch(() => undefined)
@@ -1470,7 +1572,7 @@ export function App() {
           if (!isActiveAdmin) return
           setActiveAddonItem(null)
           setSelectedShow(null)
-          setAdminTab('review')
+          setAdminTab(playerCapabilities?.mode === 'android-local' ? 'addons' : 'review')
           setAdminOpen(true)
         }}
         onOpenAddons={() => {
@@ -1484,7 +1586,7 @@ export function App() {
         onOpenUnlockGuide={() => setUnlockGuideOpen(true)}
         adminActive={adminOpen && isActiveAdmin}
         addonsActive={adminOpen && isActiveAdmin && adminTab === 'addons'}
-        onRefreshCatalog={() => void fetch('/api/catalog/refresh', { method: 'POST' })}
+        onRefreshCatalog={() => void fetchWithTimeout('/api/catalog/refresh', { method: 'POST' })}
         onSourceAdded={refreshCatalogAndSources}
         refreshing={catalogRefresh.state === 'running'}
         refreshStatus={
@@ -1498,13 +1600,14 @@ export function App() {
         gamepadConnected={Boolean(connectedGamepad)}
         theme={effectiveTheme}
         onChangeTheme={setTheme}
+        localMode={playerCapabilities?.mode === 'android-local'}
       />
 
       <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1640px] min-w-0 flex-1 px-4 py-5 outline-none sm:px-6 sm:py-6">
         {!guideDismissed && !adminOpen && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--sc-radius-md)] border border-[var(--sc-accent)]/40 bg-[var(--sc-accent-soft)] px-4 py-3">
             <p className="m-0 text-xs text-[var(--sc-text-primary)]">
-              <strong>Primeira vez por aqui?</strong> Siga o roteiro de 5 passos para instalar addons,
+              <strong>Primeira vez por aqui?</strong> Siga o roteiro de 6 passos para instalar addons,
               ativar legendas e liberar os recursos opcionais.
             </p>
             <div className="flex items-center gap-2">
@@ -1741,6 +1844,7 @@ export function App() {
               }}
               onRefreshAll={refreshCatalogAndSources}
               onPlayMedia={(media) => setSelectedMedia(media)}
+              localMode={playerCapabilities?.mode === 'android-local'}
             />
           </Suspense>
         ) : activeAddonItem ? (
@@ -1883,6 +1987,7 @@ export function App() {
                   </button>
                 ))}
                 {safLibraryAvailable && (
+                  <>
                   <button
                     type="button"
                     onClick={pickSafFolder}
@@ -1891,6 +1996,16 @@ export function App() {
                   >
                     {safFolder ? `Pasta: ${safFolder}` : 'Escolher pasta do celular'}
                   </button>
+                  {safFolder && (
+                    <button
+                      type="button"
+                      onClick={() => void forgetSafFolder()}
+                      className="rounded-[var(--sc-radius-sm)] border border-[var(--sc-border-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--sc-text-secondary)] cursor-pointer"
+                    >
+                      Remover pasta
+                    </button>
+                  )}
+                  </>
                 )}
                 <button
                   type="button"
@@ -1991,15 +2106,26 @@ export function App() {
                       ? 'Nenhum vídeo encontrado neste aparelho ainda. Toque em "Escanear vídeos do aparelho" abaixo — o Savano Cine lê a galeria local sem precisar do PC.'
                       : 'Nenhum título encontrado para os filtros atuais.'}
                 </p>
-                {catalog.length === 0 && (activeKind === 'Local' || activeKind === 'Todos') && deviceLibraryAvailable && (
-                  <button
-                    type="button"
-                    onClick={() => void scanDeviceLibrary()}
-                    disabled={deviceScanning}
-                    className="rounded-full bg-[var(--sc-accent)] px-4 py-2 text-xs font-bold text-[var(--sc-accent-ink)] hover:bg-[var(--sc-accent-hover)] disabled:opacity-60 cursor-pointer"
-                  >
-                    {deviceScanning ? 'Escaneando...' : 'Escanear vídeos do aparelho'}
-                  </button>
+                {catalog.length === 0 && (activeKind === 'Local' || activeKind === 'Todos') && (deviceLibraryAvailable || isLocalPlatform) && (
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void scanDeviceLibrary()}
+                      disabled={deviceScanning}
+                      className="rounded-full bg-[var(--sc-accent)] px-4 py-2 text-xs font-bold text-[var(--sc-accent-ink)] hover:bg-[var(--sc-accent-hover)] disabled:opacity-60 cursor-pointer"
+                    >
+                      {deviceScanning ? 'Escaneando...' : 'Escanear vídeos do aparelho'}
+                    </button>
+                    {isLocalPlatform && (
+                      <button
+                        type="button"
+                        onClick={openAndroidSettings}
+                        className="rounded-full border border-[var(--sc-border-subtle)] px-4 py-2 text-xs font-semibold text-[var(--sc-text-secondary)] cursor-pointer"
+                      >
+                        Permissões do Android
+                      </button>
+                    )}
+                  </div>
                 )}
                 {activeKind === 'Continuar' && (
                   <button
@@ -2205,9 +2331,23 @@ export function App() {
         ) : (
           <div className="flex flex-col gap-9">
             <HeroCarousel
-              items={heroItems}
-              onPlay={playLibraryItem}
-              onOpenDetails={(target) => setSelectedShow(target)}
+              items={heroSlides}
+              onPlay={(target) => {
+                const online = onlineHeroLookup.get(target.id)
+                if (online) {
+                  setActiveAddonItem(online)
+                  return
+                }
+                playLibraryItem(target)
+              }}
+              onOpenDetails={(target) => {
+                const online = onlineHeroLookup.get(target.id)
+                if (online) {
+                  setActiveAddonItem(online)
+                  return
+                }
+                setSelectedShow(target)
+              }}
               onToggleWatchlist={(target) => void toggleWatchlist(target)}
             />
 
@@ -2222,7 +2362,11 @@ export function App() {
             {homeTrendingOnline.length > 0 && (
               <AddonCarouselRow
                 title="Em alta nos Addons (Online)"
-                subtitle="Destaques populares dos seus addons ativos"
+                subtitle={
+                  hasStreamSource
+                    ? 'Destaques populares dos seus addons ativos'
+                    : 'Catálogo dos addons. Instale uma fonte de vídeo para poder assistir.'
+                }
                 items={homeTrendingOnline.map((item) => ({
                   ...item,
                   description: item.description || '',
@@ -2230,6 +2374,7 @@ export function App() {
                 onSelect={(item) => setActiveAddonItem(item)}
                 actionLabel="Ver tudo →"
                 onAction={() => setActiveKind('Online')}
+                unavailableLabel={hasStreamSource ? undefined : 'Sem fonte'}
               />
             )}
 
@@ -2371,7 +2516,7 @@ export function App() {
               event.preventDefault()
               setUnlockError('')
               try {
-                const res = await fetch(`/api/profiles/${encodeURIComponent(pendingUnlockProfile.id)}/unlock`, {
+                const res = await fetchWithTimeout(`/api/profiles/${encodeURIComponent(pendingUnlockProfile.id)}/unlock`, {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ password: unlockPassword }),
@@ -2385,7 +2530,7 @@ export function App() {
                 setUnlockedProfiles((prev) => new Set(prev).add(unlockedId))
                 setPendingUnlockProfile(null)
                 setUnlockPassword('')
-                completeProfileSwitch(unlockedId)
+                void completeProfileSwitch(unlockedId)
               } catch {
                 setUnlockError('Falha ao validar senha do perfil.')
               }
@@ -2444,6 +2589,11 @@ export function App() {
         open={unlockGuideOpen}
         onClose={() => setUnlockGuideOpen(false)}
         addonCount={installedAddonCount}
+        hasStreamSource={hasStreamSource}
+        hasLocalMedia={catalog.length > 0 || Boolean(safFolder)}
+        hasProfileProtection={Boolean(activeProfile.hasPassword)}
+        isAdmin={isActiveAdmin}
+        localMode={playerCapabilities?.mode === 'android-local'}
         serverUrl={typeof window !== 'undefined' ? window.location.origin : undefined}
         onOpenAddons={() => {
           setUnlockGuideOpen(false)
@@ -2487,7 +2637,7 @@ export function App() {
           if (!isActiveAdmin) return
           setActiveAddonItem(null)
           setSelectedShow(null)
-          setAdminTab('review')
+          setAdminTab(playerCapabilities?.mode === 'android-local' ? 'addons' : 'review')
           setAdminOpen(true)
         }}
         onOpenPreferences={() => setSettingsOpen(true)}
@@ -2499,7 +2649,7 @@ export function App() {
           if (next) document.documentElement.setAttribute('data-tv', 'true')
           else document.documentElement.removeAttribute('data-tv')
         }}
-        onRefreshCatalog={() => void fetch('/api/catalog/refresh', { method: 'POST' })}
+        onRefreshCatalog={() => void fetchWithTimeout('/api/catalog/refresh', { method: 'POST' })}
         onStartTour={() => setTourOpen(true)}
       />
       {profileFading && <SavanoLoader fullscreen label="Trocando perfil..." />}
@@ -2516,7 +2666,7 @@ export function App() {
             } catch {
               // ignore storage quota errors
             }
-            void fetch(`/api/profiles/${encodeURIComponent(activeProfile.id)}/tour`, {
+            void fetchWithTimeout(`/api/profiles/${encodeURIComponent(activeProfile.id)}/tour`, {
               method: 'POST',
             }).catch(() => undefined)
           }

@@ -61,7 +61,8 @@ A barra lateral oferece três painéis operacionais que atuam somente sobre o ca
 
 ### 4.1 Como gerar e configurar as chaves opcionais
 
-Nenhuma chave é gerada automaticamente pelo Savano Cine: todas vêm de contas em serviços de terceiros e ficam apenas no `.env` local (que é ignorado pelo git).
+Nenhuma chave é gerada automaticamente pelo Savano Cine: todas vêm de contas em serviços de terceiros.
+Prefira colar a chave no próprio app (roteiro → **Chaves opcionais**): ela é salva criptografada no banco e nunca é devolvida em texto. O `.env` continua aceito como fallback.
 
 1. Copie o modelo de variáveis:
 
@@ -97,6 +98,25 @@ Nenhuma chave é gerada automaticamente pelo Savano Cine: todas vêm de contas e
    ```
 
    > As rotas `/api/*` exigem o cookie de PIN (`CINE_ACCESS_PIN`); o próprio frontend o obtém ao desbloquear a interface.
+
+### 4.1.1 PIN de acesso e túnel (`/api/auth/pin`)
+
+O PIN protege **somente o acesso ao servidor** quando ele é exposto (LAN, Cloudflare Tunnel, Tailscale). Ele
+**não** substitui a senha do perfil e **não** existe no modo local do APK.
+
+- **Precedência:** configuração feita no app (`app_settings.access_pin`) → `CINE_ACCESS_PIN` do `.env` → padrão `4321`.
+- **`GET /api/auth/pin`** devolve `{ required, authenticated, source: 'app'|'env'|'default'|'off', defaultPinInUse, mode: 'local'|'exposed' }`.
+- **`PUT /api/auth/pin`** (admin) aceita `{ pin: "123456" }` (4–12 caracteres) ou `{ pin: "off", confirmRisk: true }`.
+  Manter/definir o `4321` ou desativar o PIN **exige** `confirmRisk: true`; sem isso a API responde `400` com a explicação.
+- **No app:** Menu de Cabine → **Como desbloquear recursos** → passo **6. Túnel e PIN**, que mostra a origem do PIN,
+alerta quando o padrão público está em uso e permite definir/desativar com confirmação de risco.
+
+```bash
+# consultar o estado (sem revelar o PIN)
+curl -s http://127.0.0.1:4174/api/auth/pin
+# definir um PIN próprio (admin)
+curl -s -X PUT -H 'Content-Type: application/json' -d '{"pin":"902144"}' http://127.0.0.1:4174/api/auth/pin
+```
 
 5. Sem chave, o app continua funcionando: as rotas respondem com `configured: false`/`ratings: {}` e a interface apenas não exibe esses enriquecimentos.
 

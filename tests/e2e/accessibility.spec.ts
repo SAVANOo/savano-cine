@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
+import { signedSessionCookie } from './session'
 
 const DEFAULT_PIN_TOKEN = createHash('sha256').update('savano-cine:4321').digest('hex')
 const BASE_ORIGIN = new URL(process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:4173').origin
@@ -15,7 +16,7 @@ test.describe('Savano Cine - Acessibilidade (WCAG 2.2 AA)', () => {
     const profileId = profiles.find((p) => p.isAdmin)?.id || profiles[0]?.id || 'profile-admin'
     await context.addCookies([
       { name: 'sc_pin_ok', value: DEFAULT_PIN_TOKEN, url: BASE_ORIGIN },
-      { name: 'sc_profile_session', value: profileId, url: BASE_ORIGIN },
+      { name: 'sc_profile_session', value: signedSessionCookie(profileId), url: BASE_ORIGIN },
     ])
   })
 

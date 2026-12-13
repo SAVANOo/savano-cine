@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { fetchWithTimeout } from '../domain/http'
 
 export type OnlineMetaDiscoveryItem = {
   id: string
@@ -117,7 +118,7 @@ export function useOnlineCatalogDiscovery(query: string, enabled = true) {
     }
     const timer = window.setTimeout(() => {
       if (active) setAddonSearching(true)
-      fetch('/api/addons')
+      fetchWithTimeout('/api/addons')
         .then((res) => (res.ok ? res.json() : []))
         .then(async (addons: InstalledCatalogAddon[]) => {
           const enabledAddons = (addons || []).filter((a) => a.enabled)
@@ -140,7 +141,7 @@ export function useOnlineCatalogDiscovery(query: string, enabled = true) {
             const searchable = nonTv.filter((c) => c.extra?.some((e) => e.name === 'search'))
             const chosen = (searchable.length > 0 ? searchable : nonTv).slice(0, 2)
             return chosen.map((cat) =>
-              fetch(
+              fetchWithTimeout(
                 `/api/addons/${encodeURIComponent(addon.id)}/catalog?type=${encodeURIComponent(cat.type)}&catalogId=${encodeURIComponent(cat.id)}&search=${encodeURIComponent(trimmed)}`,
               )
                 .then((r) => (r.ok ? r.json() : null))
@@ -160,7 +161,7 @@ export function useOnlineCatalogDiscovery(query: string, enabled = true) {
                 .catch(() => []),
             )
           })
-          const fallbackPromise = fetch(`/api/addons/search?q=${encodeURIComponent(trimmed)}`)
+          const fallbackPromise = fetchWithTimeout(`/api/addons/search?q=${encodeURIComponent(trimmed)}`)
             .then((r) => (r.ok ? r.json() : null))
             .then((fallbackData) =>
               (fallbackData?.metas || []).slice(0, 24).map(
@@ -214,7 +215,7 @@ export function useOnlineCatalogDiscovery(query: string, enabled = true) {
   useEffect(() => {
     if (!enabled) return
     let active = true
-    fetch('/api/addons')
+    fetchWithTimeout('/api/addons')
       .then((res) => (res.ok ? res.json() : []))
       .then(async (addons: InstalledCatalogAddon[]) => {
         const catalogAddons = (addons || []).filter((a) => a.enabled && a.catalogs?.length > 0)
@@ -234,7 +235,7 @@ export function useOnlineCatalogDiscovery(query: string, enabled = true) {
           ].filter((c): c is { type: string; id: string } => Boolean(c))
           if (picks.length === 0) return []
           return picks.map((cat) =>
-            fetch(
+            fetchWithTimeout(
               `/api/addons/${encodeURIComponent(addon.id)}/catalog?type=${encodeURIComponent(cat.type)}&catalogId=${encodeURIComponent(cat.id)}`,
             )
               .then((r) => (r.ok ? r.json() : null))

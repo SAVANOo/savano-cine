@@ -50,6 +50,7 @@ type VideoPlayerProps = {
     ffprobe: boolean
     vlc: boolean
     nativePlayer?: boolean
+    mode?: string
   } | null
   onPlayNext?: (next: PlayableMedia) => void
   onClose: () => void
@@ -112,6 +113,7 @@ export function VideoPlayer({
   const [downloadToast, setDownloadToast] = useState('')
   const isOnlineStream =
     media.url.startsWith('/api/addons/torrent-stream') || /^https?:\/\//i.test(media.url)
+  const isLocalServerMode = capabilities?.mode === 'android-local'
   const [subtitleTracks, setSubtitleTracks] = useState<Array<{ label: string; url: string }>>(
     () => media.externalSubtitles ?? [],
   )
@@ -2062,6 +2064,7 @@ export function VideoPlayer({
               <div className="absolute top-12 right-12 z-40 flex w-60 flex-col gap-1 rounded-[var(--sc-radius-lg)] border border-white/15 bg-[#12141d]/95 p-2 text-xs text-white shadow-2xl backdrop-blur-xl">
                 <button
                   type="button"
+                  style={{ display: isLocalServerMode ? 'none' : undefined }}
                   title="Assistir sincronizado com outra pessoa em outra tela"
                   onClick={() => {
                     setMoreMenuOpen(false)
@@ -2088,6 +2091,7 @@ export function VideoPlayer({
                             startSec: number,
                             subtitleUrl: string,
                             profileId: string,
+                            mediaKey?: string,
                           ) => void
                         }
                       }).SavanoNative
@@ -2099,6 +2103,7 @@ export function VideoPlayer({
                         currentTime,
                         subtitleTracks[0]?.url ?? '',
                         profileId,
+                        media.mediaId || media.url.slice(0, 240),
                       )
                     }}
                     className="flex items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-white/10 cursor-pointer"
@@ -2111,6 +2116,7 @@ export function VideoPlayer({
                 )}
                 <button
                   type="button"
+                  style={{ display: isLocalServerMode ? 'none' : undefined }}
                   title="Usar o celular como controle remoto via código"
                   onClick={() => {
                     setMoreMenuOpen(false)
@@ -2198,7 +2204,7 @@ export function VideoPlayer({
                     <span>Picture-in-Picture</span>
                   </button>
                 )}
-                {isOnlineStream && (
+                {isOnlineStream && !isLocalServerMode && (
                   <a
                     href={media.url}
                     download={`${media.title || 'video'}.mp4`}
@@ -2212,7 +2218,7 @@ export function VideoPlayer({
                     <span>Baixar arquivo</span>
                   </a>
                 )}
-                {isAdmin && isOnlineStream && (
+                {isAdmin && isOnlineStream && !isLocalServerMode && (
                   <button
                     type="button"
                     title="Salvar este título permanentemente no acervo do servidor"

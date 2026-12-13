@@ -7,6 +7,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import java.net.HttpURLConnection
 import java.net.URL
@@ -33,8 +34,28 @@ class ConnectActivity : AppCompatActivity() {
         localModeButton = findViewById(R.id.localModeButton)
 
         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-        val savedUrl = prefs.getString(KEY_SERVER_URL, DEFAULT_SERVER_URL) ?: DEFAULT_SERVER_URL
+        val savedUrl = prefs.getString(KEY_SERVER_URL, "") ?: ""
         serverUrlInput.setText(savedUrl)
+        serverUrlInput.setOnLongClickListener {
+            val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            val text = clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+            if (text.isNotBlank()) {
+                serverUrlInput.setText(text.trim())
+                Toast.makeText(this, "Endereço colado", Toast.LENGTH_SHORT).show()
+            }
+            true
+        }
+
+        // Deep link: savanocine://connect?server=https://...
+        val deepLink = intent?.data
+        if (deepLink != null && deepLink.scheme == "savanocine" && deepLink.host == "connect") {
+            val target = deepLink.getQueryParameter("server").orEmpty()
+            if (target.isNotBlank()) {
+                serverUrlInput.setText(target)
+                tryConnect(target, silentAuto = false)
+                return
+            }
+        }
 
         val skipAutoConnect = intent.getBooleanExtra(EXTRA_SKIP_AUTO, false)
         if (!skipAutoConnect && prefs.getBoolean(KEY_LOCAL_MODE, false)) {
@@ -122,6 +143,15 @@ class ConnectActivity : AppCompatActivity() {
     private fun showStatus(message: String) {
         statusText.text = message
         statusText.visibility = View.VISIBLE
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val target = intent.data?.getQueryParameter("server").orEmpty()
+        if (target.isNotBlank()) {
+            serverUrlInput.setText(target)
+            tryConnect(target, silentAuto = false)
+        }
     }
 
     private fun openLocalMode() {
