@@ -195,9 +195,19 @@ class LocalServer(
                 JSONObject().put("state", "idle").put("mode", "android-local")
             )
 
+            uri == "/api/auth/pin" && method == Method.PUT -> json(
+                Response.Status.BAD_REQUEST,
+                JSONObject().put("error", "No modo local o servidor só escuta em 127.0.0.1 com token; não há PIN de túnel para configurar.")
+            )
+
             uri == "/api/auth/pin" -> json(
                 Response.Status.OK,
-                JSONObject().put("required", false).put("authenticated", true)
+                JSONObject()
+                    .put("required", false)
+                    .put("authenticated", true)
+                    .put("source", "none")
+                    .put("defaultPinInUse", false)
+                    .put("mode", "local")
             )
 
             uri == "/api/telemetry/events" && method == Method.POST -> {
@@ -806,8 +816,9 @@ class LocalServer(
 
     private val artworkCache = LinkedHashMap<String, ByteArray>(32, 0.75f, true)
     private var artworkBytes = 0L
+    private val artworkDiskCache by lazy { ArtworkCache(appContext) }
 
-    /** Streams remote artwork with a tiny LRU cache (posters are the heaviest requests on mobile). */
+    /** Serves remote artwork from the disk cache (persists across restarts), then memory, then network. */
     private fun proxyArtwork(rawUrl: String): Response {
         val target = rawUrl.trim()
         if (target.isEmpty()) return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "Parâmetro url é obrigatório."))
@@ -817,6 +828,19 @@ class LocalServer(
         val host = runCatching { URL(target).host.lowercase() }.getOrElse { "" }
         if (host.isEmpty() || isPrivateHost(host)) {
             return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "Host de imagem não permitido."))
+        }
+        artworkDiskCache.read(target)?.let { file ->
+            return runCatching {
+                newFixedLengthResponse(
+                    Response.Status.OK,
+                    ArtworkCache.mimeFor(file),
+                    file.inputStream(),
+                    file.length()
+                ).apply {
+                    addHeader("Cache-Control", "public, max-age=86400")
+                    addHeader("X-Artwork-Cache", "disk")
+                }
+            }.getOrNull() ?: json(Response.Status.NOT_FOUND, JSONObject().put("error", "Imagem indisponível."))
         }
         val cached = synchronized(artworkCache) { artworkCache[target] }
         if (cached != null) {
@@ -858,6 +882,7 @@ class LocalServer(
                 artworkCache[target] = bytes
                 artworkBytes += bytes.size
             }
+            runCatching { artworkDiskCache.write(target, bytes, mime) }
             newFixedLengthResponse(Response.Status.OK, mime, ByteArrayInputStream(bytes), bytes.size.toLong())
                 .apply { addHeader("Cache-Control", "public, max-age=86400") }
         } catch (_: Exception) {
