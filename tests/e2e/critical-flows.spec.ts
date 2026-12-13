@@ -319,7 +319,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
     await page.getByRole('button', { name: 'Menu de Cabine' }).click()
     await page.getByRole('button', { name: /Como desbloquear recursos/i }).click()
     await expect(page.getByRole('dialog', { name: /Como desbloquear os recursos/i })).toBeVisible()
-    await expect(page.getByText(/Addons \(catálogos, fontes e legendas\)/i)).toBeVisible()
+    await expect(page.getByText(/Addons \(catálogo, fontes e legendas\)/i)).toBeVisible()
   })
 
   test('Miniaturas de timeline online bloqueiam destinos internos e hosts privados', async ({ request }) => {
