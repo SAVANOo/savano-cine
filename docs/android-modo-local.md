@@ -34,14 +34,16 @@ A porta tenta 4174–4178 e a porta/token são propagados ao player nativo.
    - responde o subconjunto da API que não depende do PC;
    - faz **proxy** dos addons (`/catalog`, `/meta`, `/stream`, `/subtitles`) resolvendo CORS e passando User-Agent;
    - filtra streams que só têm `infoHash` (torrent) para não oferecer fonte que o modo local não reproduz.
-3. **Persistência on-device** (`LocalStore.kt`, SQLite): perfis, addons instalados e progresso de reprodução.
-4. **Cache de capas** (`/api/artwork-proxy`): LRU em memória (64 itens, 4 MB/item) com bloqueio de hosts privados.
+3. **Persistência on-device** (`LocalStore.kt`, SQLite): perfis (com senha PBKDF2 e `isKids`), addons instalados, progresso de reprodução, telemetria/diagnóstico e cache de catálogo/meta (DB v2).
+4. **Cache de capas** (`/api/artwork-proxy`): disco em `cacheDir/artwork-cache` (TTL de 30 dias, teto de 128 MB com evicção LRU) + LRU em memória (64 itens, 4 MB/item) e bloqueio de hosts privados.
+5. **PIN do túnel:** no modo local `/api/auth/pin` responde `{ required: false, source: "none", mode: "local" }` — o servidor escuta só em `127.0.0.1` e exige token de handshake. O `CINE_ACCESS_PIN` só vale no servidor do PC/túnel e pode ser definido dentro do app (roteiro → **6. Túnel e PIN**), com confirmação explícita de risco para desativar ou manter o `4321`.
 
 ## Endpoints implementados no modo local
 
 `/api/health`, `/api/auth/pin`, `/api/android/version`, `/api/player/capabilities`,
 `/api/sources`, `/api/library` (array vazio), `/api/review`, `/api/artwork/candidates`,
 `/api/artwork-proxy`, `/api/catalog/history`, `/api/catalog/refresh`, `/api/telemetry/events`,
+`/api/telemetry/summary`, `/api/session`, `/api/session/profile`, `/api/config/keys/status`,
 `/api/recommendations`, `/api/discover/surprise`, `/api/social/feed`, `/api/episode-ratings`,
 `/api/profiles` (+`/:id`, `/:id/tour`, `/:id/unlock`), `/api/watchlist` (+`toggle`, `seen-episodes`),
 `/api/progress`, `/api/addons` (+`/:id`, `/:id/upgrade`, `/:id/catalog`, `/:id/meta`),

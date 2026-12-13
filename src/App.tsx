@@ -1607,7 +1607,7 @@ export function App() {
         {!guideDismissed && !adminOpen && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--sc-radius-md)] border border-[var(--sc-accent)]/40 bg-[var(--sc-accent-soft)] px-4 py-3">
             <p className="m-0 text-xs text-[var(--sc-text-primary)]">
-              <strong>Primeira vez por aqui?</strong> Siga o roteiro de 5 passos para instalar addons,
+              <strong>Primeira vez por aqui?</strong> Siga o roteiro de 6 passos para instalar addons,
               ativar legendas e liberar os recursos opcionais.
             </p>
             <div className="flex items-center gap-2">

@@ -93,11 +93,36 @@ async function probeRemoteVideoCodec(targetUrl, headerLines) {
   })
 }
 const host = process.env.CINE_HOST?.trim() || '0.0.0.0'
-const accessPin =
-  process.env.CINE_ACCESS_PIN?.trim() === 'off'
-    ? ''
-    : process.env.CINE_ACCESS_PIN?.trim() || '4321'
-const pinToken = accessPin ? createHash('sha256').update(`savano-cine:${accessPin}`).digest('hex') : ''
+const ENV_PIN = process.env.CINE_ACCESS_PIN?.trim() || ''
+const DEFAULT_TUNNEL_PIN = '4321'
+
+/**
+ * Effective tunnel PIN: an in-app setting wins over `.env`, which wins over the legacy default.
+ * `off` (env or app) disables the gate — fine for LAN, never safe for a public tunnel.
+ */
+function getAccessPin() {
+  const stored = getSetting('access_pin')
+  if (stored === 'off') return ''
+  if (stored) return stored
+  if (ENV_PIN === 'off') return ''
+  return ENV_PIN || DEFAULT_TUNNEL_PIN
+}
+
+function pinTokenFor(pin) {
+  return pin ? createHash('sha256').update(`savano-cine:${pin}`).digest('hex') : ''
+}
+
+/** Describes how the PIN is configured so the app can warn about the default value. */
+function describeAccessPin() {
+  const pin = getAccessPin()
+  const stored = getSetting('access_pin')
+  if (!pin) {
+    return { required: false, source: 'off', defaultPinInUse: false }
+  }
+  if (stored) return { required: true, source: 'app', defaultPinInUse: pin === DEFAULT_TUNNEL_PIN }
+  if (ENV_PIN) return { required: true, source: 'env', defaultPinInUse: pin === DEFAULT_TUNNEL_PIN }
+  return { required: true, source: 'default', defaultPinInUse: pin === DEFAULT_TUNNEL_PIN }
+}
 const root = path.dirname(fileURLToPath(import.meta.url))
 const projectRoot = path.resolve(root, '..')
 const distDir = path.resolve(root, '..', 'dist')
@@ -440,6 +465,7 @@ function isLegacyProfileHash(stored) {
 }
 
 function isPinAuthenticated(request) {
+  const accessPin = getAccessPin()
   if (!accessPin) return true
   const headerPin = request.headers['x-cine-pin']
   if (typeof headerPin === 'string' && headerPin === accessPin) return true
@@ -447,8 +473,9 @@ function isPinAuthenticated(request) {
   const match = cookieHeader.match(/(?:^|;\s*)sc_pin_ok=([^;]+)/)
   if (!match) return false
   const received = decodeURIComponent(match[1])
-  if (received.length !== pinToken.length) return false
-  return timingSafeEqual(Buffer.from(received), Buffer.from(pinToken))
+  const expected = pinTokenFor(accessPin)
+  if (received.length !== expected.length) return false
+  return timingSafeEqual(Buffer.from(received), Buffer.from(expected))
 }
 
 function serveStaticDist(pathname, response) {
@@ -536,17 +563,53 @@ async function handleApiRequest(request, response) {
   }
 
   if (requestUrl.pathname === '/api/health') {
-    return send(response, 200, { status: 'ok', pinRequired: Boolean(accessPin) })
+    return send(response, 200, { status: 'ok', pinRequired: Boolean(getAccessPin()) })
   }
 
   if (requestUrl.pathname === '/api/auth/pin') {
     if (request.method === 'GET') {
+      const info = describeAccessPin()
       return send(response, 200, {
-        required: Boolean(accessPin),
+        required: info.required,
         authenticated: isPinAuthenticated(request),
+        source: info.source,
+        defaultPinInUse: info.defaultPinInUse,
+        mode: host === '127.0.0.1' || host === 'localhost' ? 'local' : 'exposed',
+      })
+    }
+    if (request.method === 'PUT') {
+      if (!requireAdmin(request, response)) return
+      let body
+      try {
+        body = await readJson(request)
+      } catch {
+        return send(response, 400, { error: 'JSON inválido.' })
+      }
+      const requested = typeof body.pin === 'string' ? body.pin.trim() : ''
+      const disable = requested === 'off'
+      if (disable && body.confirmRisk !== true) {
+        return send(response, 400, {
+          error: 'Desativar o PIN exige confirmar o risco (confirmRisk: true). Com túnel público o app fica aberto.',
+        })
+      }
+      if (!disable && (requested.length < 4 || requested.length > 12)) {
+        return send(response, 400, { error: 'O PIN deve ter entre 4 e 12 caracteres.' })
+      }
+      if (!disable && requested === DEFAULT_TUNNEL_PIN && body.confirmRisk !== true) {
+        return send(response, 400, { error: 'O PIN 4321 é o padrão público. Confirme o risco (confirmRisk: true) ou escolha outro.' })
+      }
+      putSetting('access_pin', disable ? 'off' : requested)
+      response.setHeader('Set-Cookie', 'sc_pin_ok=; HttpOnly; SameSite=Lax; Max-Age=0; Path=/')
+      const info = describeAccessPin()
+      return send(response, 200, {
+        saved: true,
+        required: info.required,
+        source: info.source,
+        defaultPinInUse: info.defaultPinInUse,
       })
     }
     if (request.method === 'POST') {
+      const accessPin = getAccessPin()
       if (!accessPin) return send(response, 200, { authenticated: true })
       if (isAuthRateLimited(request)) {
         return send(response, 429, { error: 'Muitas tentativas incorretas. Aguarde 1 minuto.' })
@@ -567,7 +630,7 @@ async function handleApiRequest(request, response) {
       clearAuthFailures(request)
       response.setHeader(
         'Set-Cookie',
-        `sc_pin_ok=${encodeURIComponent(pinToken)}; HttpOnly; SameSite=Lax; Max-Age=86400; Path=/`,
+        `sc_pin_ok=${encodeURIComponent(pinTokenFor(accessPin))}; HttpOnly; SameSite=Lax; Max-Age=86400; Path=/`,
       )
       return send(response, 200, { authenticated: true })
     }
@@ -577,7 +640,7 @@ async function handleApiRequest(request, response) {
     }
   }
 
-  if (accessPin && !isPinAuthenticated(request)) {
+  if (getAccessPin() && !isPinAuthenticated(request)) {
     return send(response, 401, { error: 'PIN de acesso necessário.', pinRequired: true })
   }
 

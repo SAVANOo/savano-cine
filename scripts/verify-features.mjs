@@ -283,6 +283,30 @@ try {
   assert.equal(rightUnlock.status, 200)
   assert.equal(rightUnlock.body?.unlocked, true)
   console.log('PASS senha por perfil e contador watchedCount validados')
+
+  // 11. PIN do túnel reflete o modo e exige confirmação de risco
+  const pinStatus = await api('/api/auth/pin')
+  assert.equal(pinStatus.status, 200)
+  assert.equal(typeof pinStatus.body?.required, 'boolean')
+  assert.ok(['app', 'env', 'default', 'off'].includes(pinStatus.body?.source))
+  assert.ok(['local', 'exposed'].includes(pinStatus.body?.mode))
+  assert.equal(typeof pinStatus.body?.defaultPinInUse, 'boolean')
+  assert.equal('pin' in (pinStatus.body || {}), false)
+
+  const disableWithoutRisk = await api('/api/auth/pin', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin: 'off' }),
+  })
+  assert.equal(disableWithoutRisk.status, 400)
+
+  const weakPin = await api('/api/auth/pin', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin: '12', confirmRisk: true }),
+  })
+  assert.equal(weakPin.status, 400)
+  console.log('PASS PIN do túnel reflete o modo e exige confirmação de risco')
 } finally {
   database.prepare('DELETE FROM artwork_candidates WHERE id = ?').run(tempIds.candidateId)
   for (const profileId of tempIds.profiles) {
