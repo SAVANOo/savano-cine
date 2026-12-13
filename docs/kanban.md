@@ -36,6 +36,11 @@ Estes cartões ficam registrados com o bloqueio explícito (verificado em 2026-1
 
 ## Concluído
 
+- **Release Android v2.5.0 (20500) — 2026-12-13**:
+  - **APK lite assinado:** `savano-cine-v2.5.0-arm64-v8a.apk` (3.515.606 bytes, SHA-256 `2f3979cb…c56a`), R8 + `apksigner` verificado.
+  - **Smoke test (`Rule 1.7`)** no AVD `Medium_Phone_API_37.0`; release publicada e Savano Store atualizada (PR #28 da store).
+  - **Nota:** variante **full** (com motor torrent Go, ~45 MB) permanece opt-in via `npm run android:torrent-aar` até validação em aparelho arm64.
+
 - **Android — Motor Torrent em Go (Ciclo 5, Fase 5, build opcional) (2026-12-13)**:
   - **Go (`android/torrent-engine`)**: `anacrolix/torrent` v1.66.1, HTTP loopback com Range (`http.ServeContent`, readahead 24 MB), `Add/Status/FilesJSON/StreamURL`, cache em disco com poda LRU (3 GB padrão) e 8 trackers padrão. `go build`/`go vet` verdes.
   - **AAR gomobile** (arm64 + amd64) gerado com `npm run android:torrent-aar` (inclui `libc++_shared.so` do NDK e `GOFLAGS=-ldflags=-checklinkname=0`).
