@@ -22,6 +22,7 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
 
     private val appContext = context.applicationContext
     private val store = LocalStore(appContext)
+    private val deviceLibrary = DeviceLibrary(appContext)
     private val assets = appContext.assets
 
     override fun serve(session: IHTTPSession): Response {
@@ -113,13 +114,22 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
                     .put("ffprobe", false)
                     .put("transcoding", false)
                     .put("vlc", false)
+                    .put("deviceLibrary", deviceLibrary.hasPermission())
                     .put("mode", "android-local")
             )
 
             uri == "/api/sources" -> json(Response.Status.OK, JSONArray())
 
-            // The web client expects a plain array here (local catalog is empty in this mode).
-            uri == "/api/library" -> json(Response.Status.OK, JSONArray())
+            // The web client expects a plain array: device videos (MediaStore) in local mode.
+            uri == "/api/library" -> json(Response.Status.OK, deviceLibrary.libraryItems())
+
+            uri == "/api/library/scan" && method == Method.POST -> json(
+                Response.Status.OK,
+                JSONObject()
+                    .put("ok", true)
+                    .put("count", deviceLibrary.libraryItems().length())
+                    .put("permission", deviceLibrary.hasPermission())
+            )
 
             uri == "/api/review" -> json(Response.Status.OK, JSONArray())
 
@@ -219,6 +229,19 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
 
             uri == "/api/artwork-proxy" -> proxyArtwork(q["url"] ?: "")
 
+            Regex("^/api/media/([^/]+)$").matches(uri) -> streamDeviceMedia(uri.removePrefix("/api/media/"), session)
+
+            Regex("^/api/media/[^/]+/subtitles$").matches(uri) -> json(Response.Status.OK, JSONArray())
+
+            Regex("^/api/media/[^/]+/streams$").matches(uri) -> json(
+                Response.Status.OK,
+                JSONObject()
+                    .put("duration", 0)
+                    .put("needsTranscode", false)
+                    .put("audio", JSONArray())
+                    .put("subtitles", JSONArray())
+            )
+
             uri.startsWith("/api/addons/progress") -> handleProgress(method, q, bodyJson, uri)
 
             uri == "/api/progress" -> handleLocalProgress(method, q, bodyJson)
@@ -313,6 +336,63 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
             manifest.toString()
         )
         return json(Response.Status.OK, JSONObject().put("ok", true).put("version", version))
+    }
+
+    /**
+     * Streams a MediaStore video with HTTP Range support (the web player relies on 206
+     * responses for seeking). Falls back to 200 when the client sends no Range header.
+     */
+    private fun streamDeviceMedia(mediaId: String, session: IHTTPSession): Response {
+        val input = deviceLibrary.openStream(mediaId)
+            ?: return json(Response.Status.NOT_FOUND, JSONObject().put("error", "Vídeo não encontrado neste aparelho."))
+        val total = deviceLibrary.fileSizeFor(mediaId)
+        if (total <= 0) {
+            input.close()
+            return json(Response.Status.NOT_FOUND, JSONObject().put("error", "Tamanho do vídeo indisponível."))
+        }
+        val rangeHeader = session.headers["range"]
+        var start = 0L
+        var end = total - 1
+        var status = Response.Status.OK
+        if (!rangeHeader.isNullOrBlank()) {
+            val match = Regex("bytes=(\\d*)-(\\d*)").find(rangeHeader)
+            if (match != null) {
+                val startRaw = match.groupValues[1].toLongOrNull()
+                val endRaw = match.groupValues[2].toLongOrNull()
+                if (startRaw != null) start = startRaw
+                if (endRaw != null && endRaw in start until total) end = endRaw
+                if (start >= total) {
+                    input.close()
+                    val empty = newFixedLengthResponse(
+                        Response.Status.RANGE_NOT_SATISFIABLE,
+                        "text/plain",
+                        ""
+                    )
+                    empty.addHeader("Content-Range", "bytes */$total")
+                    return empty
+                }
+                status = Response.Status.PARTIAL_CONTENT
+            }
+        }
+        val length = end - start + 1
+        try {
+            var skipped = 0L
+            while (skipped < start) {
+                val step = input.skip(start - skipped)
+                if (step <= 0) break
+                skipped += step
+            }
+            val response = newFixedLengthResponse(status, deviceLibrary.mimeTypeFor(mediaId), input, length)
+            response.addHeader("Accept-Ranges", "bytes")
+            if (status == Response.Status.PARTIAL_CONTENT) {
+                response.addHeader("Content-Range", "bytes $start-$end/$total")
+            }
+            response.addHeader("Cache-Control", "no-store")
+            return response
+        } catch (_: Exception) {
+            runCatching { input.close() }
+            return json(Response.Status.INTERNAL_ERROR, JSONObject().put("error", "Falha ao ler o vídeo."))
+        }
     }
 
     private val artworkCache = LinkedHashMap<String, ByteArray>(32, 0.75f, true)

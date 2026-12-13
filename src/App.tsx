@@ -330,7 +330,9 @@ export function App() {
     transcoding?: boolean
     ffprobe: boolean
     vlc: boolean
+    deviceLibrary?: boolean
   } | null>(null)
+  const [deviceScanning, setDeviceScanning] = useState(false)
 
   const [reviewItems, setReviewItems] = useState<ReviewItem[]>([])
   const [reviewError, setReviewError] = useState('')
@@ -466,6 +468,8 @@ export function App() {
       .then(setPlayerCapabilities)
       .catch(() => undefined)
   }, [])
+
+  const deviceLibraryAvailable = Boolean(playerCapabilities?.deviceLibrary)
 
   useEffect(() => {
     if (activeKind !== 'Filme' && activeKind !== 'Série') {
@@ -612,6 +616,32 @@ export function App() {
     refreshArtworkCandidates()
     refreshHistory()
   }, [activeProfileId, refreshArtworkCandidates, refreshHistory, refreshReview])
+  const scanDeviceLibrary = useCallback(async () => {
+    setDeviceScanning(true)
+    setCatalogNotice('')
+    try {
+      const res = await fetch('/api/library/scan', { method: 'POST' })
+      const payload = (await res.json().catch(() => null)) as { count?: number; permission?: boolean } | null
+      if (!res.ok) {
+        setCatalogNotice('Não foi possível escanear o aparelho agora.')
+        return
+      }
+      if (payload?.permission === false) {
+        setCatalogNotice('Permita o acesso a vídeos nas configurações do Android para ver a galeria local.')
+        return
+      }
+      setCatalogNotice(
+        payload?.count && payload.count > 0
+          ? `${payload.count} vídeo(s) do aparelho encontrado(s).`
+          : 'Nenhum vídeo encontrado na galeria deste aparelho.',
+      )
+      refreshCatalogAndSources()
+    } catch {
+      setCatalogNotice('Erro de rede ao escanear o aparelho.')
+    } finally {
+      setDeviceScanning(false)
+    }
+  }, [refreshCatalogAndSources])
 
   useEffect(() => {
     refreshProfiles()
@@ -1909,8 +1939,20 @@ export function App() {
                 <p className="m-0">
                   {activeKind === 'Continuar'
                     ? 'Você ainda não começou a assistir nenhum título neste perfil. Dê o play em um filme ou série para continuar daqui depois.'
-                    : 'Nenhum título encontrado para os filtros atuais.'}
+                    : catalog.length === 0 && activeKind === 'Local'
+                      ? 'Nenhum vídeo encontrado neste aparelho ainda. Toque em "Escanear vídeos do aparelho" abaixo — o Savano Cine lê a galeria local sem precisar do PC.'
+                      : 'Nenhum título encontrado para os filtros atuais.'}
                 </p>
+                {catalog.length === 0 && (activeKind === 'Local' || activeKind === 'Todos') && deviceLibraryAvailable && (
+                  <button
+                    type="button"
+                    onClick={() => void scanDeviceLibrary()}
+                    disabled={deviceScanning}
+                    className="rounded-full bg-[var(--sc-accent)] px-4 py-2 text-xs font-bold text-[var(--sc-accent-ink)] hover:bg-[var(--sc-accent-hover)] disabled:opacity-60 cursor-pointer"
+                  >
+                    {deviceScanning ? 'Escaneando...' : 'Escanear vídeos do aparelho'}
+                  </button>
+                )}
                 {activeKind === 'Continuar' && (
                   <button
                     type="button"
