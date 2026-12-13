@@ -19,7 +19,8 @@
     "verify": "node scripts/verify-features.mjs",
     "test:unit": "node --test tests/unit/*.test.mjs",
     "test:e2e": "playwright test",
-    "test:e2e:isolated": "node scripts/test-e2e-isolated.mjs"
+    "test:e2e:isolated": "node scripts/test-e2e-isolated.mjs",
+    "android:torrent-aar": "powershell -ExecutionPolicy Bypass -File scripts/build-torrent-aar.ps1"
   },
   "dependencies": {
     "@number-flow/react": "^0.6.2",

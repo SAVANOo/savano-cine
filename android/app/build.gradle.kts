@@ -75,6 +75,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // The emulator AVD is x86_64; the Go engine AAR ships arm64 + amd64.
+            ndk {
+                abiFilters += listOf("arm64-v8a", "x86_64")
+            }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -100,6 +106,8 @@ android {
 }
 
 dependencies {
+    // Optional on-device torrent engine (Go, built with gomobile). See docs/android-torrent.md.
+    implementation(fileTree("libs") { include("*.aar") })
     implementation("org.nanohttpd:nanohttpd:2.3.1")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
