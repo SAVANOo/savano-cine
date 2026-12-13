@@ -17,6 +17,8 @@ function normalizeAddon(addon: StremioAddonDescriptor): StremioAddonDescriptor {
   const types = Array.isArray(addon?.types) ? addon.types.filter((entry): entry is string => typeof entry === 'string') : []
   return {
     ...addon,
+    // Addons with an incomplete manifest must never crash the manager (MC-04/MC-15).
+    manifestUrl: typeof addon?.manifestUrl === 'string' ? addon.manifestUrl.trim() : '',
     resources,
     catalogs,
     types,
@@ -83,7 +85,7 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream, localMode = fa
     const cleanUrl = manifestUrl.trim().replace(/^stremio:\/\//i, 'https://')
     if (!cleanUrl) return
     const alreadyInstalled = addons.find(
-      (a) => a.manifestUrl.trim().toLowerCase() === cleanUrl.toLowerCase(),
+      (a) => (a.manifestUrl || '').trim().toLowerCase() === cleanUrl.toLowerCase(),
     )
     if (alreadyInstalled) {
       setFeedback(`O addon "${alreadyInstalled.name}" já está instalado na sua lista!`)
@@ -95,7 +97,7 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream, localMode = fa
       const response = await fetchWithTimeout('/api/addons', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ manifestUrl: manifestUrl.trim() }),
+        body: JSON.stringify({ manifestUrl: (manifestUrl || '').trim() }),
       })
       const payload = await response.json().catch(() => null)
       if (!response.ok) {
@@ -190,7 +192,7 @@ export function StremioAddonsPanel({ onPlayStream: _onPlayStream, localMode = fa
               { label: 'Anime Kitsu', url: 'https://anime-kitsu.strem.fun/manifest.json' },
             ].map((preset) => {
               const isInstalled = addons.some(
-                (a) => a.manifestUrl.trim().toLowerCase() === preset.url.toLowerCase(),
+                (a) => (a.manifestUrl || '').trim().toLowerCase() === preset.url.toLowerCase(),
               )
               return (
                 <Button

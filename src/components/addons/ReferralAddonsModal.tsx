@@ -72,7 +72,7 @@ export function ReferralAddonsModal({ open, installed, onClose, onInstalled }: R
   }, [open])
 
   const installedUrls = useMemo(
-    () => new Set(installed.map((item) => item.manifestUrl.trim().toLowerCase())),
+    () => new Set(installed.map((item) => (item.manifestUrl || '').trim().toLowerCase())),
     [installed],
   )
 
