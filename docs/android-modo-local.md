@@ -68,6 +68,16 @@ Botão **Escolher pasta do celular** no Acervo Local (modo local) abre o seletor
 - Quando a pasta e a galeria têm o mesmo título, a entrada da **pasta vence** (tem legenda/label melhores).
 - Se o acesso for revogado (desinstalar/reinstalar, cartão removido), o app **descarta** a pasta e volta a mostrar o botão de escolher.
 
+## Player nativo Media3/ExoPlayer (Fase 4)
+
+No player da interface, o menu **Opções (⚙)** tem **Player nativo (MKV/HEVC)**:
+
+- Abre `NativePlayerActivity` (Media3 1.5) com controle nativo, seek ±5/15s e legendas.
+- Serve para codecs que o WebView não garante: **MKV, HEVC/H.265, AC3/EAC3** (decodificação por hardware quando o aparelho suporta).
+- Recebe URL absoluta (o bridge resolve caminhos relativos para `127.0.0.1:4174`), posição inicial e legenda (aceita VTT direto ou o endpoint `/tracks`, escolhendo PT-BR).
+- Salva progresso a cada 15s e ao pausar/sair (`/api/addons/progress` → SQLite local).
+- Erros de codec aparecem como texto no topo com sugestão de voltar ao player da interface.
+
 ### Limites conhecidos (próximas fases)
 
 - **Pastas remotas/SMB**: só armazenamento local (SAF do provedor padrão).

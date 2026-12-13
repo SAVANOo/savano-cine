@@ -26,7 +26,7 @@ Estes cartões ficam registrados com o bloqueio explícito (verificado em 2026-1
 | --- | --- | --- |
 | P1 | **Ciclo 5 (Degrau 1) — Frontend embutido + serviço local + SQLite on-device** | **Entregue (Fase 2)** em `LocalServer.kt`/`LocalStore.kt` + `copyWebDist`: o app abre sem PC, com perfis, addons, catálogo online, legendas e progresso no aparelho. Ver `docs/android-modo-local.md`. |
 | P1 | **Ciclo 5 (Degrau 1) — Fase 3b: pasta arbitrária via Android SAF** | **Entregue** (`SafLibrary.kt` + bridge `SavanoNative`, indexação recursiva, legendas `.srt/.vtt` vizinhas convertidas e pré-selecionadas, grant persistido com auto-descarte). |
-| P1 | **Ciclo 5 (Degrau 1) — Player Nativo `Media3/ExoPlayer` sem transcode** | Depende de superfície nativa paralela ao WebView atual (hoje `MainActivity` só hospeda a WebView) + validação em aparelho. |
+| P1 | **Ciclo 5 (Degrau 1) — Player Nativo `Media3/ExoPlayer` sem transcode** | **Entregue (Fase 4)**: `NativePlayerActivity` com Media3 1.5, controle nativo, legendas e progresso; validado no AVD (vídeo + legenda renderizados pelo ExoPlayer). |
 | P1 | **Ciclo 5 (Degrau 2) — Motor Torrent P2P em Go (`arm64`) embarcado no Android** | Toolchain ausente: `go` não está instalado no ambiente; requer cross-compile `arm64` + integração JNI + cache circular. |
 | — | *(nenhum bloqueado: release v2.4.0 publicada)* | `Rule 1.0`/`1.7`/`2.2`/`2.3` cumpridas em 2026-12-12 para a v2.4.0 (`20400`). |
 
@@ -35,6 +35,12 @@ Estes cartões ficam registrados com o bloqueio explícito (verificado em 2026-1
 ---
 
 ## Concluído
+
+- **Android — Player Nativo Media3/ExoPlayer (Ciclo 5, Fase 4) (2026-12-12)**:
+  - **`NativePlayerActivity.kt` + `activity_native_player.xml`:** Media3 1.5.1 (`media3-exoplayer`/`media3-ui`), `PlayerView` com controle nativo, seek, legendas VTT e salto inicial por `start_sec`.
+  - **`MainActivity`:** bridge `SavanoNative.openNativePlayer(...)` (resolve caminhos relativos para `127.0.0.1:<porta>`); entrada no menu Opções do player quando `capabilities.nativePlayer` está ativo.
+  - **Progresso:** salvamento a cada 15s e ao pausar/sair via `/api/addons/progress` (SQLite on-device).
+  - **Validação no AVD:** Activity aberta pelo menu, vídeo renderizado pelo ExoPlayer com controles e legenda `Segunda linha de teste` visível.
 
 - **Android — Pasta Escolhida (Ciclo 5, Fase 3b) (2026-12-12)**:
   - **`SafLibrary.kt`:** `ACTION_OPEN_DOCUMENT_TREE` com grant persistido, indexação recursiva (vídeo + `.srt`/`.vtt`), pareamento de legendas vizinhas, `srtToVtt` no aparelho e detecção de idioma.

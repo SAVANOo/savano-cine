@@ -117,6 +117,7 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
                     .put("vlc", false)
                     .put("deviceLibrary", deviceLibrary.hasPermission())
                     .put("safLibrary", true)
+                    .put("nativePlayer", true)
                     .put("mode", "android-local")
             )
 
