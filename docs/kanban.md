@@ -25,7 +25,7 @@ Estes cartões ficam registrados com o bloqueio explícito (verificado em 2026-1
 | Prioridade | Cartão | Bloqueio verificado |
 | --- | --- | --- |
 | P1 | **Ciclo 5 (Degrau 1) — Frontend embutido + serviço local + SQLite on-device** | **Entregue (Fase 2)** em `LocalServer.kt`/`LocalStore.kt` + `copyWebDist`: o app abre sem PC, com perfis, addons, catálogo online, legendas e progresso no aparelho. Ver `docs/android-modo-local.md`. |
-| P1 | **Ciclo 5 (Degrau 1) — Fase 3b: pasta arbitrária via Android SAF (`ACTION_OPEN_DOCUMENT_TREE`)** | **Fase 3a entregue** (vídeos do aparelho via MediaStore em `DeviceLibrary.kt`, com streaming Range). Falta escolher uma pasta específica (cartão SD/Downloads) e legendas vizinhas. |
+| P1 | **Ciclo 5 (Degrau 1) — Fase 3b: pasta arbitrária via Android SAF** | **Entregue** (`SafLibrary.kt` + bridge `SavanoNative`, indexação recursiva, legendas `.srt/.vtt` vizinhas convertidas e pré-selecionadas, grant persistido com auto-descarte). |
 | P1 | **Ciclo 5 (Degrau 1) — Player Nativo `Media3/ExoPlayer` sem transcode** | Depende de superfície nativa paralela ao WebView atual (hoje `MainActivity` só hospeda a WebView) + validação em aparelho. |
 | P1 | **Ciclo 5 (Degrau 2) — Motor Torrent P2P em Go (`arm64`) embarcado no Android** | Toolchain ausente: `go` não está instalado no ambiente; requer cross-compile `arm64` + integração JNI + cache circular. |
 | — | *(nenhum bloqueado: release v2.4.0 publicada)* | `Rule 1.0`/`1.7`/`2.2`/`2.3` cumpridas em 2026-12-12 para a v2.4.0 (`20400`). |
@@ -35,6 +35,13 @@ Estes cartões ficam registrados com o bloqueio explícito (verificado em 2026-1
 ---
 
 ## Concluído
+
+- **Android — Pasta Escolhida (Ciclo 5, Fase 3b) (2026-12-12)**:
+  - **`SafLibrary.kt`:** `ACTION_OPEN_DOCUMENT_TREE` com grant persistido, indexação recursiva (vídeo + `.srt`/`.vtt`), pareamento de legendas vizinhas, `srtToVtt` no aparelho e detecção de idioma.
+  - **`LocalServer.kt`:** `/api/saf/status`, `/api/saf/forget`, streaming `saf-*` com Range, `/api/media/<id>/subtitle` e `/tracks`; biblioteca mescla SAF + MediaStore com prioridade para a pasta.
+  - **`MainActivity`:** bridge JS `SavanoNative.pickFolder()` + evento `savano:saf-updated` para a UI reescanear.
+  - **Frontend:** botão **Escolher pasta do celular** / `Pasta: <nome>` no Acervo Local; auto-seleção da legenda PT-BR ao carregar `subtitleUrl`.
+  - **Validação no AVD:** pasta `Movies` escolhida pela UI nativa, vídeo com `.srt` vizinho listado, `200`/`206` no streaming e legenda renderizada no player (texto do cue visível durante a reprodução).
 
 - **Release Android v2.4.1 (20401) — 2026-12-12**:
   - **APK assinado:** `savano-cine-v2.4.1-arm64-v8a.apk` (2.625.728 bytes, SHA-256 `3b96414d…3b33`).

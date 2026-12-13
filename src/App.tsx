@@ -331,6 +331,8 @@ export function App() {
     ffprobe: boolean
     vlc: boolean
     deviceLibrary?: boolean
+    safLibrary?: boolean
+    nativePlayer?: boolean
   } | null>(null)
   const [deviceScanning, setDeviceScanning] = useState(false)
 
@@ -469,7 +471,7 @@ export function App() {
       .catch(() => undefined)
   }, [])
 
-  const deviceLibraryAvailable = Boolean(playerCapabilities?.deviceLibrary)
+
 
   useEffect(() => {
     if (activeKind !== 'Filme' && activeKind !== 'Série') {
@@ -642,6 +644,42 @@ export function App() {
       setDeviceScanning(false)
     }
   }, [refreshCatalogAndSources])
+
+  const deviceLibraryAvailable = Boolean(playerCapabilities?.deviceLibrary)
+  const safLibraryAvailable = Boolean(playerCapabilities?.safLibrary)
+  const [safFolder, setSafFolder] = useState<string>('')
+
+  const pickSafFolder = useCallback(() => {
+    const bridge = (window as unknown as { SavanoNative?: { pickFolder?: () => void } }).SavanoNative
+    if (!bridge?.pickFolder) {
+      setCatalogNotice('Escolher pasta está disponível apenas no app Android.')
+      return
+    }
+    bridge.pickFolder()
+  }, [])
+
+  useEffect(() => {
+    if (!safLibraryAvailable) return
+    let active = true
+    const loadStatus = () => {
+      fetch('/api/saf/status')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { hasFolder?: boolean; folder?: string | null } | null) => {
+          if (active && data?.hasFolder) setSafFolder(data.folder || 'Pasta do aparelho')
+        })
+        .catch(() => undefined)
+    }
+    loadStatus()
+    const onSafUpdated = () => {
+      loadStatus()
+      void scanDeviceLibrary()
+    }
+    window.addEventListener('savano:saf-updated', onSafUpdated)
+    return () => {
+      active = false
+      window.removeEventListener('savano:saf-updated', onSafUpdated)
+    }
+  }, [safLibraryAvailable, scanDeviceLibrary])
 
   useEffect(() => {
     refreshProfiles()
@@ -1844,10 +1882,20 @@ export function App() {
                     {sub.label}
                   </button>
                 ))}
+                {safLibraryAvailable && (
+                  <button
+                    type="button"
+                    onClick={pickSafFolder}
+                    title={safFolder ? `Pasta atual: ${safFolder}` : 'Escolher uma pasta do aparelho'}
+                    className="ml-auto rounded-[var(--sc-radius-sm)] border border-[var(--sc-accent)]/50 bg-[var(--sc-accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--sc-accent-text)] transition hover:border-[var(--sc-accent)] cursor-pointer"
+                  >
+                    {safFolder ? `Pasta: ${safFolder}` : 'Escolher pasta do celular'}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setActiveKind('Calendário')}
-                  className="ml-auto rounded-[var(--sc-radius-sm)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--sc-text-secondary)] transition hover:border-[var(--sc-accent)] hover:text-[var(--sc-text-primary)] cursor-pointer"
+                  className={`${safLibraryAvailable ? '' : 'ml-auto '}rounded-[var(--sc-radius-sm)] border border-[var(--sc-border-subtle)] bg-[var(--sc-bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--sc-text-secondary)] transition hover:border-[var(--sc-accent)] hover:text-[var(--sc-text-primary)] cursor-pointer`}
                 >
                   Calendário de Séries
                 </button>

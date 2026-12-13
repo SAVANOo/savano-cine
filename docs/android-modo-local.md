@@ -57,10 +57,21 @@ No modo local o app lê os **vídeos do próprio aparelho** via `MediaStore` (se
 - Streaming em `/api/media/<id>` com **HTTP Range** (`206 Partial Content`), então seek funciona no player.
 - O botão **Escanear vídeos do aparelho** aparece na Home quando o catálogo local está vazio; `/api/library/scan` apenas reconsulta o MediaStore.
 
+## Pasta escolhida pelo usuário (Fase 3b, SAF)
+
+Botão **Escolher pasta do celular** no Acervo Local (modo local) abre o seletor nativo (`ACTION_OPEN_DOCUMENT_TREE`):
+
+- A permissão é **persistida** (`takePersistableUriPermission`); o app reabre a pasta depois de reiniciar.
+- Indexação **recursiva** de vídeos (`mp4`, `mkv`, `webm`, `avi`, `mov`, `m4v`, `ts`/`m2ts`) e legendas (`.srt`/`.vtt`).
+- **Legendas vizinhas** do arquivo são pareadas pelo nome (`Filme.pt-br.srt`), convertidas de SRT para WebVTT no aparelho e **pré-selecionadas** ao dar play.
+- Streaming em `/api/media/saf-<token>` com **HTTP Range**; a legenda sai em `/api/media/<id>/subtitle?file=<token>`.
+- Quando a pasta e a galeria têm o mesmo título, a entrada da **pasta vence** (tem legenda/label melhores).
+- Se o acesso for revogado (desinstalar/reinstalar, cartão removido), o app **descarta** a pasta e volta a mostrar o botão de escolher.
+
 ### Limites conhecidos (próximas fases)
 
-- **Pastas arbitrárias (SAF)**: escolher uma pasta específica (cartão SD, pasta baixada) exige `ACTION_OPEN_DOCUMENT_TREE` (Fase 3b).
-- **Legendas ao lado do arquivo**: `MediaStore` não expõe `.srt`/`.vtt` vizinhos; use legendas de addon por enquanto.
+- **Pastas remotas/SMB**: só armazenamento local (SAF do provedor padrão).
+- **Capas**: sem metadados embutidos, o card usa o pôster tipográfico (título + ano).
 - **Capas**: sem metadados embutidos, o card usa o pôster tipográfico (título + ano).
 - **Sem torrent on-device**: motor P2P (Fase 5) ou usar o PC.
 - **Codecs**: reprodução depende do WebView; MKV/HEVC/AC3 pesados pedem ExoPlayer (Fase 4).
