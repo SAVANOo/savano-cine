@@ -58,7 +58,8 @@ import {
   mediaSources as mockSources,
   profiles as mockProfiles,
 } from './data/mockCatalog'
-import type { LibraryItem, MediaSource, Profile, ReviewItem } from './domain/catalog'
+import type { LibraryItem, MediaKind, MediaSource, Profile, ReviewItem } from './domain/catalog'
+import { proxiedArtwork } from './domain/artworkProxy'
 import { useGamepadNavigation } from './hooks/useGamepadNavigation'
 import { useOnlineCatalogDiscovery } from './hooks/useOnlineCatalogDiscovery'
 import {
@@ -1164,6 +1165,51 @@ export function App() {
       .sort((a, b) => scoreHero(a.id) - scoreHero(b.id))
       .slice(0, 6)
   }, [catalog, dailySeed])
+
+  // MC-23: when the local library is empty (fresh device / no folder yet), the hero falls back to
+  // the addons' trending catalog so the home screen never opens blank in local mode.
+  const onlineHeroItems = useMemo<LibraryItem[]>(() => {
+    if (homeTrendingOnline.length === 0) return []
+    return homeTrendingOnline.slice(0, 6).map((item) => {
+      const kind: MediaKind = /series|anime|tv/i.test(item.type) ? 'Série' : 'Filme'
+      const poster = proxiedArtwork(item.poster) ?? undefined
+      return {
+        id: `addon:${item.addonName}:${item.id}`,
+        title: item.name,
+        kind,
+        meta: [item.releaseInfo, item.addonName].filter(Boolean).join(' · ') || 'Catálogo dos addons',
+        detail: item.description || '',
+        overview: item.description || undefined,
+        posterClass: 'from-amber-900/40 via-neutral-900 to-black',
+        artwork: { posterUrl: poster, source: poster ? 'tmdb' : 'none', verified: Boolean(poster) },
+        tags: hasStreamSource ? ['online'] : ['online', 'sem-fonte'],
+        sourceName: item.addonName,
+        sourceStatus: hasStreamSource ? 'online' : 'offline',
+      } satisfies LibraryItem
+    })
+  }, [homeTrendingOnline, hasStreamSource])
+
+  const heroSlides = useMemo<LibraryItem[]>(() => {
+    if (catalog.length > 0) return heroItems
+    return onlineHeroItems
+  }, [catalog.length, heroItems, onlineHeroItems])
+
+  // Online hero slides are metadata-only, so opening them reuses the addon detail flow.
+  const onlineHeroLookup = useMemo(() => {
+    const map = new Map<string, AddonMetaSummary>()
+    for (const item of homeTrendingOnline) {
+      map.set(`addon:${item.addonName}:${item.id}`, {
+        id: item.id,
+        type: item.type,
+        name: item.name,
+        poster: item.poster,
+        description: item.description || '',
+        releaseInfo: item.releaseInfo,
+        addonName: item.addonName,
+      })
+    }
+    return map
+  }, [homeTrendingOnline])
 
   const continueWatching = useMemo(
     () =>
@@ -2285,9 +2331,23 @@ export function App() {
         ) : (
           <div className="flex flex-col gap-9">
             <HeroCarousel
-              items={heroItems}
-              onPlay={playLibraryItem}
-              onOpenDetails={(target) => setSelectedShow(target)}
+              items={heroSlides}
+              onPlay={(target) => {
+                const online = onlineHeroLookup.get(target.id)
+                if (online) {
+                  setActiveAddonItem(online)
+                  return
+                }
+                playLibraryItem(target)
+              }}
+              onOpenDetails={(target) => {
+                const online = onlineHeroLookup.get(target.id)
+                if (online) {
+                  setActiveAddonItem(online)
+                  return
+                }
+                setSelectedShow(target)
+              }}
               onToggleWatchlist={(target) => void toggleWatchlist(target)}
             />
 
@@ -2314,6 +2374,7 @@ export function App() {
                 onSelect={(item) => setActiveAddonItem(item)}
                 actionLabel="Ver tudo →"
                 onAction={() => setActiveKind('Online')}
+                unavailableLabel={hasStreamSource ? undefined : 'Sem fonte'}
               />
             )}
 

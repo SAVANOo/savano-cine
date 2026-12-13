@@ -42,6 +42,7 @@ export function HeroCarousel({ items, onPlay, onOpenDetails, onToggleWatchlist }
   const hasRealBanner = Boolean(active.artwork.bannerUrl)
   const playable = Boolean(resolvePlayableMedia(active))
   const hasProgress = Boolean(active.resume) || (active.progress ?? 0) > 0
+  const missingSource = (active.tags ?? []).includes('sem-fonte')
 
   return (
     <div className="relative">
@@ -107,6 +108,11 @@ export function HeroCarousel({ items, onPlay, onOpenDetails, onToggleWatchlist }
                       {translateGenre(genre)}
                     </Badge>
                   ))}
+                  {missingSource && (
+                    <Badge tone="gold" className="border-amber-400/60 bg-amber-400/90 text-black">
+                      Sem fonte
+                    </Badge>
+                  )}
                 </div>
 
                 <h1 className="m-0 text-2xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-5xl">
@@ -121,7 +127,9 @@ export function HeroCarousel({ items, onPlay, onOpenDetails, onToggleWatchlist }
                 </p>
 
                 <p className="mt-3 mb-0 line-clamp-3 max-w-xl text-sm leading-relaxed text-white/80">
-                  {active.overview || 'Pronto para assistir diretamente do seu catálogo local.'}
+                  {active.overview || (missingSource
+                    ? 'Catálogo dos seus addons online. Instale uma fonte de vídeo para assistir.'
+                    : 'Pronto para assistir diretamente do seu catálogo local.')}
                 </p>
 
                 <div className="mt-6 flex flex-wrap items-center gap-3">
