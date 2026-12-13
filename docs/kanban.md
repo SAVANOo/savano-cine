@@ -10,17 +10,103 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 
 | Prioridade | Cartão | Próxima verificação |
 | --- | --- | --- |
-| — | Nenhum cartão em andamento | Backlog acionável esgotado: `oxlint` 0 warnings/errors, `vite build`, `41/41` unit e `29/29` E2E; restam apenas cartões Android em **Bloqueado** |
+| — | **Ciclo 7 — Mobile-first/Sem PC** em execução | `oxlint` 0, `vite build`, `49/49` unit, `:app:assembleDebug` e `npm run verify` verdes + smoke no AVD; pendentes MC-07, MC-12, MC-23, MC-25 e revisão MC-30 |
 
 ## Próximo ciclo
 
-| Prioridade | Cartão | Resultado esperado |
-| --- | --- | --- |
-| — | Nenhum cartão acionável restante | Todo o backlog web/backend está entregue; os cartões Android estão em **Bloqueado** abaixo |
+| ID | Prioridade | Cartão pendente | Resultado esperado |
+| --- | --- | --- | --- |
+| MC-07 | P1 | Onboarding de túnel/PIN no app | Explicar no app que `CINE_ACCESS_PIN` protege o túnel, com opção de configurar/confirmar risco |
+| MC-12 | P2 | E2E mobile dedicado | Casos em `375×812` para roteiro, PT-BR, zero fontes e senha de perfil |
+| MC-23 | P1 | Hero online sem acervo local | Usar trending/recomendações dos addons no hero quando `catalog.length === 0` |
+| MC-25 | P2 | Cache de artwork em disco | Persistir capas entre reinícios com TTL/teto de bytes (hoje só LRU em memória) |
+| MC-30 | P2 | Revisão final de política/docs | Confirmar matriz de capacidades e ausência de URLs de vídeo no código público |
+
+## Ciclo 7 — Mobile-first "Sem PC" (em execução)
+
+> Diagnóstico em [`docs/experiencia-mobile-sem-pc.md`](experiencia-mobile-sem-pc.md) e
+> [`docs/backlog-exploratorio.md`](backlog-exploratorio.md) §9. Prioridade sobre os cartões
+> Android bloqueados por ambiente.
+
+| ID | Prioridade | Cartão | Critério de verificação |
+| --- | --- | --- | --- |
+| MC-01 | P0 | **Entrada local-first no APK:** modo local como CTA primário, servidor/túnel em "Avançado", remover IP fixo (`192.168.18.136`) e explicar o que cada modo entrega | `ConnectActivity` + layout; AVD abre sem PC em 1 toque; lint/build verdes |
+| MC-02 | P0 | **Roteiro com checkpoints reais:** etapas calculadas do estado (addons → fonte → pasta/galeria → chaves → proteção), abertura na primeira pendente, verde quando concluída e persistência por perfil | `UnlockGuideModal` + estado; E2E `375×812`; nenhum passo de `.env`/tecla no mobile |
+| MC-03 | P0 | **Chaves in-app (BYOK):** colar/salvar mascarado e criptografado (Keystore no Android, arquivo restrito no Node), status "configurada/inválida" e remover; nunca devolver o valor | Endpoints `status`/`set`/`clear`; teste de que o segredo não sai em GET/log/telemetria |
+| MC-04 | P0 | **Robustez PT-BR e ErrorBoundary:** normalização defensiva de addons, boundary por painel, "Voltar ao início" sem loop, reporte de erro e separação filtro × pacote PT-BR | Manifesto incompleto não derruba o app; teste do boundary; filtro PT-BR sem crash |
+| MC-05 | P0 | **Catálogo × fonte:** badge "sem fonte", CTA para instalar fonte HTTP, aviso de torrent no APK lite e remover fallback silencioso `usedFallbackAll` | Card/detalhe distinguem metadado de fonte; E2E de zero fontes; política de addons respeitada |
+| MC-06 | P0 | **Senha de perfil real no modo local:** migração `LocalStore` (DB v2), hash forte, `unlock` validando de verdade, criação de perfil com confirmação e primeiro perfil protegido | Migração sem perder perfis/progresso; senha correta/incorreta cobertas por teste; smoke no AVD |
+| MC-07 | P1 | **PIN `4321` opcional:** desligado por padrão no modo local; em túnel exigir configuração explícita ou confirmar risco; remover o `4321` do roteiro e diferenciar senha de perfil × PIN remoto | `/api/auth/pin` reflete o modo; docs e copy atualizados; E2E de gate |
+| MC-08 | P1 | **SAF humanizado:** pré-explicador do seletor Android, MediaStore como caminho primário, estado de sucesso com contagem e ações trocar/remover pasta | `MainActivity` + UI; texto "Usar esta pasta/Permitir"; reescolha após revogação |
+| MC-09 | P1 | **Telemetria/diagnóstico mobile:** persistir eventos e erros no SQLite local, painel "Diagnóstico" no app e exportar/compartilhar JSON com opt-in remoto | `LocalServer` grava; painel lista funil e falhas; export sem chaves/conteúdo |
+| MC-10 | P1 | **Instrumentar o funil:** `guide_step_view/complete`, `addon_install_result`, `stream_query_result` (zero fontes), `error_boundary`, `saf_pick_result`, `profile_password_set`, `key_save_result` | Eventos aparecem no diagnóstico; teste unitário do payload mínimo |
+| MC-11 | P2 | **Polimento mobile:** ocultar atalhos de teclado em `pointer: coarse`, alvos ≥ 44px, densidade e copy em 375×812 | Auditoria visual + axe sem violações; screenshots inspecionados |
+| MC-12 | P2 | **Regressão mobile automatizada:** E2E cobrindo checkpoints do roteiro, PT-BR, zero fontes e senha de perfil no modo local | `test:e2e` verde em `375×812`; casos adicionados a `critical-flows.spec.ts` |
+| MC-13 | P0 | **Fechar o servidor local:** bind em `127.0.0.1`, token local no handshake, validação de `Origin`/CSRF e limites de request (hoje `NanoHTTPD(port)` abre em todas as interfaces sem auth) | Porta só acessível do próprio aparelho; teste de acesso LAN negado |
+| MC-14 | P0 | **Endurecer WebView:** bridge `SavanoNative` só na origem local, `shouldOverrideUrlLoading`/`onCreateWindow` para links externos, validar URL do player nativo e desligar `allowFileAccess`/mixed/third-party | Links externos abrem no navegador; bridge indisponível em modo remoto; teste de URL maliciosa |
+| MC-15 | P0 | **Paridade de addons no modo local:** `PATCH` de enabled/languageTag, normalização defensiva, `resolvedLanguage`/`configRequired`/health e pacote PT-BR separado do filtro | Toggle e idioma persistem; manifesto incompleto não derruba a UI |
+| MC-16 | P0 | **Proxy de stream no modo local:** `/api/addons/http-proxy` com headers, Range e reescrita HLS; `notWebReady` explicitamente indisponível sem FFmpeg | Streams HTTP/HLS dos addons tocam; fallback de erro claro |
+| MC-17 | P0 | **Paridade de legendas:** `/api/addons/subtitle-proxy` (SRT→VTT + download), busca/download em `/api/media/:id/subtitles/*` e seleção PT-BR | OpenSubtitles recomendado funciona no celular; legenda baixada abre no player |
+| MC-18 | P0 | **Progresso local persistente:** `/api/progress` grava no `LocalStore`, `/api/library` mescla progresso, `mediaKey` unificado entre player web e nativo | “Continue assistindo” do celular funciona após reiniciar; teste de retomada |
+| MC-19 | P0 | **Porta local correta:** fallback real de porta e propagação da porta ativa ao `NativePlayerActivity`/UI (sem fallback silencioso para servidor remoto) | Colisão em 4174 inicia em 4175; legenda/progresso do player nativo continuam funcionando |
+| MC-20 | P0 | **Paridade de perfis no modo local:** POST com `id` atualiza (não duplica), `is_kids`, senha com hash/salt, `hasPassword`, unlock real, bloquear exclusão do admin | Editar não duplica; perfil Infantil filtra; senha correta/incorreta cobertas |
+| MC-21 | P1 | **Recuperação de permissão/SAF:** intent para configurações do Android, re-solicitar mídia, Android 14 parcial, trocar/remover pasta e pré-explicador do seletor | Usuário que negou acesso consegue voltar; pasta atual pode ser trocada/removida |
+| MC-22 | P1 | **Gating por capacidade:** esconder/desabilitar Minha Lista, notas, Social, Me Surpreenda, downloads, Admin, Debrid, fontes, Controle Remoto e Watch Party quando a rota não existe no modo local | Nenhum botão leva a 404/501; aviso “exige PC” quando aplicável |
+| MC-23 | P1 | **Home local com hero online:** usar trending/recomendações dos addons como hero quando o acervo local estiver vazio; badge “sem fonte” nos cards | Home deixa de abrir vazia no modo local; card sem fonte tem CTA |
+| MC-24 | P1 | **Resiliência de rede:** helper `fetchWithTimeout`, retry/backoff para addons, estados offline e fim de spinners infinitos | Nenhum fluxo fica “Instalando...” para sempre; timeout testado |
+| MC-25 | P1 | **Performance mobile:** consulta de addons em paralelo com deadline, cache SQLite de catálogo/meta, índice único de MediaStore, cache SAF e limite de bytes do artwork | Abrir título responde em < 10 s; catálogo de 500 vídeos não faz 500 queries |
+| MC-26 | P0 | **Sessão e credenciais:** token de sessão assinado no servidor, `requireAdmin` sem bypass por cookie ausente, hash de senha com `scrypt`/Argon2id + salt | Cookie forjado não vira admin; unlock validado no servidor; teste de autorização |
+| MC-27 | P1 | **Conexão sem digitar:** deep link `savanocine://connect?server=`, QR com o schema, colar da área de transferência e troca de modo local ↔ PC nas configurações | QR/link do túnel abre o app já conectado; troca de modo disponível |
+| MC-28 | P1 | **Onboarding mobile real:** seletores de tour responsivos, remover dicas de teclado/mouse no toque, checkpoints do roteiro e primeiro perfil com senha | Tour destaca elementos visíveis em 375×812; roteiro abre na primeira pendência |
+| MC-29 | P1 | **CI/testes Android:** job Gradle debug + testes Kotlin/instrumentação e smoke no AVD; remover caminho fixo do Gradle no release | CI compila Android; release roda em máquina sem o caminho do `savio` |
+| MC-30 | P2 | **Política e docs:** mover URLs de addons de vídeo do `StremioAddonsPanel` para feed pessoal, matriz de capacidades por modo e consolidar status real no kanban | `addons-politica.md` sem contradição; docs batem com o APK |
+
+### Entrega 2026-12-13
+
+**Concluído (verificado por `npm run build`, `npm run lint`, `49/49` unit, `:app:assembleDebug` e smoke no AVD `Savano_ATD_35`/Android 15):**
+
+- `MC-01` entrada local-first no `ConnectActivity` (modo local como CTA principal, servidor como avançado, sem IP pré-preenchido), deep link `savanocine://connect` e troca de modo nas Configurações.
+- `MC-02` roteiro com checkpoints (addons/fonte, acervo, chaves, proteção), sem `.env`/teclas no celular e com abertura na primeira pendência.
+- `MC-03` chaves TMDB/OpenSubtitles in-app (AES-256-GCM no Node, status sem devolver valor, remover) + UI no roteiro.
+- `MC-04` normalização defensiva de addons, `PATCH` de enabled/idioma, `ErrorBoundary` com reporte, retry sem loop e "Voltar ao início".
+- `MC-05` catálogo × fonte: mensagem de zero fontes com CTA, fim do fallback silencioso de idioma, aviso no card "Em alta" e política de addons (URLs de vídeo removidas do código).
+- `MC-06`/`MC-20` senha de perfil real no local (PBKDF2, migração DB v2, unlock, admin protegido, edição sem duplicar, `isKids`).
+- `MC-07` PIN `4321` sai do roteiro; senha de perfil separada do PIN de túnel (documentado).
+- `MC-08`/`MC-21` SAF com pré-explicador nativo, remover pasta, botão de permissões do Android e tratamento de acesso parcial (Android 14).
+- `MC-09`/`MC-10` telemetria no SQLite local, painel **Diagnóstico**, exportar/compartilhar e eventos de roteiro/addon/stream/erro/senha.
+- `MC-11` atalhos de teclado ocultos no toque, alvos maiores e `viewport-fit=cover`.
+- `MC-13` servidor local em `127.0.0.1` com token de handshake (cookie/header/query) e 401 sem token.
+- `MC-14` bridge só no modo local, links externos no navegador, `allowFileAccess`/mixed content/third-party desligados e `onRenderProcessGone`.
+- `MC-15` paridade de addons (PATCH, languageTag, resolvedLanguage, configRequired, health default, upgrade preservando ajustes).
+- `MC-16` proxy HTTP/HLS local com headers e Range; `notWebReady` usa URL direta no app.
+- `MC-17` proxy de legenda local (SRT→VTT + download) e busca de legendas dos addons.
+- `MC-18` progresso local persistente (`/api/progress`), `mediaKey` unificado e "Continue assistindo" do celular.
+- `MC-19` fallback real de porta (4174–4178) e porta/token propagados ao player nativo.
+- `MC-22` gating de Admin/Debrid/fontes/Comunidade/Me Surpreenda/Controle Remoto/Watch Party/download no modo local.
+- `MC-24` `fetchWithTimeout` nos fluxos principais e limite de tamanho de manifesto.
+- `MC-25` addons em paralelo com deadline, cache de catálogo/meta, MediaStore O(n²) corrigido, cache SAF e teto de 64 MB no artwork.
+- `MC-26` sessão assinada por HMAC, `requireAdmin` sem bypass, `scrypt` com salt + migração do hash legado.
+- `MC-27` deep link/QR do túnel com schema e colar da área de transferência.
+- `MC-28` tour com alvos mobile e dicas adaptadas ao toque.
+- `MC-29` workflow Android CI e remoção do caminho fixo do Gradle no release.
+
+**Validado no emulador (2026-12-13):** boot local sem PC, token (401/200), streaming com `Range 206`,
+galeria MediaStore, player HTML5, progresso local (`50%`), instalação 4/4 recomendados, filtro PT-BR sem crash,
+toggle/idioma de addon persistidos, proxy HTTP/HLS `206`, proxy de legenda `text/vtt`, senha de perfil
+(401/200), admin não excluível, deep link do túnel e pré-explicador do SAF.
+
+**Parcial / próximo commit:**
+
+- `MC-12`: casos E2E mobile ainda precisam ser adicionados (o build/unit estão verdes).
+- `MC-23`: hero online quando o acervo local está vazio (hoje a fileira "Em alta" já avisa sobre fonte).
+- `MC-25`: cache de artwork em disco (hoje só LRU em memória com teto).
+- `MC-30`: a matriz de capacidades já está em `docs/android-modo-local.md`; falta só a revisão final da política e do quadro.
+- `MC-07`: ainda é possível definir `CINE_ACCESS_PIN` no `.env`; falta o onboarding de túnel/PIN dentro do app.
+
 
 ## Bloqueado — requer decisão/ambiente (`Rule 1.7`)
 
-Estes cartões ficam registrados com o bloqueio explícito (verificado em 2026-12-12). **O Android não foi alterado nesta rodada**: o APK segue sendo o shell WebView da release `v2.3.0` (`android/app/src/main/assets/` está vazio, ou seja, o `dist/` não está embutido e o app ainda depende do servidor no PC).
+Registros históricos do Ciclo 5 (todos entregues/validados; mantidos para rastreabilidade). O status atual do Android é o do **Ciclo 7**, validado no AVD `Savano_ATD_35` (Android 15) em 2026-12-13.
 
 | Prioridade | Cartão | Bloqueio verificado |
 | --- | --- | --- |

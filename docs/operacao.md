@@ -61,7 +61,8 @@ A barra lateral oferece três painéis operacionais que atuam somente sobre o ca
 
 ### 4.1 Como gerar e configurar as chaves opcionais
 
-Nenhuma chave é gerada automaticamente pelo Savano Cine: todas vêm de contas em serviços de terceiros e ficam apenas no `.env` local (que é ignorado pelo git).
+Nenhuma chave é gerada automaticamente pelo Savano Cine: todas vêm de contas em serviços de terceiros.
+Prefira colar a chave no próprio app (roteiro → **Chaves opcionais**): ela é salva criptografada no banco e nunca é devolvida em texto. O `.env` continua aceito como fallback.
 
 1. Copie o modelo de variáveis:
 

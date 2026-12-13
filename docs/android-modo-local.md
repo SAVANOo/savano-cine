@@ -7,6 +7,25 @@ A partir desta versão o APK tem dois modos de operação, escolhidos na tela in
 | **Servidor no PC** (padrão anterior) | Tudo: acervo do PC/HD, torrents, transcode, Assistir Junto, Controle Remoto, Admin | Depende de PC ligado e mesma rede/túnel |
 | **Modo local** (novo) | App completo de navegação: addons (catálogo, metadados, legendas), perfis, progresso, Me Surpreenda online, Comunidade (leitura) | Acervo do PC, torrents (`infoHash`), transcode FFmpeg, Assistir Junto, Controle Remoto, Admin |
 
+## Matriz de capacidades (v2.5+)
+
+| Recurso | Modo local | Precisa do PC |
+| --- | --- | --- |
+| Catálogo/metadados dos addons | Sim | — |
+| Streams HTTP/HLS dos addons (com headers) | Sim (proxy local) | — |
+| Legendas de addons (SRT→VTT/download) | Sim | — |
+| Galeria (MediaStore) e pasta SAF | Sim | — |
+| Progresso, Minha Lista, notas e perfis com senha | Sim (SQLite) | — |
+| Telemetria/diagnóstico no aparelho | Sim (SQLite + exportar) | — |
+| Transcode/FFmpeg | Não | Sim |
+| Torrent P2P | Só build **full** (motor Go) | Sim no APK lite |
+| Admin, Comunidade, Assistir Junto, Controle Remoto | Não (botões ocultos) | Sim |
+| Chaves TMDB/OpenSubtitles | Não se aplica | Sim |
+
+O servidor local escuta **somente em 127.0.0.1** e exige um token de handshake (cookie/header/query)
+gerado por instalação; um aparelho na mesma Wi-Fi não consegue ler o acervo nem instalar addons.
+A porta tenta 4174–4178 e a porta/token são propagados ao player nativo.
+
 ## Como funciona
 
 1. **Frontend embutido:** a task Gradle `copyWebDist` copia `../dist` para `android/app/src/main/assets/www` a cada build. Rode `npm run build` antes de montar o APK (o `release-android.ps1` já faz isso).
@@ -46,6 +65,31 @@ adb shell am start -n com.savanocine.app/.ConnectActivity
 Verificado no AVD `Medium_Phone_API_37.0`: boot sem PC, perfil semeado no SQLite,
 banner do roteiro, instalação de addon de referência, catálogo online com capas e
 páginas de detalhe com episódios.
+
+## Validação runtime no emulador (2026-12-13)
+
+AVD `Savano_ATD_35` (Android 15, x86_64, AOSP ATD), APK debug, modo local sem PC:
+
+| Fluxo | Resultado |
+| --- | --- |
+| Boot local + tela de perfis | OK |
+| `/api/health` sem token | `401` |
+| `/api/health` com token do app | `200` (`mode: android-local`) |
+| `/api/media/...` com `Range` | `206` + `Content-Range` |
+| Escanear galeria (MediaStore) | 1 vídeo listado |
+| Player HTML5 (vídeo local) | `readyState=4`, reproduzindo |
+| Progresso local | `POST /api/progress` → `GET` 3/6 → `progress: 50` |
+| Instalar recomendados | 4/4 (Cinemeta, OpenSubtitles, Streaming Catalogs, Anime Kitsu) |
+| Filtro PT-BR no painel de addons | sem crash |
+| Toggle e idioma do addon | persistem no SQLite |
+| Proxy HTTP/HLS com `Range` | `206` (`video/mp4`) |
+| Proxy de legenda (OpenSubtitles) | `200` `text/vtt` |
+| Perfil com senha | unlock `401`/`200`; admin não pode ser excluído |
+| Deep link `savanocine://connect?server=` | abre `ConnectActivity` preenchida |
+| Diálogo do SAF | pré-explicador exibido antes do seletor |
+
+Também foram adicionados ao SDK local o `emulator` e a imagem `system-images;android-35;aosp_atd;x86_64`,
+e `platform-tools`/`emulator`/`ANDROID_SDK_ROOT` foram gravados no ambiente do usuário.
 
 ## Catálogo do aparelho (Fase 3a, MediaStore)
 
