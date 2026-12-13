@@ -5,7 +5,7 @@ A partir desta versão o APK tem dois modos de operação, escolhidos na tela in
 | Modo | O que abre | O que **não** tem |
 | --- | --- | --- |
 | **Servidor no PC** (padrão anterior) | Tudo: acervo do PC/HD, torrents, transcode, Assistir Junto, Controle Remoto, Admin | Depende de PC ligado e mesma rede/túnel |
-| **Modo local** (novo) | App completo de navegação: addons (catálogo, metadados, legendas), perfis, progresso, Me Surpreenda online, Comunidade (leitura) | Acervo do PC, torrents (`infoHash`), transcode FFmpeg, Assistir Junto, Controle Remoto, Admin |
+| **Modo local** (novo) | App completo de navegação: addons (catálogo, metadados, legendas), perfis com senha, progresso, Me Surpreenda online, diagnóstico | Acervo do PC, torrents (`infoHash`), transcode FFmpeg, Assistir Junto, Controle Remoto, Admin, Comunidade, Debrid, downloads |
 
 ## Matriz de capacidades (v2.5+)
 
@@ -41,24 +41,31 @@ A porta tenta 4174–4178 e a porta/token são propagados ao player nativo.
 ## Endpoints implementados no modo local
 
 `/api/health`, `/api/auth/pin`, `/api/android/version`, `/api/player/capabilities`,
-`/api/sources`, `/api/library` (array vazio), `/api/review`, `/api/artwork/candidates`,
-`/api/artwork-proxy`, `/api/catalog/history`, `/api/catalog/refresh`, `/api/telemetry/events`,
-`/api/telemetry/summary`, `/api/session`, `/api/session/profile`, `/api/config/keys/status`,
-`/api/recommendations`, `/api/discover/surprise`, `/api/social/feed`, `/api/episode-ratings`,
+`/api/sources`, `/api/library` (MediaStore + pasta SAF do aparelho), `/api/library/scan`,
+`/api/saf/status`, `/api/saf/forget`, `/api/review`, `/api/artwork/candidates`,
+`/api/artwork-proxy` (cache em disco), `/api/catalog/history`, `/api/catalog/refresh`,
+`/api/telemetry/events` (GET/POST/DELETE), `/api/telemetry/summary`, `/api/session`,
+`/api/session/profile`, `/api/config/keys/status`, `/api/recommendations`,
+`/api/discover/surprise`, `/api/social/feed`, `/api/episode-ratings`,
 `/api/profiles` (+`/:id`, `/:id/tour`, `/:id/unlock`), `/api/watchlist` (+`toggle`, `seen-episodes`),
-`/api/progress`, `/api/addons` (+`/:id`, `/:id/upgrade`, `/:id/catalog`, `/:id/meta`),
+`/api/progress` (+`season`), `/api/rating`, `/api/media/:id/*`,
+`/api/addons` (+`/:id`, `/:id/upgrade`, `/:id/catalog`, `/:id/meta`),
 `/api/addons/referencia`, `/api/addons/search`, `/api/addons/fallback-meta`,
-`/api/addons/streams`, `/api/addons/subtitles`, `/api/addons/progress`, `/api/addons/downloads`.
+`/api/addons/streams`, `/api/addons/subtitles`, `/api/addons/progress`, `/api/addons/downloads`,
+`/api/addons/http-proxy`, `/api/addons/http-transcode`, `/api/addons/subtitle-proxy`,
+`/api/addons/torrent-info|torrent-prepare|torrent-status` (build full), `/api/addons/download-local`.
 
 Endpoints que exigem PC respondem `501` com mensagem explicativa (Admin, Assistir Junto,
-Controle Remoto, download para o acervo).
+Controle Remoto, Debrid, Comunidade e download para o acervo); no app esses atalhos ficam ocultos
+quando `mode === 'android-local'` (gating por capacidade).
 
 ## Validação (Rule 1.7)
 
 ```bash
 npm run build
 cd android
-"C:/Users/<voce>/.gradle/wrapper/dists/gradle-9.2.1-bin/<hash>/gradle-9.2.1/bin/gradle.bat" :app:assembleDebug
+# Gradle 9.2.1 no PATH (ou o wrapper do Android Studio); o CI roda o mesmo comando
+gradle :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.savanocine.app/.ConnectActivity
 # na tela: "Abrir sem PC (modo local)"

@@ -13,19 +13,14 @@ const tempDir = mkdtempSync(path.join(os.tmpdir(), 'savano-cine-e2e-'))
 const tempDb = path.join(tempDir, 'catalog.db')
 copyFileSync(sourceDb, tempDb)
 
+// The Node server already serves `dist/` and the API on the same origin, exactly like the APK's
+// LocalServer. Running the suite straight against it avoids the extra `vite preview` proxy hop
+// (which aborted bursts of parallel requests under load and made the suite flaky).
 const apiPort = process.env.E2E_API_PORT || '4184'
-const webPort = process.env.E2E_WEB_PORT || '4183'
 
 const apiProc = spawn(process.execPath, ['scripts/api-server.mjs'], {
   env: { ...process.env, PORT: apiPort, CINE_API_PORT: apiPort, CINE_DB_PATH: tempDb },
   stdio: 'inherit',
-  windowsHide: true,
-})
-
-const webProc = spawn('npx.cmd', ['vite', 'preview', '--host', '127.0.0.1', '--port', webPort], {
-  env: { ...process.env, VITE_API_PORT: apiPort },
-  stdio: 'inherit',
-  shell: true,
   windowsHide: true,
 })
 
@@ -43,14 +38,39 @@ async function waitForUrl(url, timeoutMs = 15000) {
   throw new Error(`Timeout aguardando ${url}`)
 }
 
+/** Warms the first-hit endpoints so the first spec does not pay the cold catalog scan. */
+async function warmUp(port) {
+  const base = `http://127.0.0.1:${port}`
+  const pin = process.env.CINE_ACCESS_PIN || '4321'
+  const auth = await fetch(`${base}/api/auth/pin`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin }),
+  }).catch(() => null)
+  const cookie = (auth?.headers.get('set-cookie') || '').match(/sc_pin_ok=[^;]+/)?.[0] || ''
+  const targets = [
+    '/api/profiles',
+    '/api/library',
+    '/api/library?profileId=profile-admin',
+    '/api/recommendations?profileId=profile-admin',
+    '/api/sources',
+    '/api/catalog/refresh',
+    '/api/addons',
+  ]
+  for (const target of targets) {
+    await fetch(`${base}${target}`, { headers: cookie ? { Cookie: cookie } : {} }).catch(() => undefined)
+  }
+}
+
 let exitCode = 1
 try {
   await Promise.all([
     waitForUrl(`http://127.0.0.1:${apiPort}/api/health`),
-    waitForUrl(`http://127.0.0.1:${webPort}/`),
+    waitForUrl(`http://127.0.0.1:${apiPort}/`),
   ])
+  await warmUp(apiPort)
   const res = spawnSync('npx.cmd', ['playwright', 'test'], {
-    env: { ...process.env, PLAYWRIGHT_BASE_URL: `http://127.0.0.1:${webPort}` },
+    env: { ...process.env, PLAYWRIGHT_BASE_URL: `http://127.0.0.1:${apiPort}` },
     stdio: 'inherit',
     shell: true,
     windowsHide: true,
@@ -58,7 +78,6 @@ try {
   exitCode = res.status ?? 1
 } finally {
   apiProc.kill('SIGTERM')
-  webProc.kill('SIGTERM')
   try {
     rmSync(tempDir, { recursive: true, force: true })
   } catch {

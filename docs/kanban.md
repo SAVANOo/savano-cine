@@ -10,17 +10,13 @@ com atualização do insight atual, riscos encontrados e próximo plano.
 
 | Prioridade | Cartão | Próxima verificação |
 | --- | --- | --- |
-| — | **Ciclo 7 — Mobile-first/Sem PC** em execução | `oxlint` 0, `vite build`, `49/49` unit, `:app:assembleDebug` e `npm run verify` verdes + smoke no AVD; pendentes MC-07, MC-12, MC-23, MC-25 e revisão MC-30 |
+| — | Nenhum cartão em andamento | Ciclo 7 concluído: `oxlint` 0, `vite build`, `35/35` E2E, `49/49` unit, `npm run verify` (14 checks) e `:app:assembleDebug` verdes |
 
 ## Próximo ciclo
 
 | ID | Prioridade | Cartão pendente | Resultado esperado |
 | --- | --- | --- | --- |
-| MC-07 | P1 | Onboarding de túnel/PIN no app | Explicar no app que `CINE_ACCESS_PIN` protege o túnel, com opção de configurar/confirmar risco |
-| MC-12 | P2 | E2E mobile dedicado | Casos em `375×812` para roteiro, PT-BR, zero fontes e senha de perfil |
-| MC-23 | P1 | Hero online sem acervo local | Usar trending/recomendações dos addons no hero quando `catalog.length === 0` |
-| MC-25 | P2 | Cache de artwork em disco | Persistir capas entre reinícios com TTL/teto de bytes (hoje só LRU em memória) |
-| MC-30 | P2 | Revisão final de política/docs | Confirmar matriz de capacidades e ausência de URLs de vídeo no código público |
+| — | — | Nenhum cartão acionável restante | Ciclo 7 entregue; o que depende de aparelho arm64/torrent segue em **Bloqueado** |
 
 ## Ciclo 7 — Mobile-first "Sem PC" (em execução)
 
@@ -95,13 +91,18 @@ galeria MediaStore, player HTML5, progresso local (`50%`), instalação 4/4 reco
 toggle/idioma de addon persistidos, proxy HTTP/HLS `206`, proxy de legenda `text/vtt`, senha de perfil
 (401/200), admin não excluível, deep link do túnel e pré-explicador do SAF.
 
-**Parcial / próximo commit:**
+**Fechamento do Ciclo 7 (2026-12-13, PR #67):**
 
-- `MC-12`: casos E2E mobile ainda precisam ser adicionados (o build/unit estão verdes).
-- `MC-23`: hero online quando o acervo local está vazio (hoje a fileira "Em alta" já avisa sobre fonte).
-- `MC-25`: cache de artwork em disco (hoje só LRU em memória com teto).
-- `MC-30`: a matriz de capacidades já está em `docs/android-modo-local.md`; falta só a revisão final da política e do quadro.
-- `MC-07`: ainda é possível definir `CINE_ACCESS_PIN` no `.env`; falta o onboarding de túnel/PIN dentro do app.
+- `MC-07` passo **6. Túnel e PIN** no roteiro: explica `CINE_ACCESS_PIN` × senha de perfil, mostra a origem do PIN
+  (`app`/`env`/`default`/`off`) e permite definir/desativar com `confirmRisk`; `PUT /api/auth/pin` protegido por admin.
+  Evidência: `npm run verify` → `PASS PIN do túnel reflete o modo e exige confirmação de risco`.
+- `MC-12` `tests/e2e/mobile-local.spec.ts` (375×812): roteiro por checkpoints, filtro PT-BR, home sem fonte com badge
+  “Sem fonte” e senha de perfil (errada 401 → certa entra). Evidência: `4/4` no arquivo e `35/35` na suíte E2E.
+- `MC-23` hero passa a usar o trending dos addons quando `catalog.length === 0`, com aviso e badge “Sem fonte”.
+- `MC-25` `ArtworkCache.kt` persiste capas em disco (TTL 30 dias, teto 128 MB, evicção LRU) antes do LRU em memória.
+- `MC-30` matriz de capacidades e lista de endpoints de `docs/android-modo-local.md` revisadas (Comunidade/Debrid como
+  “precisa do PC”); `docs/addons-politica.md` sem URLs de vídeo e nenhuma URL de fonte de vídeo em `src/`/`public/`.
+- Extra: addons com manifesto incompleto não derrubam mais o gerenciador e `fetchWithTimeout` repete GETs uma vez.
 
 
 ## Bloqueado — requer decisão/ambiente (`Rule 1.7`)
