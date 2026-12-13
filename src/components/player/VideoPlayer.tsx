@@ -1,4 +1,4 @@
-import { ArrowLeft, Copy, Download, FastForward, Flame, Heart, Laugh, Maximize2, Minimize2, Moon, PictureInPicture2, Play, Send, Settings, Smartphone, Sparkles, ThumbsUp, Users, X } from 'lucide-react'
+import { ArrowLeft, Copy, Download, FastForward, Flame, Heart, Laugh, Maximize2, Minimize2, Moon, PictureInPicture2, Play, Send, Settings, Smartphone, Sparkles, ThumbsUp, Tv, Users, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import QRCode from 'qrcode'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -44,7 +44,13 @@ type VideoPlayerProps = {
   profileId: string
   isAdmin?: boolean
   isKids?: boolean
-  capabilities: { ffmpeg: boolean; transcoding?: boolean; ffprobe: boolean; vlc: boolean } | null
+  capabilities: {
+    ffmpeg: boolean
+    transcoding?: boolean
+    ffprobe: boolean
+    vlc: boolean
+    nativePlayer?: boolean
+  } | null
   onPlayNext?: (next: PlayableMedia) => void
   onClose: () => void
 }
@@ -2069,6 +2075,40 @@ export function VideoPlayer({
                     <span>{partyCode ? `Assistir Junto (${partyCode})` : 'Assistir Junto'}</span>
                   </span>
                 </button>
+                {capabilities?.nativePlayer && (
+                  <button
+                    type="button"
+                    title="Abrir este stream no player nativo (MKV/HEVC/AC3)"
+                    onClick={() => {
+                      const bridge = (window as unknown as {
+                        SavanoNative?: {
+                          openNativePlayer?: (
+                            url: string,
+                            title: string,
+                            startSec: number,
+                            subtitleUrl: string,
+                            profileId: string,
+                          ) => void
+                        }
+                      }).SavanoNative
+                      if (!bridge?.openNativePlayer) return
+                      setMoreMenuOpen(false)
+                      bridge.openNativePlayer(
+                        playbackUrl,
+                        media.title,
+                        currentTime,
+                        subtitleTracks[0]?.url ?? '',
+                        profileId,
+                      )
+                    }}
+                    className="flex items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-white/10 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Tv className="h-4 w-4 text-[var(--sc-accent-text)]" />
+                      <span>Player nativo (MKV/HEVC)</span>
+                    </span>
+                  </button>
+                )}
                 <button
                   type="button"
                   title="Usar o celular como controle remoto via código"

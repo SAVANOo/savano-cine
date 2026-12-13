@@ -97,6 +97,24 @@ class MainActivity : AppCompatActivity() {
 
         @android.webkit.JavascriptInterface
         fun platform(): String = if (localMode) "android-local" else "android-remote"
+
+        /** Opens Media3/ExoPlayer for codecs the WebView may not decode (MKV/HEVC/AC3). */
+        @android.webkit.JavascriptInterface
+        fun openNativePlayer(url: String, title: String, startSec: Double, subtitleUrl: String, profileId: String) {
+            runOnUiThread {
+                // The web player sends relative paths ("/api/media/..."): resolve against the local server.
+                val absolute = if (url.startsWith("/")) "$serverUrl$url" else url
+                val intent = Intent(this@MainActivity, NativePlayerActivity::class.java).apply {
+                    putExtra(NativePlayerActivity.EXTRA_URL, absolute)
+                    putExtra(NativePlayerActivity.EXTRA_TITLE, title)
+                    putExtra(NativePlayerActivity.EXTRA_START_SEC, startSec)
+                    putExtra(NativePlayerActivity.EXTRA_SUBTITLE_URL, subtitleUrl)
+                    putExtra(NativePlayerActivity.EXTRA_MEDIA_KEY, absolute.take(240))
+                    putExtra(NativePlayerActivity.EXTRA_PROFILE_ID, profileId)
+                }
+                runCatching { startActivity(intent) }
+            }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
