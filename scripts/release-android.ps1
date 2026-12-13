@@ -83,9 +83,9 @@ $Manifest = [ordered]@{
   targetSdk   = 35
   releasedAt  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
   changelog   = @(
-    "Modo local agora le os videos do proprio aparelho (MediaStore): acervo sem PC, com titulos limpos e proximo episodio",
-    "Streaming com HTTP Range no modo local (seek funciona) e botao 'Escanear videos do aparelho' na Home",
-    "Mantidos: modo local com addons/roteiro, nota por episodio, acessibilidade WCAG 2.2 AA e reacoes no Assistir Junto"
+    "Escolha qualquer pasta do celular (cartao SD/Downloads): videos e legendas .srt/.vtt vizinhas, com legenda PT-BR ja selecionada",
+    "Player nativo Media3/ExoPlayer no menu Opcoes para MKV/HEVC/AC3, com progresso salvo automaticamente",
+    "Mantidos: modo local (MediaStore), addons de referencia com roteiro, nota por episodio, acessibilidade WCAG 2.2 AA e reacoes no Assistir Junto"
   )
 }
 if ($SignerSha256) { $Manifest.signerSha256 = $SignerSha256 }
