@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { expect, test } from '@playwright/test'
+import { signedSessionCookie } from './session'
 
 const DEFAULT_PIN_TOKEN = createHash('sha256').update('savano-cine:4321').digest('hex')
 const BASE_ORIGIN = new URL(process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:4173').origin
@@ -19,7 +20,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
       },
       {
         name: 'sc_profile_session',
-        value: adminProfileId,
+        value: signedSessionCookie(adminProfileId),
         url: BASE_ORIGIN,
       },
     ])
@@ -190,7 +191,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
     await context.addCookies([
       {
         name: 'sc_profile_session',
-        value: 'profile-family',
+        value: signedSessionCookie('profile-family'),
         url: BASE_ORIGIN,
       },
     ])
@@ -232,7 +233,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
         },
         {
           name: 'sc_profile_session',
-          value: nonAdmin.id,
+          value: signedSessionCookie(nonAdmin.id),
           url: BASE_ORIGIN,
         },
       ])
@@ -252,7 +253,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
         const res = await page.request.fetch(url, {
           method,
           headers: {
-            Cookie: `sc_pin_ok=${DEFAULT_PIN_TOKEN}; sc_profile_session=${encodeURIComponent(nonAdmin.id)}`,
+            Cookie: `sc_pin_ok=${DEFAULT_PIN_TOKEN}; sc_profile_session=${signedSessionCookie(nonAdmin.id)}`,
           },
         })
         expect(res.status()).toBe(403)
@@ -303,7 +304,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
   })
 
   test('Addons de referência: feed validado e guia de desbloqueio disponível no app', async ({ page, request }) => {
-    const headers = { Cookie: `sc_pin_ok=${DEFAULT_PIN_TOKEN}; sc_profile_session=${adminProfileId}` }
+    const headers = { Cookie: `sc_pin_ok=${DEFAULT_PIN_TOKEN}; sc_profile_session=${signedSessionCookie(adminProfileId)}` }
     const feedRes = await request.get('/api/addons/referencia', { headers })
     expect(feedRes.ok()).toBeTruthy()
     const feed = (await feedRes.json()) as { addons: Array<{ id: string; manifestUrl: string; default: boolean }>; source: string }
@@ -322,7 +323,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
   })
 
   test('Miniaturas de timeline online bloqueiam destinos internos e hosts privados', async ({ request }) => {
-    const headers = { Cookie: `sc_pin_ok=${DEFAULT_PIN_TOKEN}; sc_profile_session=${adminProfileId}` }
+    const headers = { Cookie: `sc_pin_ok=${DEFAULT_PIN_TOKEN}; sc_profile_session=${signedSessionCookie(adminProfileId)}` }
 
     const internal = await request.get(
       `/api/addons/stream-thumbnail?url=${encodeURIComponent('/api/media/qualquer/stream')}&t=5`,
@@ -371,7 +372,7 @@ test.describe('Savano Cine - Fluxos Críticos E2E', () => {
     await page.goto('/')
     await expect(page.getByText('Recomendados para você')).toBeVisible({ timeout: 15000 })
 
-    const cookie = `sc_pin_ok=${DEFAULT_PIN_TOKEN}; sc_profile_session=${adminProfileId}`
+    const cookie = `sc_pin_ok=${DEFAULT_PIN_TOKEN}; sc_profile_session=${signedSessionCookie(adminProfileId)}`
     const headers = { Cookie: cookie }
 
     const created = await request.post('/api/party/create', {
