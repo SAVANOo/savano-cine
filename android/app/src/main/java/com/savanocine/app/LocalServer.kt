@@ -23,6 +23,7 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
     private val appContext = context.applicationContext
     private val store = LocalStore(appContext)
     private val deviceLibrary = DeviceLibrary(appContext)
+    private val safLibrary = SafLibrary(appContext)
     private val assets = appContext.assets
 
     override fun serve(session: IHTTPSession): Response {
@@ -115,13 +116,26 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
                     .put("transcoding", false)
                     .put("vlc", false)
                     .put("deviceLibrary", deviceLibrary.hasPermission())
+                    .put("safLibrary", true)
                     .put("mode", "android-local")
             )
 
             uri == "/api/sources" -> json(Response.Status.OK, JSONArray())
 
-            // The web client expects a plain array: device videos (MediaStore) in local mode.
-            uri == "/api/library" -> json(Response.Status.OK, deviceLibrary.libraryItems())
+            // The web client expects a plain array: MediaStore videos + the user-picked SAF folder.
+            uri == "/api/library" -> json(Response.Status.OK, buildLocalLibrary())
+
+            uri == "/api/saf/status" -> json(
+                Response.Status.OK,
+                JSONObject()
+                    .put("hasFolder", safLibrary.hasFolder())
+                    .put("folder", safLibrary.folderLabel() ?: JSONObject.NULL)
+            )
+
+            uri == "/api/saf/forget" && method == Method.POST -> json(
+                Response.Status.OK,
+                JSONObject().put("ok", safLibrary.forget())
+            )
 
             uri == "/api/library/scan" && method == Method.POST -> json(
                 Response.Status.OK,
@@ -229,9 +243,31 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
 
             uri == "/api/artwork-proxy" -> proxyArtwork(q["url"] ?: "")
 
-            Regex("^/api/media/([^/]+)$").matches(uri) -> streamDeviceMedia(uri.removePrefix("/api/media/"), session)
+            Regex("^/api/media/([^/]+)$").matches(uri) -> {
+                val mediaId = uri.removePrefix("/api/media/")
+                if (mediaId.startsWith("saf-")) streamSafMedia(mediaId, session)
+                else streamDeviceMedia(mediaId, session)
+            }
 
-            Regex("^/api/media/[^/]+/subtitles$").matches(uri) -> json(Response.Status.OK, JSONArray())
+            Regex("^/api/media/[^/]+/subtitle$").matches(uri) -> {
+                val token = q["file"] ?: ""
+                val payload = safLibrary.subtitleStream(token)
+                if (payload == null) {
+                    json(Response.Status.NOT_FOUND, JSONObject().put("error", "Legenda não encontrada."))
+                } else {
+                    newFixedLengthResponse(Response.Status.OK, payload.second, payload.first, -1)
+                        .apply { addHeader("Cache-Control", "private, max-age=3600") }
+                }
+            }
+
+            Regex("^/api/media/[^/]+/subtitles$").matches(uri) -> json(Response.Status.OK, deviceSubtitlesFor(uri))
+
+            // The player fetches `media.subtitleUrl` expecting a plain array of tracks.
+            Regex("^/api/media/[^/]+/tracks$").matches(uri) -> json(
+                Response.Status.OK,
+                deviceSubtitlesFor(uri.replace("/tracks", "/subtitles"))
+            )
+
 
             Regex("^/api/media/[^/]+/streams$").matches(uri) -> json(
                 Response.Status.OK,
@@ -350,7 +386,17 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
             input.close()
             return json(Response.Status.NOT_FOUND, JSONObject().put("error", "Tamanho do vídeo indisponível."))
         }
-        val rangeHeader = session.headers["range"]
+        return streamWithRange(input, total, deviceLibrary.mimeTypeFor(mediaId), session)
+    }
+
+    private fun streamWithRange(
+        input: java.io.InputStream,
+        total: Long,
+        mime: String,
+        session: IHTTPSession
+    ): Response {
+        val rangeHeader = session.headers["range"] ?: session.headers.entries
+            .firstOrNull { it.key.equals("range", true) }?.value
         var start = 0L
         var end = total - 1
         var status = Response.Status.OK
@@ -362,12 +408,8 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
                 if (startRaw != null) start = startRaw
                 if (endRaw != null && endRaw in start until total) end = endRaw
                 if (start >= total) {
-                    input.close()
-                    val empty = newFixedLengthResponse(
-                        Response.Status.RANGE_NOT_SATISFIABLE,
-                        "text/plain",
-                        ""
-                    )
+                    runCatching { input.close() }
+                    val empty = newFixedLengthResponse(Response.Status.RANGE_NOT_SATISFIABLE, "text/plain", "")
                     empty.addHeader("Content-Range", "bytes */$total")
                     return empty
                 }
@@ -375,24 +417,65 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
             }
         }
         val length = end - start + 1
-        try {
+        return try {
             var skipped = 0L
             while (skipped < start) {
                 val step = input.skip(start - skipped)
                 if (step <= 0) break
                 skipped += step
             }
-            val response = newFixedLengthResponse(status, deviceLibrary.mimeTypeFor(mediaId), input, length)
+            val response = newFixedLengthResponse(status, mime, input, length)
             response.addHeader("Accept-Ranges", "bytes")
             if (status == Response.Status.PARTIAL_CONTENT) {
                 response.addHeader("Content-Range", "bytes $start-$end/$total")
             }
             response.addHeader("Cache-Control", "no-store")
-            return response
+            response
         } catch (_: Exception) {
             runCatching { input.close() }
-            return json(Response.Status.INTERNAL_ERROR, JSONObject().put("error", "Falha ao ler o vídeo."))
+            json(Response.Status.INTERNAL_ERROR, JSONObject().put("error", "Falha ao ler o arquivo."))
         }
+    }
+
+    private fun buildLocalLibrary(): JSONArray {
+        val merged = JSONArray()
+        val seenKeys = HashSet<String>()
+        // SAF first: picked folders carry richer data (sidecar subtitles), so they win duplicates.
+        for (source in listOf(safLibrary.libraryItems(), deviceLibrary.libraryItems())) {
+            for (index in 0 until source.length()) {
+                val entry = source.optJSONObject(index) ?: continue
+                val key = entry.optString("title").lowercase() + "|" + entry.optString("year")
+                if (!seenKeys.add(key)) continue
+                merged.put(entry)
+            }
+        }
+        return merged
+    }
+
+    /** Subtitle tracks attached to a local item (SAF items carry their own list). */
+    private fun deviceSubtitlesFor(uri: String): JSONArray {
+        val mediaId = uri.removePrefix("/api/media/").removeSuffix("/subtitles")
+        if (!mediaId.startsWith("saf-")) return JSONArray()
+        val items = safLibrary.libraryItems()
+        for (index in 0 until items.length()) {
+            val item = items.optJSONObject(index) ?: continue
+            if (item.optString("id") == mediaId) return item.optJSONArray("subtitles") ?: JSONArray()
+        }
+        return JSONArray()
+    }
+
+    /** Streams a SAF document with HTTP Range support (same contract as device media). */
+    private fun streamSafMedia(mediaId: String, session: IHTTPSession): Response {
+        val uri = safLibrary.uriForMediaId(mediaId)
+            ?: return json(Response.Status.NOT_FOUND, JSONObject().put("error", "Arquivo da pasta não encontrado."))
+        val input = safLibrary.openStream(uri)
+            ?: return json(Response.Status.NOT_FOUND, JSONObject().put("error", "Não foi possível abrir o arquivo."))
+        val total = safLibrary.fileSizeFor(uri)
+        if (total <= 0) {
+            input.close()
+            return json(Response.Status.INTERNAL_ERROR, JSONObject().put("error", "Tamanho do arquivo indisponível."))
+        }
+        return streamWithRange(input, total, safLibrary.mimeTypeFor(uri), session)
     }
 
     private val artworkCache = LinkedHashMap<String, ByteArray>(32, 0.75f, true)

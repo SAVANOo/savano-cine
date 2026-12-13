@@ -747,7 +747,16 @@ export function VideoPlayer({
     if (!media.subtitleUrl) return
     fetch(media.subtitleUrl)
       .then((response) => (response.ok ? response.json() : []))
-      .then(setSubtitleTracks)
+      .then((tracks: Array<{ label: string; url: string }>) => {
+        setSubtitleTracks(Array.isArray(tracks) ? tracks : [])
+        // Local libraries usually ship a single sidecar subtitle: preselect PT-BR (or the first one).
+        if (!Array.isArray(tracks) || tracks.length === 0) return
+        setSelectedSubtitleUrl((prev) => {
+          if (prev) return prev
+          const preferred = tracks.find((track) => /\b(pob|por|pt|pt-br|portugu)/i.test(track.label))
+          return (preferred ?? tracks[0])?.url ?? ''
+        })
+      })
       .catch(() => setSubtitleTracks([]))
   }, [media.subtitleUrl])
 

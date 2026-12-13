@@ -58,6 +58,47 @@ class MainActivity : AppCompatActivity() {
     private val requestVideoPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* library re-query is lazy */ }
 
+    private val pickSafFolder =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val uri = result.data?.data
+            if (result.resultCode == RESULT_OK && uri != null) {
+                val adopted = SafLibrary(applicationContext).adoptTree(uri)
+                Toast.makeText(
+                    this,
+                    if (adopted) "Pasta adicionada ao acervo local" else "Não foi possível salvar o acesso à pasta",
+                    Toast.LENGTH_SHORT
+                ).show()
+                webView.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent('savano:saf-updated',{detail:{ok:$adopted}}))",
+                    null
+                )
+            }
+        }
+
+    /** JS bridge used by the web UI to open the native folder picker (SAF). */
+    inner class NativeBridge {
+        @android.webkit.JavascriptInterface
+        fun pickFolder() {
+            runOnUiThread {
+                if (!localMode) {
+                    Toast.makeText(this@MainActivity, "Escolher pasta está disponível no modo local.", Toast.LENGTH_SHORT).show()
+                    return@runOnUiThread
+                }
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                    addFlags(
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                            Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+                    )
+                }
+                runCatching { pickSafFolder.launch(intent) }
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun platform(): String = if (localMode) "android-local" else "android-remote"
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -110,6 +151,8 @@ class MainActivity : AppCompatActivity() {
             useWideViewPort = true
             loadWithOverviewMode = true
         }
+
+        webView.addJavascriptInterface(NativeBridge(), "SavanoNative")
 
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
