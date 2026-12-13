@@ -49,10 +49,12 @@ try {
       repoName !== 'savano-playbook' &&
       (/(^|\/)\.savano-playbook\//i.test(normalized) ||
         /(^|\/)\.(claude|agents)\/skills\/savano-/i.test(normalized) ||
+        /(^|\/)\.claude\/commands\/goal\.md$/i.test(normalized) ||
+        /(^|\/)\.pi\/prompts\/goal\.md$/i.test(normalized) ||
         /(^|\/)\.agents\/hooks(\.json|\/)/i.test(normalized))
     ) {
       deny(
-        'Rule 0.2: Arquivos gerados pelo sync automático de savano-playbook (.savano-playbook/, .claude/skills/savano-*, .agents/skills/savano-*, .agents/hooks*) não podem ser editados nos repositórios consumidores. Edite a origem em savano-playbook e deixe o sync propagar.'
+        'Rule 0.2: Arquivos gerados pelo sync automático de savano-playbook (.savano-playbook/, .claude/skills/savano-*, .agents/skills/savano-*, .claude/commands/goal.md, .pi/prompts/goal.md, .agents/hooks*) não podem ser editados nos repositórios consumidores. Edite a origem em savano-playbook e deixe o sync propagar.'
       );
       process.exit(0);
     }
