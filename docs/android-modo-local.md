@@ -47,9 +47,21 @@ Verificado no AVD `Medium_Phone_API_37.0`: boot sem PC, perfil semeado no SQLite
 banner do roteiro, instalação de addon de referência, catálogo online com capas e
 páginas de detalhe com episódios.
 
-## Limites conhecidos (próximas fases)
+## Catálogo do aparelho (Fase 3a, MediaStore)
 
-- **Sem catálogo local**: pasta do celular exige Android SAF (Fase 3).
+No modo local o app lê os **vídeos do próprio aparelho** via `MediaStore` (sem PC e sem escolher pasta):
+
+- Permissão `READ_MEDIA_VIDEO` (Android 13+) / `READ_EXTERNAL_STORAGE` (até Android 12) pedida ao abrir o modo local.
+- Títulos limpos com as mesmas heurísticas do app web (`cleanTitle`): remove `1080p`, `BluRay`, sites, etc.
+- Detecção simples de episódio (`S01E02`, `1x02`, `T1E2`) para encadear "próximo episódio".
+- Streaming em `/api/media/<id>` com **HTTP Range** (`206 Partial Content`), então seek funciona no player.
+- O botão **Escanear vídeos do aparelho** aparece na Home quando o catálogo local está vazio; `/api/library/scan` apenas reconsulta o MediaStore.
+
+### Limites conhecidos (próximas fases)
+
+- **Pastas arbitrárias (SAF)**: escolher uma pasta específica (cartão SD, pasta baixada) exige `ACTION_OPEN_DOCUMENT_TREE` (Fase 3b).
+- **Legendas ao lado do arquivo**: `MediaStore` não expõe `.srt`/`.vtt` vizinhos; use legendas de addon por enquanto.
+- **Capas**: sem metadados embutidos, o card usa o pôster tipográfico (título + ano).
 - **Sem torrent on-device**: motor P2P (Fase 5) ou usar o PC.
 - **Codecs**: reprodução depende do WebView; MKV/HEVC/AC3 pesados pedem ExoPlayer (Fase 4).
 - **Assistir Junto / Controle Remoto**: exigem o servidor Node.

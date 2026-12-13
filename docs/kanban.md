@@ -25,7 +25,7 @@ Estes cartões ficam registrados com o bloqueio explícito (verificado em 2026-1
 | Prioridade | Cartão | Bloqueio verificado |
 | --- | --- | --- |
 | P1 | **Ciclo 5 (Degrau 1) — Frontend embutido + serviço local + SQLite on-device** | **Entregue (Fase 2)** em `LocalServer.kt`/`LocalStore.kt` + `copyWebDist`: o app abre sem PC, com perfis, addons, catálogo online, legendas e progresso no aparelho. Ver `docs/android-modo-local.md`. |
-| P1 | **Ciclo 5 (Degrau 1) — Fonte Local do Celular via Android SAF (`ACTION_OPEN_DOCUMENT_TREE`)** | Depende do `SavanoCoreService` acima (scanner, legendas e capas on-device). |
+| P1 | **Ciclo 5 (Degrau 1) — Fase 3b: pasta arbitrária via Android SAF (`ACTION_OPEN_DOCUMENT_TREE`)** | **Fase 3a entregue** (vídeos do aparelho via MediaStore em `DeviceLibrary.kt`, com streaming Range). Falta escolher uma pasta específica (cartão SD/Downloads) e legendas vizinhas. |
 | P1 | **Ciclo 5 (Degrau 1) — Player Nativo `Media3/ExoPlayer` sem transcode** | Depende de superfície nativa paralela ao WebView atual (hoje `MainActivity` só hospeda a WebView) + validação em aparelho. |
 | P1 | **Ciclo 5 (Degrau 2) — Motor Torrent P2P em Go (`arm64`) embarcado no Android** | Toolchain ausente: `go` não está instalado no ambiente; requer cross-compile `arm64` + integração JNI + cache circular. |
 | — | *(nenhum bloqueado: release v2.4.0 publicada)* | `Rule 1.0`/`1.7`/`2.2`/`2.3` cumpridas em 2026-12-12 para a v2.4.0 (`20400`). |
@@ -35,6 +35,13 @@ Estes cartões ficam registrados com o bloqueio explícito (verificado em 2026-1
 ---
 
 ## Concluído
+
+- **Android — Catálogo do Aparelho (Ciclo 5, Fase 3a) (2026-12-12)**:
+  - **`DeviceLibrary.kt`:** leitura de vídeos via `MediaStore` com título limpo (tags de release, anos, sites), detecção de episódio (`S01E02`/`1x02`/`T1E2`) e encadeamento de próximo episódio.
+  - **`LocalServer.kt`:** `/api/library` passa a devolver os vídeos do aparelho; novo `/api/library/scan`; `/api/media/<id>` com **HTTP Range** (`206`) para seek; `/api/media/<id>/streams` e `/subtitles` mínimos.
+  - **Permissões (`AndroidManifest`, `MainActivity`):** `READ_MEDIA_VIDEO`/`READ_EXTERNAL_STORAGE` pedidos ao abrir o modo local; `capabilities.deviceLibrary` para a UI.
+  - **Frontend (`App.tsx`):** estado vazio do Acervo Local mostra **Escanear vídeos do aparelho** quando a capacidade existe.
+  - **Validação no AVD (`Rule 1.7`):** vídeo de teste no MediaStore aparece como "Interestelar (2014)", streaming responde `200`/`206` e o `<video>` do player atinge `readyState=4` com `currentTime` avançando (sem erro).
 
 - **Release Android v2.4.0 (20400) — 2026-12-12 (`Rule 1.0` / `Rule 2.0`)**:
   - **APK assinado:** `savano-cine-v2.4.0-arm64-v8a.apk` (2.619.408 bytes, SHA-256 `c66bcacd…40da`) gerado com R8/ProGuard e `apksigner` verificado.

@@ -22,6 +22,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import android.os.Build
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -52,6 +54,9 @@ class MainActivity : AppCompatActivity() {
     private var serverUrl: String = ConnectActivity.DEFAULT_SERVER_URL
     private var localMode: Boolean = false
     private var localServer: LocalServer? = null
+
+    private val requestVideoPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* library re-query is lazy */ }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -216,7 +221,19 @@ class MainActivity : AppCompatActivity() {
         })
 
         webView.loadUrl(serverUrl)
+        if (localMode) requestDeviceLibraryPermission()
         if (!localMode) checkAppUpdate()
+    }
+
+    private fun requestDeviceLibraryPermission() {
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            android.Manifest.permission.READ_MEDIA_VIDEO
+        } else {
+            android.Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        if (checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestVideoPermission.launch(permission)
+        }
     }
 
     override fun onDestroy() {
