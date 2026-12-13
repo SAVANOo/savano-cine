@@ -11,6 +11,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const STATUS_RANK = { doing: 0, todo: 1, pending: 2, blocked: 3 };
 const STATUS_LABEL = {
@@ -121,7 +122,7 @@ function addUnique(cards, seen, card) {
   cards.push(card);
 }
 
-function parseBoard(content) {
+export function parseBoard(content) {
   const lines = content.split(/\r?\n/);
   const cards = [];
   const seen = new Set();
@@ -214,7 +215,7 @@ function roleForSection(status) {
   return status === 'blocked' ? 'blocked' : status;
 }
 
-function sortCards(cards) {
+export function sortCards(cards) {
   return [...cards].sort((a, b) => {
     const statusDiff = (STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9);
     if (statusDiff !== 0) return statusDiff;
@@ -227,7 +228,22 @@ function sortCards(cards) {
   });
 }
 
-function formatHuman(cards, boardPath) {
+/**
+ * Lê o board e devolve os cartões pendentes já ordenados pela fila do Goal Mode.
+ * É a fonte única de verdade da fila: um cartão está entregue quando deixa de
+ * aparecer nesta lista.
+ */
+export function loadCards(boardPath) {
+  const resolved = path.resolve(boardPath);
+  if (!fs.existsSync(resolved)) {
+    const error = new Error(`Board não encontrado: ${boardPath}`);
+    error.code = 'ENOENT';
+    throw error;
+  }
+  return sortCards(parseBoard(fs.readFileSync(resolved, 'utf8')));
+}
+
+export function formatHuman(cards, boardPath) {
   const actionable = cards.filter((card) => card.status !== 'blocked');
   const blocked = cards.filter((card) => card.status === 'blocked');
   const output = [
@@ -274,15 +290,15 @@ function main() {
     return;
   }
 
-  const boardPath = path.resolve(process.cwd(), options.board);
-  if (!fs.existsSync(boardPath)) {
-    console.error(`Board não encontrado: ${options.board}`);
+  let cards;
+  try {
+    cards = loadCards(options.board);
+  } catch (error) {
+    console.error(error.message);
     console.error('Informe --board <caminho> ou crie docs/kanban.md (Rule 3.2).');
     process.exitCode = 2;
     return;
   }
-
-  const cards = sortCards(parseBoard(fs.readFileSync(boardPath, 'utf8')));
 
   if (options.json) {
     console.log(
@@ -307,4 +323,7 @@ function main() {
   console.log(formatHuman(cards, options.board));
 }
 
-main();
+const invokedDirectly =
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (invokedDirectly) main();
