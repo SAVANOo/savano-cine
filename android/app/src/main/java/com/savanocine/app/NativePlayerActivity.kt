@@ -31,6 +31,8 @@ class NativePlayerActivity : AppCompatActivity() {
 
     private var mediaKey: String = ""
     private var title: String = ""
+    private var serverBase: String = "http://127.0.0.1:${LocalServer.DEFAULT_PORT}"
+    private var authToken: String = ""
     private var durationMs: Long = 0
     private var lastSavedMs: Long = 0
     private var progressHandler: android.os.Handler? = null
@@ -50,6 +52,8 @@ class NativePlayerActivity : AppCompatActivity() {
         val startSec = intent.getDoubleExtra(EXTRA_START_SEC, 0.0)
         val subtitleUrl = intent.getStringExtra(EXTRA_SUBTITLE_URL).orEmpty()
         mediaKey = intent.getStringExtra(EXTRA_MEDIA_KEY).orEmpty().ifBlank { streamUrl.take(240) }
+        serverBase = intent.getStringExtra(EXTRA_SERVER_URL).orEmpty().ifBlank { "http://127.0.0.1:${LocalServer.DEFAULT_PORT}" }
+        authToken = intent.getStringExtra(EXTRA_TOKEN).orEmpty()
 
         if (streamUrl.isBlank()) {
             finish()
@@ -62,7 +66,7 @@ class NativePlayerActivity : AppCompatActivity() {
         playerView.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
 
         val builder = MediaItem.Builder()
-            .setUri(streamUrl)
+            .setUri(withToken(streamUrl))
             .setMediaMetadata(
                 androidx.media3.common.MediaMetadata.Builder()
                     .setTitle(title)
@@ -109,43 +113,25 @@ class NativePlayerActivity : AppCompatActivity() {
      * Accepts either a WebVTT URL (sidecar) or a `/tracks` JSON endpoint and returns the
      * WebVTT URL to attach (or null).
      */
+    private fun withToken(rawUrl: String): String {
+        if (authToken.isBlank()) return rawUrl
+        val absolute = if (rawUrl.startsWith("/")) "$serverBase$rawUrl" else rawUrl
+        if (absolute.contains("token=")) return absolute
+        val separator = if (absolute.contains('?')) '&' else '?'
+        return "$absolute${separator}token=$authToken"
+    }
+
+    /**
+     * Accepts a direct WebVTT/sidecar URL or a `/subtitle?file=` endpoint. Track lists are resolved
+     * by the web player before opening; this avoids doing HTTP on the main thread here.
+     */
     private fun resolveSubtitle(subtitleUrl: String): String? {
         if (subtitleUrl.isBlank()) return null
-        val absoluteInput = if (subtitleUrl.startsWith("/")) {
-            "http://127.0.0.1:${LocalServer.DEFAULT_PORT}$subtitleUrl"
-        } else {
-            subtitleUrl
+        val absolute = if (subtitleUrl.startsWith("/")) "$serverBase$subtitleUrl" else subtitleUrl
+        if (absolute.endsWith(".vtt", true) || absolute.contains("/subtitle?")) {
+            return withToken(absolute)
         }
-        if (absoluteInput.endsWith(".vtt", true) || absoluteInput.contains("/subtitle?")) {
-            return absoluteInput
-        }
-        return try {
-            val connection = (URL(absoluteInput).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 6000
-                readTimeout = 6000
-            }
-            if (connection.responseCode !in 200..299) {
-                connection.disconnect()
-                return null
-            }
-            val text = connection.inputStream.bufferedReader().use { it.readText() }
-            connection.disconnect()
-            val tracks = JSONArray(text)
-            var chosen: JSONObject? = null
-            for (index in 0 until tracks.length()) {
-                val track = tracks.optJSONObject(index) ?: continue
-                if (chosen == null) chosen = track
-                if (Regex("(pt|por|pob|portugu)", RegexOption.IGNORE_CASE).containsMatchIn(track.optString("label"))) {
-                    chosen = track
-                    break
-                }
-            }
-            chosen?.optString("url")?.let { relative ->
-                if (relative.startsWith("http")) relative else "http://127.0.0.1:${LocalServer.DEFAULT_PORT}$relative"
-            }
-        } catch (_: Exception) {
-            null
-        }
+        return null
     }
 
     private fun schemaTick() {
@@ -175,7 +161,7 @@ class NativePlayerActivity : AppCompatActivity() {
         io.execute {
             runCatching {
                 val connection = (
-                    URL("http://127.0.0.1:${LocalServer.DEFAULT_PORT}/api/addons/progress").openConnection()
+                    URL("$serverBase/api/addons/progress").openConnection()
                         as HttpURLConnection
                     ).apply {
                     requestMethod = "POST"
@@ -183,6 +169,7 @@ class NativePlayerActivity : AppCompatActivity() {
                     readTimeout = 4000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json")
+                    if (authToken.isNotBlank()) setRequestProperty("X-Savano-Token", authToken)
                 }
                 connection.outputStream.use { it.write(payload.toString().toByteArray()) }
                 connection.responseCode
@@ -213,5 +200,7 @@ class NativePlayerActivity : AppCompatActivity() {
         const val EXTRA_SUBTITLE_URL = "subtitle_url"
         const val EXTRA_MEDIA_KEY = "media_key"
         const val EXTRA_PROFILE_ID = "profile_id"
+        const val EXTRA_SERVER_URL = "server_url"
+        const val EXTRA_TOKEN = "auth_token"
     }
 }

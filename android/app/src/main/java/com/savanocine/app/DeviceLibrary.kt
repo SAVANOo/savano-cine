@@ -64,6 +64,13 @@ class DeviceLibrary(private val context: Context) {
     fun isAvailable(): Boolean = hasPermission() && runCatching { queryVideos().isNotEmpty() }.getOrDefault(false)
 
     fun hasPermission(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val full = context.checkSelfPermission(android.Manifest.permission.READ_MEDIA_VIDEO) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            val partial = context.checkSelfPermission("android.permission.READ_MEDIA_VISUAL_USER_SELECTED") ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            return full || partial
+        }
         val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             android.Manifest.permission.READ_MEDIA_VIDEO
         } else {
@@ -75,10 +82,15 @@ class DeviceLibrary(private val context: Context) {
     /** Builds the `LibraryItem`-shaped payload consumed by the web app. */
     fun libraryItems(): JSONArray {
         val rows = JSONArray()
-        for (entry in queryVideos()) {
+        val all = queryVideos()
+        val episodeIndex = HashMap<Pair<Int, Int>, Entry>()
+        for (candidate in all) {
+            parseEpisode(candidate.title)?.let { episodeIndex[it] = candidate }
+        }
+        for (entry in all) {
             val mediaId = "device-${entry.id}"
             val title = cleanTitle(entry.title)
-            val nextEpisode = nextEpisodeSibling(entry, title)
+            val nextEpisode = nextEpisodeSibling(entry, title, episodeIndex)
             rows.put(
                 JSONObject()
                     .put("id", mediaId)
@@ -110,25 +122,21 @@ class DeviceLibrary(private val context: Context) {
     }
 
     /** Sequential sibling detection for simple `S01E02` / `T1E2` / `1x02` naming. */
-    private fun nextEpisodeSibling(entry: Entry, cleanTitle: String): JSONObject? {
+    private fun nextEpisodeSibling(
+        entry: Entry,
+        cleanTitle: String,
+        episodeIndex: Map<Pair<Int, Int>, Entry>,
+    ): JSONObject? {
         val parsed = parseEpisode(entry.title) ?: return null
-        val all = queryVideos()
-        val nextIndex = all.indexOfFirst { it.id == entry.id }
-        if (nextIndex < 0) return null
         val expected = parsed.first to (parsed.second + 1)
-        for (candidate in all) {
-            val parsedCandidate = parseEpisode(candidate.title) ?: continue
-            if (parsedCandidate.first == expected.first && parsedCandidate.second == expected.second) {
-                val nextId = "device-${candidate.id}"
-                return JSONObject()
-                    .put("title", "${seriesTitle(cleanTitle)} — T${expected.first}:E${expected.second}")
-                    .put("url", "/api/media/$nextId")
-                    .put("mediaId", nextId)
-                    .put("startPosition", 0)
-                    .put("showTitle", seriesTitle(cleanTitle))
-            }
-        }
-        return null
+        val candidate = episodeIndex[expected] ?: return null
+        val nextId = "device-${candidate.id}"
+        return JSONObject()
+            .put("title", "${seriesTitle(cleanTitle)} — T${expected.first}:E${expected.second}")
+            .put("url", "/api/media/$nextId")
+            .put("mediaId", nextId)
+            .put("startPosition", 0)
+            .put("showTitle", seriesTitle(cleanTitle))
     }
 
     fun mediaUriFor(mediaId: String): Uri? {

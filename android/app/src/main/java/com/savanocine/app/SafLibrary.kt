@@ -26,6 +26,10 @@ class SafLibrary(private val context: Context) {
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    @Volatile private var cachedIndex: List<FileEntry>? = null
+    @Volatile private var cachedAt: Long = 0L
+    private val cacheTtlMs = 20_000L
+
     fun rootUri(): Uri? =
         prefs.getString(KEY_TREE_URI, null)?.let { runCatching { Uri.parse(it) }.getOrNull() }
 
@@ -45,6 +49,7 @@ class SafLibrary(private val context: Context) {
         if (!granted) {
             // Reinstall/revoke invalidated the grant: drop the stale folder so the UI can re-pick.
             prefs.edit().remove(KEY_TREE_URI).remove(KEY_TREE_LABEL).apply()
+            invalidateCache()
             return false
         }
         return true
@@ -59,6 +64,7 @@ class SafLibrary(private val context: Context) {
                 .putString(KEY_TREE_URI, uri.toString())
                 .putString(KEY_TREE_LABEL, DocumentsContract.getTreeDocumentId(uri).substringAfterLast(':'))
                 .apply()
+            invalidateCache()
             true
         } catch (_: Exception) {
             false
@@ -76,7 +82,13 @@ class SafLibrary(private val context: Context) {
             }
         }
         prefs.edit().remove(KEY_TREE_URI).remove(KEY_TREE_LABEL).apply()
+        invalidateCache()
         return true
+    }
+
+    fun invalidateCache() {
+        cachedIndex = null
+        cachedAt = 0L
     }
 
     // --- Index ------------------------------------------------------------
@@ -116,9 +128,15 @@ class SafLibrary(private val context: Context) {
     }
 
     private fun index(): List<FileEntry> {
+        val now = System.currentTimeMillis()
+        val cached = cachedIndex
+        if (cached != null && now - cachedAt < cacheTtlMs) return cached
         val uri = rootUri() ?: return emptyList()
         val rootId = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull() ?: return emptyList()
-        return listChildren(uri, rootId)
+        val fresh = listChildren(uri, rootId)
+        cachedIndex = fresh
+        cachedAt = now
+        return fresh
     }
 
     /** Stable base64url token for a document id (safe in query strings without slashes). */
