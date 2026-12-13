@@ -27,7 +27,7 @@ Estes cartões ficam registrados com o bloqueio explícito (verificado em 2026-1
 | P1 | **Ciclo 5 (Degrau 1) — Frontend embutido + serviço local + SQLite on-device** | **Entregue (Fase 2)** em `LocalServer.kt`/`LocalStore.kt` + `copyWebDist`: o app abre sem PC, com perfis, addons, catálogo online, legendas e progresso no aparelho. Ver `docs/android-modo-local.md`. |
 | P1 | **Ciclo 5 (Degrau 1) — Fase 3b: pasta arbitrária via Android SAF** | **Entregue** (`SafLibrary.kt` + bridge `SavanoNative`, indexação recursiva, legendas `.srt/.vtt` vizinhas convertidas e pré-selecionadas, grant persistido com auto-descarte). |
 | P1 | **Ciclo 5 (Degrau 1) — Player Nativo `Media3/ExoPlayer` sem transcode** | **Entregue (Fase 4)**: `NativePlayerActivity` com Media3 1.5, controle nativo, legendas e progresso; validado no AVD (vídeo + legenda renderizados pelo ExoPlayer). |
-| P1 | **Ciclo 5 (Degrau 2) — Motor Torrent P2P em Go (`arm64`) embarcado no Android** | Toolchain ausente: `go` não está instalado no ambiente; requer cross-compile `arm64` + integração JNI + cache circular. |
+| P1 | **Ciclo 5 (Degrau 2) — Motor Torrent P2P em Go (`arm64`)** | **Implementado como build opcional** (`android/torrent-engine` + `TorrentBridge` + rotas `/api/addons/torrent-*`, cache LRU 3 GB). Go+gomobile instalados e AAR gerado (arm64+amd64); `Engine.start` validado no AVD. **Pendente:** sessão P2P completa em aparelho **arm64** (o AVD reinicia com o motor ativo). Ver `docs/android-torrent.md`. |
 | — | *(nenhum bloqueado: release v2.4.0 publicada)* | `Rule 1.0`/`1.7`/`2.2`/`2.3` cumpridas em 2026-12-12 para a v2.4.0 (`20400`). |
 
 > O plano técnico dos 36 cartões das features Stremio Web (`v5–v6.2.0`) foi integralmente entregue e está consolidado na seção **Concluído**.
@@ -35,6 +35,13 @@ Estes cartões ficam registrados com o bloqueio explícito (verificado em 2026-1
 ---
 
 ## Concluído
+
+- **Android — Motor Torrent em Go (Ciclo 5, Fase 5, build opcional) (2026-12-13)**:
+  - **Go (`android/torrent-engine`)**: `anacrolix/torrent` v1.66.1, HTTP loopback com Range (`http.ServeContent`, readahead 24 MB), `Add/Status/FilesJSON/StreamURL`, cache em disco com poda LRU (3 GB padrão) e 8 trackers padrão. `go build`/`go vet` verdes.
+  - **AAR gomobile** (arm64 + amd64) gerado com `npm run android:torrent-aar` (inclui `libc++_shared.so` do NDK e `GOFLAGS=-ldflags=-checklinkname=0`).
+  - **Kotlin (`TorrentBridge.kt`)**: fachada por reflexão (o app compila com e sem o AAR); `capabilities.torrent` reflete o estado real.
+  - **API local**: `/api/addons/torrent-prepare`, `/torrent-stream` (302 com Range), `/torrent-status`, `/torrent-info`; streams `infoHash` de addons passam a ser oferecidos quando o motor está ativo.
+  - **Empacotamento**: release padrão continua **lite** (~2,7 MB); build **full** (~45 MB, arm64) é opt-in e está documentado em `docs/android-torrent.md` com o status de validação (lib nativa carrega e o motor inicia no AVD; sessão P2P completa requer aparelho arm64).
 
 - **Android — Player Nativo Media3/ExoPlayer (Ciclo 5, Fase 4) (2026-12-12)**:
   - **`NativePlayerActivity.kt` + `activity_native_player.xml`:** Media3 1.5.1 (`media3-exoplayer`/`media3-ui`), `PlayerView` com controle nativo, seek, legendas VTT e salto inicial por `start_sec`.

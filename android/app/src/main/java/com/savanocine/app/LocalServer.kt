@@ -118,6 +118,7 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
                     .put("deviceLibrary", deviceLibrary.hasPermission())
                     .put("safLibrary", true)
                     .put("nativePlayer", true)
+                    .put("torrent", TorrentBridge.port > 0)
                     .put("mode", "android-local")
             )
 
@@ -283,6 +284,16 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
 
             uri == "/api/progress" -> handleLocalProgress(method, q, bodyJson)
 
+            uri == "/api/addons/torrent-prepare" && method == Method.POST -> handleTorrentPrepare(bodyJson, q)
+
+            uri == "/api/addons/torrent-prepare" -> json(Response.Status.OK, JSONObject().put("ok", true))
+
+            uri == "/api/addons/torrent-status" -> handleTorrentStatus(q)
+
+            uri == "/api/addons/torrent-info" -> handleTorrentInfo(q)
+
+            Regex("^/api/addons/torrent-stream$").matches(uri) -> handleTorrentStream(q, session)
+
             uri == "/api/addons/search" -> proxySearch(q["q"] ?: "")
 
             uri == "/api/addons/fallback-meta" -> proxyFallbackMeta(q["type"] ?: "movie", q["id"] ?: "")
@@ -436,6 +447,87 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
             runCatching { input.close() }
             json(Response.Status.INTERNAL_ERROR, JSONObject().put("error", "Falha ao ler o arquivo."))
         }
+    }
+
+    // --- Torrent (Go engine) ---------------------------------------------
+
+    private fun handleTorrentPrepare(body: JSONObject?, q: Map<String, String>): Response {
+        if (TorrentBridge.port == 0) {
+            return json(Response.Status.NOT_IMPLEMENTED, JSONObject().put("error", "Motor de torrent indisponível."))
+        }
+        val infoHash = body?.optString("infoHash")?.ifBlank { null } ?: q["infoHash"] ?: ""
+        if (infoHash.isBlank()) {
+            return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "infoHash é obrigatório."))
+        }
+        val fileIdx = body?.optInt("fileIdx", 0) ?: q["fileIdx"]?.toIntOrNull() ?: 0
+        val key = TorrentBridge.add(infoHash)
+            ?: return json(Response.Status.INTERNAL_ERROR, JSONObject().put("error", "Não foi possível abrir o torrent."))
+        val streamUrl = TorrentBridge.streamUrl(key, fileIdx)
+        return json(
+            Response.Status.OK,
+            JSONObject()
+                .put("ok", true)
+                .put("key", key)
+                .put("streamUrl", streamUrl ?: JSONObject.NULL)
+                .put("files", TorrentBridge.files(key)?.optJSONArray("files") ?: JSONArray())
+        )
+    }
+
+    private fun handleTorrentStatus(q: Map<String, String>): Response {
+        val infoHash = q["infoHash"] ?: q["key"] ?: ""
+        if (infoHash.isBlank()) {
+            return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "infoHash é obrigatório."))
+        }
+        val status = TorrentBridge.status(TorrentBridge.keyFor(infoHash))
+            ?: return json(Response.Status.OK, JSONObject().put("numPeers", 0).put("progress", 0))
+        return json(
+            Response.Status.OK,
+            JSONObject()
+                .put("numPeers", status.optInt("numPeers", 0))
+                .put("downloadSpeed", status.optLong("downloadSpeed", 0))
+                .put("progress", status.optDouble("progress", 0.0))
+                .put("downloadedBytes", status.optLong("downloadedBytes", 0))
+                .put("totalBytes", status.optLong("totalBytes", 0))
+                .put("cachedOnDisk", true)
+                .put("name", status.optString("name"))
+                .put("ready", status.optBoolean("ready", false))
+        )
+    }
+
+    private fun handleTorrentInfo(q: Map<String, String>): Response {
+        val infoHash = q["infoHash"] ?: q["key"] ?: ""
+        if (infoHash.isBlank()) {
+            return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "infoHash é obrigatório."))
+        }
+        val files = TorrentBridge.files(TorrentBridge.keyFor(infoHash))
+        return json(
+            Response.Status.OK,
+            JSONObject()
+                .put("duration", 0)
+                .put("needsTranscode", false)
+                .put("audio", JSONArray())
+                .put("subtitles", JSONArray())
+                .put("files", files?.optJSONArray("files") ?: JSONArray())
+        )
+    }
+
+    private fun handleTorrentStream(q: Map<String, String>, session: IHTTPSession): Response {
+        if (TorrentBridge.port == 0) {
+            return json(Response.Status.NOT_IMPLEMENTED, JSONObject().put("error", "Motor de torrent indisponível."))
+        }
+        val infoHash = q["infoHash"] ?: ""
+        if (infoHash.isBlank()) {
+            return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "infoHash é obrigatório."))
+        }
+        val fileIdx = q["fileIdx"]?.toIntOrNull() ?: 0
+        val key = TorrentBridge.add(infoHash)
+            ?: return json(Response.Status.INTERNAL_ERROR, JSONObject().put("error", "Torrent indisponível."))
+        val target = TorrentBridge.streamUrl(key, fileIdx)
+            ?: return json(Response.Status.INTERNAL_ERROR, JSONObject().put("error", "Arquivo indisponível."))
+        // Redirect keeps Range requests working (the player follows redirects transparently).
+        val response = newFixedLengthResponse(Response.Status.REDIRECT, "text/plain", "")
+        response.addHeader("Location", target)
+        return response
     }
 
     private fun buildLocalLibrary(): JSONArray {
@@ -675,11 +767,15 @@ class LocalServer(context: Context, port: Int = DEFAULT_PORT) : NanoHTTPD(port) 
             for (index in 0 until list.length()) {
                 val stream = list.optJSONObject(index) ?: continue
                 val url = stream.optString("url")
-                // Torrent-only streams need the Node engine; local mode keeps direct HTTP/HLS only.
-                if (url.isBlank()) continue
+                val infoHash = stream.optString("infoHash")
+                // Direct HTTP/HLS always works; torrent entries only when the Go engine is running.
+                val torrentPlayable = infoHash.isNotBlank() && TorrentBridge.port > 0
+                if (url.isBlank() && !torrentPlayable) continue
                 streams.put(
                     JSONObject()
-                        .put("url", url)
+                        .put("url", if (url.isNotBlank()) url else "/api/addons/torrent-stream?infoHash=$infoHash&fileIdx=${stream.optInt("fileIdx", 0)}")
+                        .put("infoHash", infoHash)
+                        .put("fileIdx", stream.optInt("fileIdx", 0))
                         .put("name", stream.optString("name").ifBlank { addon.optString("name") })
                         .put("title", stream.optString("title"))
                         .put("addonId", addon.optString("id"))

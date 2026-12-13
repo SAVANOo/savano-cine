@@ -138,6 +138,8 @@ class MainActivity : AppCompatActivity() {
             if (localMode) {
                 localServer = server
                 serverUrl = "http://127.0.0.1:$activePort"
+                // Optional Go torrent engine (arm64/x86_64): enabled when the AAR is present.
+                runCatching { TorrentBridge.start(applicationContext) }
                 Toast.makeText(this, "Modo local ativo (porta $activePort)", Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(this, "Não foi possível iniciar o modo local.", Toast.LENGTH_LONG).show()
@@ -298,6 +300,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        TorrentBridge.stop()
         localServer?.shutdown()
         localServer = null
         executor.shutdownNow()

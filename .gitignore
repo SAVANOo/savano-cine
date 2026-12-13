@@ -22,6 +22,10 @@ playwright-report/
 android/.gradle/
 android/build/
 android/app/build/
+# Optional Go torrent engine artifacts (built with android/torrent-engine/build-aar.ps1)
+android/app/libs/*.aar
+android/app/libs/*-sources.jar
+android/app/src/main/jniLibs/
 # Frontend copied into the APK by the `copyWebDist` Gradle task (generated from dist/)
 android/app/src/main/assets/www/
 android/local.properties
