@@ -156,6 +156,13 @@ ensureWatchlistTable()
 ensureStremioAddonsTable(database)
 ensureEpisodeRatingsCache(database)
 database.exec(`
+  CREATE TABLE IF NOT EXISTS show_artwork_cache (
+    show_id TEXT PRIMARY KEY,
+    value_json TEXT NOT NULL,
+    saved_at INTEGER NOT NULL
+  )
+`)
+database.exec(`
   CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL,
@@ -396,7 +403,13 @@ function applySecurityHeaders(response) {
 const ADDON_CATALOG_CACHE = new Map()
 const ADDON_CATALOG_CACHE_TTL_MS = 5 * 60 * 1000
 const SHOW_ARTWORK_CACHE = new Map()
+const SHOW_ARTWORK_PENDING = new Map()
 const SHOW_ARTWORK_CACHE_TTL_MS = 60 * 60 * 1000
+// Artwork metadata is persisted so a server restart does not re-hit TVMaze, and the library
+// request only waits a short budget for lookups that are not cached yet (the rest resolves in
+// the background and lands in the cache for the next request).
+const SHOW_ARTWORK_DISK_TTL_MS = 24 * 60 * 60 * 1000
+const SHOW_ARTWORK_BUDGET_MS = 600
 
 createServer(async (request, response) => {
   applySecurityHeaders(response)
@@ -3419,6 +3432,33 @@ async function buildLibrary(profileId) {
     })
   }
 
+  function readStoredShowArtwork(showId) {
+    try {
+      const row = database
+        .prepare('SELECT value_json, saved_at FROM show_artwork_cache WHERE show_id = ?')
+        .get(showId)
+      if (!row) return null
+      const savedAt = Number(row.saved_at || 0)
+      if (Date.now() - savedAt >= SHOW_ARTWORK_DISK_TTL_MS) return null
+      return { savedAt, value: JSON.parse(row.value_json) }
+    } catch {
+      return null
+    }
+  }
+
+  function storeShowArtwork(showId, entry) {
+    try {
+      database
+        .prepare(
+          `INSERT INTO show_artwork_cache (show_id, value_json, saved_at) VALUES (?, ?, ?)
+           ON CONFLICT(show_id) DO UPDATE SET value_json = excluded.value_json, saved_at = excluded.saved_at`,
+        )
+        .run(showId, JSON.stringify(entry.value), entry.savedAt)
+    } catch {
+      // cache persistence is best-effort
+    }
+  }
+
   async function fetchShowArtwork(title) {
     const showId = `show-${slugify(title)}`
     const localArt = database.prepare(`
@@ -3428,49 +3468,77 @@ async function buildLibrary(profileId) {
     `).all(showId)
     const hasPoster = localArt.some((art) => art.type === 'poster')
     const hasBanner = localArt.some((art) => art.type === 'banner')
+    const fallback = {
+      artwork: hasPoster
+        ? { source: 'local', posterUrl: `/api/artwork/${showId}/poster`, verified: true }
+        : { source: 'none', verified: false },
+      bannerUrl: hasBanner ? `/api/artwork/${showId}/banner` : undefined,
+      tags: ['Série'],
+    }
     const cached = SHOW_ARTWORK_CACHE.get(showId)
     if (cached && Date.now() - cached.savedAt < SHOW_ARTWORK_CACHE_TTL_MS) {
       return cached.value
     }
-    try {
-      const response = await fetch(`https://api.tvmaze.com/singlesearch/shows?q=${encodeURIComponent(title)}`, {
-        signal: AbortSignal.timeout(1800),
-      })
-      if (!response.ok) throw new Error(`TVMaze ${response.status}`)
-      const show = await response.json()
-      const posterUrl = show.image?.original || show.image?.medium
-      const tags = ['Série']
-      if (show.type === 'Animation') tags.push('Animação')
-      for (const genre of show.genres || []) tags.push(genre)
-      const value = {
-        artwork: posterUrl || hasPoster
-          ? { source: hasPoster ? 'local' : 'tvmaze', posterUrl: hasPoster ? `/api/artwork/${showId}/poster` : posterUrl, providerId: String(show.id), verified: true }
-          : { source: 'none', verified: false },
-        bannerUrl: hasBanner ? `/api/artwork/${showId}/banner` : posterUrl,
-        tags,
-      }
-      SHOW_ARTWORK_CACHE.set(showId, { savedAt: Date.now(), value })
-      return value
-    } catch {
-      const fallback = {
-        artwork: hasPoster
-          ? { source: 'local', posterUrl: `/api/artwork/${showId}/poster`, verified: true }
-          : { source: 'none', verified: false },
-        bannerUrl: hasBanner ? `/api/artwork/${showId}/banner` : undefined,
-        tags: ['Série'],
-      }
-      SHOW_ARTWORK_CACHE.set(showId, { savedAt: Date.now(), value: fallback })
-      return fallback
+    const stored = readStoredShowArtwork(showId)
+    if (stored) {
+      SHOW_ARTWORK_CACHE.set(showId, stored)
+      return stored.value
     }
 
-    function slugify(value) {
-      return value
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '')
+    // Lookup runs once per show; concurrent callers share the same promise.
+    let pending = SHOW_ARTWORK_PENDING.get(showId)
+    if (!pending) {
+      pending = (async () => {
+        try {
+          const response = await fetch(`https://api.tvmaze.com/singlesearch/shows?q=${encodeURIComponent(title)}`, {
+            signal: AbortSignal.timeout(3000),
+          })
+          if (!response.ok) throw new Error(`TVMaze ${response.status}`)
+          const show = await response.json()
+          const posterUrl = show.image?.original || show.image?.medium
+          const tags = ['Série']
+          if (show.type === 'Animation') tags.push('Animação')
+          for (const genre of show.genres || []) tags.push(genre)
+          return {
+            artwork: posterUrl || hasPoster
+              ? {
+                  source: hasPoster ? 'local' : 'tvmaze',
+                  posterUrl: hasPoster ? `/api/artwork/${showId}/poster` : posterUrl,
+                  providerId: String(show.id),
+                  verified: true,
+                }
+              : { source: 'none', verified: false },
+            bannerUrl: hasBanner ? `/api/artwork/${showId}/banner` : posterUrl,
+            tags,
+          }
+        } catch {
+          return fallback
+        }
+      })().then((value) => {
+        const entry = { savedAt: Date.now(), value }
+        SHOW_ARTWORK_CACHE.set(showId, entry)
+        storeShowArtwork(showId, entry)
+        return value
+      })
+      SHOW_ARTWORK_PENDING.set(showId, pending)
+      pending.finally(() => SHOW_ARTWORK_PENDING.delete(showId))
     }
+
+    // Never block the library payload on a slow third-party lookup.
+    const timeout = new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(fallback), SHOW_ARTWORK_BUDGET_MS)
+      if (typeof timer.unref === 'function') timer.unref()
+    })
+    return Promise.race([pending, timeout])
+  }
+
+  function slugify(value) {
+    return value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
   }
 
   return items
