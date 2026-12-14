@@ -115,13 +115,19 @@ Registros históricos do Ciclo 5 (todos entregues/validados; mantidos para rastr
 | P1 | **Ciclo 5 (Degrau 1) — Fase 3b: pasta arbitrária via Android SAF** | **Entregue** (`SafLibrary.kt` + bridge `SavanoNative`, indexação recursiva, legendas `.srt/.vtt` vizinhas convertidas e pré-selecionadas, grant persistido com auto-descarte). |
 | P1 | **Ciclo 5 (Degrau 1) — Player Nativo `Media3/ExoPlayer` sem transcode** | **Entregue (Fase 4)**: `NativePlayerActivity` com Media3 1.5, controle nativo, legendas e progresso; validado no AVD (vídeo + legenda renderizados pelo ExoPlayer). |
 | P1 | **Ciclo 5 (Degrau 2) — Motor Torrent P2P em Go (`arm64`)** | **Implementado como build opcional** (`android/torrent-engine` + `TorrentBridge` + rotas `/api/addons/torrent-*`, cache LRU 3 GB). Go+gomobile instalados e AAR gerado (arm64+amd64); `Engine.start` validado no AVD. **Pendente:** sessão P2P completa em aparelho **arm64** (o AVD reinicia com o motor ativo). Ver `docs/android-torrent.md`. |
-| — | *(nenhum bloqueado: release v2.4.0 publicada)* | `Rule 1.0`/`1.7`/`2.2`/`2.3` cumpridas em 2026-12-12 para a v2.4.0 (`20400`). |
+| — | *(nenhum bloqueado: release v2.5.1 publicada)* | `Rule 1.0`/`1.7`/`2.2`/`2.3` cumpridas em 2026-12-14 para a v2.5.1 (`20501`); único bloqueio real segue sendo a validação P2P em aparelho arm64. |
 
 > O plano técnico dos 36 cartões das features Stremio Web (`v5–v6.2.0`) foi integralmente entregue e está consolidado na seção **Concluído**.
 
 ---
 
 ## Concluído
+
+- **Release Android v2.5.1 (20501) — 2026-12-14**:
+  - **APK lite assinado:** `savano-cine-v2.5.1-arm64-v8a.apk` (3.541.214 bytes, SHA-256 `8c96dcdc…134db`, signer `c29d2951…aebbb`), R8 + `apksigner` verificado.
+  - **Conteúdo:** Ciclo 7 (mobile-first sem PC) + perf no `/api/library` (cache em disco da arte das séries e orçamento de 600 ms no TVMaze).
+  - **Smoke test (`Rule 1.7`)** no AVD `Savano_ATD_35` (Android 15): instalação, `ConnectActivity` em 508 ms, processo ativo e sem crash no logcat.
+  - **Savano Store:** `catalog/catalog.json` atualizado via `publish-release.mjs` (PR #41); release `v2.5.1` publicada com APK + `release-manifest.json`.
 
 - **Release Android v2.5.0 (20500) — 2026-12-13**:
   - **APK lite assinado:** `savano-cine-v2.5.0-arm64-v8a.apk` (3.515.606 bytes, SHA-256 `2f3979cb…c56a`), R8 + `apksigner` verificado.
