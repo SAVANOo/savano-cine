@@ -44,8 +44,8 @@ android {
         applicationId = "com.savanocine.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 20500
-        versionName = "2.5.0"
+        versionCode = 20501
+        versionName = "2.5.1"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
