@@ -1,6 +1,6 @@
 ﻿param(
-  [string]$VersionName = "2.3.0",
-  [int]$VersionCode = 20300,
+  [string]$VersionName = "2.5.1",
+  [int]$VersionCode = 20501,
   [string]$Abi = "arm64-v8a",
   [switch]$SkipBuild,
   [switch]$SmokeTest,
@@ -94,9 +94,11 @@ $Manifest = [ordered]@{
   targetSdk   = 35
   releasedAt  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
   changelog   = @(
-    "Escolha qualquer pasta do celular (cartao SD/Downloads): videos e legendas .srt/.vtt vizinhas, com legenda PT-BR ja selecionada",
-    "Player nativo Media3/ExoPlayer no menu Opcoes para MKV/HEVC/AC3, com progresso salvo automaticamente",
-    "Mantidos: modo local (MediaStore), addons de referencia com roteiro, nota por episodio, acessibilidade WCAG 2.2 AA e reacoes no Assistir Junto"
+    "Ciclo 7 sem PC: modo local endurecido (127.0.0.1 + token), perfis com senha real (PBKDF2) e progresso no aparelho",
+    "Roteiro de 6 passos com checkpoints, chaves TMDB/OpenSubtitles in-app e Diagnostico com exportacao",
+    "Home com hero online quando nao ha acervo local, badge Sem fonte e cache de capas em disco",
+    "Passo Tunel e PIN: explica o CINE_ACCESS_PIN e permite definir/desativar com confirmacao de risco",
+    "Streams HTTP/HLS e legendas via proxy local, porta 4174-4178 propagada ao player nativo e CI Android"
   )
 }
 if ($SignerSha256) { $Manifest.signerSha256 = $SignerSha256 }
